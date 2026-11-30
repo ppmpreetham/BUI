@@ -38,11 +38,12 @@ enum BUI_IMAGE_ATLAS_MAX = 2047;
 enum BUI_MESH_INDEX32 = 1 << 0;
 enum BUI_MESH_NEAREST = 1 << 1;
 
-/* GPU renderer graphics APIs (BuiGpuApi): Windows picks Direct3D 11 or 12. */
+/* GPU renderer graphics APIs (BuiGpuApi): Windows picks Direct3D 11 or 12; macOS has Metal. */
 enum BUI_GPU_API_DEFAULT = 0;
 enum BUI_GPU_API_D3D11 = 1;
 enum BUI_GPU_API_D3D12 = 2;
 enum BUI_GPU_API_OPENGL = 3;
+enum BUI_GPU_API_METAL = 4;
 
 /* Application shaders (BUI_effect_*) and their render targets. */
 enum BUI_EFFECT_MAX_INPUTS = 8;

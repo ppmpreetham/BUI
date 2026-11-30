@@ -54,8 +54,23 @@ int main(void)
   set_env("BUI_GPU_ADAPTER", NULL);
   check("adapter back to the app's", BUI_gpu_adapter() == BUI_GPU_ADAPTER_DEFAULT);
 
+#ifdef __APPLE__
+  /* the API: Metal, whatever is asked for (macOS has no other renderer) */
+  check("api default", BUI_gpu_api() == BUI_GPU_API_METAL);
+  set_env("BUI_GPU_API", "metal");
+  check("BUI_GPU_API=metal", BUI_gpu_api() == BUI_GPU_API_METAL);
+  set_env("BUI_GPU_API", "d3d12");
+  check("BUI_GPU_API=d3d12 starts on Metal", BUI_gpu_api() == BUI_GPU_API_METAL);
+  set_env("BUI_GPU_API", NULL);
+  BUI_gpu_set_api(BUI_GPU_API_D3D11);
+  check("BUI_gpu_set_api(d3d11) starts on Metal", BUI_gpu_api() == BUI_GPU_API_METAL);
+  BUI_gpu_set_api(BUI_GPU_API_DEFAULT);
+#else
   /* the API, the same way (the baked default is Direct3D 11) */
   check("api default", BUI_gpu_api() == BUI_GPU_API_D3D11);
+  set_env("BUI_GPU_API", "metal");
+  check("BUI_GPU_API=metal starts on Direct3D 11", BUI_gpu_api() == BUI_GPU_API_D3D11);
+  set_env("BUI_GPU_API", NULL);
   BUI_gpu_set_api(BUI_GPU_API_D3D12);
   check("api set by the app", BUI_gpu_api() == BUI_GPU_API_D3D12);
   set_env("BUI_GPU_API", "d3d11");
@@ -65,6 +80,7 @@ int main(void)
   set_env("BUI_GPU_API", NULL);
   BUI_gpu_set_api(BUI_GPU_API_DEFAULT);
   check("api back to the default", BUI_gpu_api() == BUI_GPU_API_D3D11);
+#endif
 
   if (failures == 0) {
     printf("gpu choice: ok\n");

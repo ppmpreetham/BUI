@@ -1,6 +1,7 @@
 /* GPU effects (application shaders): an effect drawn by the GPU renderer gives the pixels its
  * shader computes, in paint order, inside the clip; a broken shader returns the compiler's log
- * and draws nothing (the caller draws its fallback); the software raster never draws one.
+ * and draws nothing (the caller draws its fallback); the software raster never draws one, nor
+ * does Metal yet (its log says so).
  * Skips (exit 0) where no GPU device can be created. BUI_FX_PPM=dir writes the frame.
  * SPDX-License-Identifier: GPL-2.0-or-later */
 #include "GPU_raster.h"
@@ -131,37 +132,13 @@ static int validation(void)
   return !g_fail;
 }
 
-int main(void)
+/* The effects drawn on a GPU that runs them (Direct3D, OpenGL). */
+static void gpu_effects(BuiRaster *gpu, const int inputs[BUI_EFFECT_MAX_INPUTS], int gradient,
+                        int dialect, int broken)
 {
-  validation();
-
-  static const uint8_t tex_px[2 * 2 * 4] = {255, 0,   0,   255, 0,   255, 0,   255,
-                                            0,   0,   255, 255, 255, 255, 255, 255};
-  const int tex = BUI_texture_create(2, 2, tex_px, 0);
-  const int gradient = BUI_effect_create("gradient", k_gradient, 1, 2);
-  const int dialect = BUI_effect_create("dialect", k_dialect, 0, 4);
-  const int broken = BUI_effect_create("broken", k_broken, 0, 0);
-  CHECK(tex > 0 && gradient > 0 && dialect > 0 && broken > 0, "setup");
-
-  const int inputs[BUI_EFFECT_MAX_INPUTS] = {tex};
   const float floats_g[2] = {0.25f, 0.5f};
   const float floats_d[4] = {0.1f, 0.2f, 0.3f, 0.4f};
   const float bg[4] = {0.2f, 0.2f, 0.2f, 1.0f}, red[4] = {1, 0, 0, 1};
-
-  /* software raster: nothing drawn, the caller's fallback is the answer */
-  BuiRaster *cpu = BUI_raster_create(W, H);
-  BUI_raster_begin_frame(cpu, W, H);
-  CHECK(BUI_raster_effect(cpu, 16, 16, 160, 96, gradient, inputs, floats_g, 2) == 0,
-        "the software raster draws no effects");
-  BUI_raster_end_frame(cpu);
-  BUI_raster_free(cpu);
-
-  BuiRaster *gpu = BUI_raster_create(W, H);
-  if (!test_gpu_attach(gpu)) {
-    printf("gpu effect: no GPU device, skipped\n");
-    BUI_raster_free(gpu);
-    return g_fail;
-  }
   BUI_raster_begin_frame(gpu, W, H);
   BUI_raster_fill_rect(gpu, 0, 0, W, H, bg);
   const float bx = 16.0f, by = 16.0f, bw = 160.0f, bh = 96.0f;
@@ -216,7 +193,57 @@ int main(void)
   rgb_at(px, 210, 110, got);
   near3(got, grey, "where the broken effect would be", 210, 110);
   BUI_raster_free(gpu);
+}
 
+int main(void)
+{
+  validation();
+
+  static const uint8_t tex_px[2 * 2 * 4] = {255, 0,   0,   255, 0,   255, 0,   255,
+                                            0,   0,   255, 255, 255, 255, 255, 255};
+  const int tex = BUI_texture_create(2, 2, tex_px, 0);
+  const int gradient = BUI_effect_create("gradient", k_gradient, 1, 2);
+  const int dialect = BUI_effect_create("dialect", k_dialect, 0, 4);
+  const int broken = BUI_effect_create("broken", k_broken, 0, 0);
+  CHECK(tex > 0 && gradient > 0 && dialect > 0 && broken > 0, "setup");
+
+  const int inputs[BUI_EFFECT_MAX_INPUTS] = {tex};
+  const float floats_g[2] = {0.25f, 0.5f};
+  const float bg[4] = {0.2f, 0.2f, 0.2f, 1.0f}, red[4] = {1, 0, 0, 1};
+
+  /* software raster: nothing drawn, the caller's fallback is the answer */
+  BuiRaster *cpu = BUI_raster_create(W, H);
+  BUI_raster_begin_frame(cpu, W, H);
+  CHECK(BUI_raster_effect(cpu, 16, 16, 160, 96, gradient, inputs, floats_g, 2) == 0,
+        "the software raster draws no effects");
+  BUI_raster_end_frame(cpu);
+  BUI_raster_free(cpu);
+
+  BuiRaster *gpu = BUI_raster_create(W, H);
+  if (!test_gpu_attach(gpu)) {
+    printf("gpu effect: no GPU device, skipped\n");
+    BUI_raster_free(gpu);
+    return g_fail;
+  }
+  if (BUI_raster_gpu_api(gpu) == BUI_GPU_API_METAL) {
+    /* Metal runs no effects yet: nothing is drawn, the log says why, the caller's fallback shows */
+    BUI_raster_begin_frame(gpu, W, H);
+    BUI_raster_fill_rect(gpu, 0, 0, W, H, bg);
+    CHECK(BUI_raster_effect(gpu, 16, 16, 160, 96, gradient, inputs, floats_g, 2) == 0,
+          "Metal draws no effects");
+    CHECK(strstr(BUI_effect_error(gradient), "not supported on Metal") != NULL,
+          "the log says effects are not supported on Metal: %s", BUI_effect_error(gradient));
+    BUI_raster_fill_rect(gpu, 16, 16, 160, 96, red); /* the fallback */
+    BUI_raster_end_frame(gpu);
+    int got[3];
+    const float redf[3] = {1, 0, 0};
+    rgb_at(BUI_raster_pixels(gpu), 60, 60, got);
+    near3(got, redf, "the fallback", 60, 60);
+    BUI_raster_free(gpu);
+  }
+  else {
+    gpu_effects(gpu, inputs, gradient, dialect, broken);
+  }
   BUI_effect_free(gradient);
   BUI_effect_free(dialect);
   BUI_effect_free(broken);

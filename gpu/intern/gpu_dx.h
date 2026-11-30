@@ -28,13 +28,15 @@ extern const GUID bui_IID_IDXGIAdapter1;
 IDXGIAdapter *bui_dx_preferred_adapter(void);
 /* BUI_GPU_DEBUG: which API and adapter the device runs on. */
 void bui_dx_report(const char *api, IDXGIAdapter *ad);
+/* `n` rects as Win32 RECTs (DXGI dirty rects, clears). */
+void bui_dx_rects(const BuiGpuRect *in, int n, RECT *out);
 /* What a swap chain's Present returned, as BUI_PRESENT_*. */
 int bui_dx_present_status(HRESULT hr);
 /* The flip-model swap chain of an opaque window: B8G8R8A8, two buffers (the damage of the last
  * present is redrawn into the buffer of the one before, gpu_device.c). */
 DXGI_SWAP_CHAIN_DESC1 bui_dx_swap_desc(int w, int h);
 
-/* The renderer's own programs (gpu/shaders/bui_ui.hlsl, compiled into gpu_d3d11_shaders.h as
+/* The renderer's own programs (gpu/shaders/bui_ui.bsl.hh, compiled into gpu_d3d11_shaders.h as
  * shader model 4.0 bytecode, which both APIs take): one per batch kind that has vertex data. */
 typedef struct BuiDxInput {
   const char *semantic;

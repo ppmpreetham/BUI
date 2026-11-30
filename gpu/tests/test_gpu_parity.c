@@ -166,6 +166,12 @@ static void scene(BuiRaster *r, int pass)
   BUI_raster_circle(r, 200, 280, 25, 0, green);
   BUI_raster_triangles(r, tri, tcol, 3);
   BUI_raster_set_clip(r, 0, 0, 0, 0);
+  /* dot grids: apart, and overlapping (step under the diameter), cut by a clip */
+  const float dots[4] = {0.8f, 0.8f, 0.9f, 0.7f};
+  BUI_raster_dot_grid(r, 430.25f, 262.5f, 6.5f, 1.5f, 428, 260, 478, 300, dots);
+  BUI_raster_set_clip(r, 430, 305, 40, 40);
+  BUI_raster_dot_grid(r, 421.0f, 301.0f, 2.25f, 1.6f, 425, 300, 480, 350, dots);
+  BUI_raster_set_clip(r, 0, 0, 0, 0);
   if (BUI_text_native()) {
     BUI_raster_set_font(r, "", 0);
     BUI_raster_text(r, 240, 300, "GPU parity: Hello", 17, 16, white);

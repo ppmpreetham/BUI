@@ -79,6 +79,19 @@ void BUI_raster_circle(
     BuiRaster *r, float cx, float cy, float radius, float line_width, const float rgba[4]);
 void BUI_raster_line(
     BuiRaster *r, float x1, float y1, float x2, float y2, float width, const float rgba[4]);
+/* Filled discs of `radius` at (gx + i * step, gy + j * step) for every integer i, j whose centre
+ * lies in [x0, x1) x [y0, y1): what BUI_raster_circle draws for each, in one call (a node
+ * editor's dot grid; one instance on the GPU). */
+void BUI_raster_dot_grid(BuiRaster *r,
+                         float gx,
+                         float gy,
+                         float step,
+                         float radius,
+                         float x0,
+                         float y0,
+                         float x1,
+                         float y1,
+                         const float rgba[4]);
 /* Axis-aligned ellipse; line_width <= 0 fills. */
 void BUI_raster_ellipse(BuiRaster *r,
                         float cx,
@@ -325,15 +338,16 @@ const void *BUI_text_default_font(int *r_len);
  * "<folder>/<name>", read from that folder alone (not the ones inside it). */
 int BUI_text_font_dir(int i, char *r_dir, int cap);
 
-/* GPU rendering (Direct3D 11 on Windows, OpenGL 3.3 on Linux). A raster in
+/* GPU rendering (Direct3D 11 on Windows, Metal on macOS, OpenGL 3.3 on Linux). A raster in
  * GPU mode records its primitives as instances and draws them on the GPU at
  * present; it keeps the same API, clip and damage semantics. attach() creates
  * the device on a worker thread (frames keep using the software raster
  * meanwhile) unless `wait`; poll() switches over once it is ready and returns
  * 1 when the renderer changed, so the caller must redraw the whole frame. A
  * NULL window renders offscreen (BUI_raster_pixels reads the frame back).
- * `window_handle` is an HWND on Windows; on X11 it points to a
- * BuiGpuX11Window (copied during the call). */
+ * `window_handle` is an HWND on Windows; on macOS a CAMetalLayer * (the renderer sets its
+ * device, pixel format, colour space and drawable size; the host sets it as its view's layer
+ * and keeps contentsScale); on X11 it points to a BuiGpuX11Window (copied during the call). */
 typedef struct BuiGpuX11Window {
   void *display;        /* Display * the window lives on (NULL: open one) */
   unsigned long window; /* Window */
@@ -352,31 +366,35 @@ int BUI_raster_is_gpu(const BuiRaster *r);
  * BUI_GPU environment variable (1/0). Off by default. */
 void BUI_gpu_set_default(int on);
 int BUI_gpu_default(void);
-/* The graphics API of the GPU renderer on Windows (Linux has OpenGL only). Direct3D 11 is the
- * default; Direct3D 12 is opt-in, and a device that cannot start on it starts on Direct3D 11. */
+/* The graphics API of the GPU renderer. Windows: Direct3D 11 is the default; Direct3D 12 is
+ * opt-in, and a device that cannot start on it starts on Direct3D 11. macOS has Metal only, Linux
+ * OpenGL only. */
 typedef enum BuiGpuApi {
   BUI_GPU_API_DEFAULT = 0, /* no choice: what comes next in the order below */
   BUI_GPU_API_D3D11 = 1,
   BUI_GPU_API_D3D12 = 2,
   BUI_GPU_API_OPENGL = 3, /* what BUI_raster_gpu_api says on Linux */
+  BUI_GPU_API_METAL = 4,  /* macOS */
 } BuiGpuApi;
 /* The app's choice for devices created from now on (BUI_GPU_API_DEFAULT clears it; other values
  * are ignored). */
 void BUI_gpu_set_api(BuiGpuApi api);
-/* The API new devices start on, first of: the BUI_GPU_API environment variable ("d3d11" or
- * "d3d12"; anything else is ignored, with a message under BUI_GPU_DEBUG=1), BUI_gpu_set_api(),
- * the default baked into the program (below), Direct3D 11. */
+/* The API new devices start on, first of: the BUI_GPU_API environment variable ("d3d11",
+ * "d3d12" or "metal"; anything else is ignored, with a message under BUI_GPU_DEBUG=1),
+ * BUI_gpu_set_api(), the default baked into the program (below), the platform's own: Metal on
+ * macOS, else Direct3D 11. An API the platform has no renderer for starts on the platform's. */
 BuiGpuApi BUI_gpu_api(void);
 /* The API raster `r`'s device runs on (after any fall back); BUI_GPU_API_DEFAULT when it draws on
  * the CPU. */
 BuiGpuApi BUI_raster_gpu_api(const BuiRaster *r);
 /* Which GPU renders on a machine with two, as a hybrid laptop's integrated and discrete ones
- * (Windows; elsewhere the GPU is the display's). */
+ * (Windows and macOS; elsewhere the GPU is the display's). */
 typedef enum BuiGpuAdapter {
   BUI_GPU_ADAPTER_DEFAULT = 0, /* the display's: the integrated GPU of most hybrid laptops, which
                                 * costs the least power and needs no copy between GPUs */
-  BUI_GPU_ADAPTER_HIGH_PERFORMANCE = 1, /* the one DXGI picks for high performance: the discrete
-                                         * GPU (and the one vendor profilers see) */
+  BUI_GPU_ADAPTER_HIGH_PERFORMANCE = 1, /* the one DXGI picks for high performance, on macOS the
+                                         * first that is not low-power: the discrete GPU (and
+                                         * the one vendor profilers see) */
 } BuiGpuAdapter;
 /* The app's choice for devices created from now on (other values are ignored). */
 void BUI_gpu_set_adapter(BuiGpuAdapter adapter);
@@ -405,7 +423,9 @@ int BUI_gpu_slug(void);
  * A full-box pixel shader the GPU renderers run: the app gives GLSL-like source
  * (one portable dialect, see gpu/intern/gpu_effect.c and the "GPU effects" docs
  * page), the Direct3D 11 backend compiles it at run time with d3dcompiler_47.dll
- * (loaded dynamically), the OpenGL backend through the driver. As Blender does
+ * (loaded dynamically), the OpenGL backend through the driver; the Metal backend
+ * does not run effects yet (BUI_effect_error says so, the caller draws its
+ * fallback). As Blender does
  * with its shader create-infos, the interface is declared up front (inputs,
  * floats), the compile/link log is kept as the error string, and the shader is
  * created on the first frame that draws it.
@@ -481,7 +501,8 @@ int BUI_raster_target_clear(BuiRaster *r, int target, const float rgba[4]);
 const BuiGpuSink *BUI_raster_sink(BuiRaster *r);
 
 /* Blit damaged regions (or everything when `full`) straight to a native
- * window: an HWND on Windows. Returns 0 when unsupported on this platform. */
+ * window: an HWND on Windows. A GPU raster presents to the window it was attached to (the handle
+ * is unused). Returns 0 when unsupported on this platform. */
 int BUI_raster_present_native(BuiRaster *r, void *window_handle, int full);
 
 #ifdef __cplusplus

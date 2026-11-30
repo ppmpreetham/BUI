@@ -58,7 +58,7 @@ Each row has a status: **Works** when it works and is tested, **Partial** when c
 <StatusTable
   rows={[
     ["React on WebAssembly", "planned", "<code>@blender-ui/react</code> and the DOM-like API in the browser, unchanged, on top of today's <code>blenderui-web</code>"],
-    ["macOS GPU and JavaScript windows", "planned", "The GPU renderer on Metal (or the OpenGL backend), and Node windows on the main thread"],
+    ["macOS GPU and JavaScript windows", "partial", "The GPU renderer on Metal works (<code>BUI_GPU=1</code>); next, app effects and render targets on Metal, and Node windows on the main thread"],
     ["More GPU backends", "planned", "Vulkan and WebGPU, drawing the same instance stream as Direct3D 11 and OpenGL"],
     ["More from Blender's source", "planned", "IME on X11 and macOS, search-as-you-type popups, units in number fields, widget drag and drop"],
     ["Qt parity", "planned", "Measure against PySide6, run the same programs on Qt and BUI, fill in the missing classes, then let <code>import PySide6</code> programs run unchanged"],

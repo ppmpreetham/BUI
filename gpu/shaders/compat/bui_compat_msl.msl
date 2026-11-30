@@ -1,0 +1,58 @@
+/* Metal Shading Language prelude of bui_ui.bsl.hh: maps Blender's shared shader syntax to MSL.
+ * Adapted from Blender's source/blender/gpu/shaders/compat (gpu_shader_compat_msl.msl,
+ * gpu_shader_msl_builtin.msl, gpu_shader_msl_sampler.msl, gpu_shader_msl_wrapper.msl), keeping
+ * what the uber-shader uses.
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later */
+
+#include <metal_stdlib>
+
+using namespace metal;
+
+/* Don't let these go unnoticed as they are errors in GLSL. */
+#pragma clang diagnostic error "-Wreturn-type"
+
+/* Built-in functions (gpu_shader_msl_builtin.msl). */
+template<typename T> T atan(T y, T x)
+{
+  return atan2(y, x);
+}
+/* Overload for mix(vec<T>, vec<T>, float). */
+template<typename T, int S> vec<T, S> mix(vec<T, S> a, vec<T, S> b, float fac)
+{
+  return a * (1.0f - fac) + b * fac;
+}
+inline uint floatBitsToUint(float f)
+{
+  return as_type<uint>(f);
+}
+#define gpu_discard_fragment() discard_fragment()
+
+/* Textures: the wrapper struct below holds them by pointer, as gpu_shader_msl_sampler.msl's
+ * _mtl_sampler does. texelFetch reads a texel (no sampler, no filtering); texture samples. */
+template<typename T> vec<T, 4> texelFetch(thread texture2d<T> *t, int2 texel, int lod)
+{
+  return t->read(uint2(texel), uint(lod));
+}
+inline float4 texture(thread texture2d<float> *t, thread sampler *s, float2 uv)
+{
+  return t->sample(*s, uv);
+}
+
+/* Interface qualifiers (Blender's [[attribute(n)]], [[flat]], [[position]]). */
+#define BUI_ATTR(type, name, semantic, loc) type name [[attribute(loc)]];
+#define BUI_FLAT(type, name, semantic) type name [[flat]];
+#define BUI_SMOOTH(type, name, semantic) type name;
+#define BUI_POSITION(name) float4 name [[position]];
+
+/* The stage wrapping struct (gpu_shader_msl_wrapper.msl): the shader's functions become its
+ * methods and its resources its members, set by the entry points (bui_entry_msl.msl). */
+#define BUI_MSL_UNIFORM_MEMBER(type, name, slot) type name;
+#define BUI_MSL_TEXTURE_MEMBER(type, name, slot) thread texture2d<type> *name;
+#define BUI_MSL_SAMPLER_MEMBER(name, slot) thread sampler *name;
+#define BUI_SHADER_BEGIN \
+  struct BuiShader { \
+    BUI_RESOURCES(BUI_MSL_UNIFORM_MEMBER, BUI_MSL_TEXTURE_MEMBER, BUI_MSL_SAMPLER_MEMBER)
+#define BUI_SHADER_END \
+  } \
+  ;

@@ -1,7 +1,7 @@
 /* BUI GPU renderer: OpenGL 3.3 core backend (Linux / X11) — see gpu_d3d11.h.
  *
  * The same renderer as gpu_d3d11.c on OpenGL: every primitive is one instance
- * of a single uber-shader (a GLSL 330 translation of gpu/shaders/bui_ui.hlsl),
+ * of a single uber-shader (a GLSL 330 translation of gpu/shaders/bui_ui.bsl.hh),
  * drawn into a persistent framebuffer object so damage-region redraws work
  * like the software raster; present blits that frame to the window. Text
  * masks share one R8 atlas, images one BGRA atlas, and Slug glyph outlines
@@ -423,7 +423,7 @@ static int trap_end(XDisplay *dpy, XErrHandler old)
 /** \} */
 
 /* -------------------------------------------------------------------- */
-/** \name Shaders (GLSL 330 translation of gpu/shaders/bui_ui.hlsl)
+/** \name Shaders (GLSL 330 translation of gpu/shaders/bui_ui.bsl.hh)
  *
  * The frame is stored top row first: vertices map pixel y straight to NDC
  * (no flip), so gl_FragCoord is the same top-left-origin pixel center as
@@ -725,10 +725,10 @@ static const char *const k_fs_quad =
     /* same lift as the CPU glyph cache (gamma 1/1.45, like GDI's grayscale AA) */
     "    return premul(v_c0, pow(cov, 1.0 / 1.45));\n"
     "  }\n"
-    "  if (kind == K_IMAGE) {\n" /* premultiplied, bilinear: as bui_ui.hlsl */
+    "  if (kind == K_IMAGE) {\n" /* premultiplied, bilinear: as bui_ui.bsl.hh */
     "    vec2 k = v_uv.zw / R.zw;\n"
     "    vec2 lo = floor(v_uv.xy), hi = max(lo, ceil(v_uv.xy + v_uv.zw) - 1.0);\n"
-    "    if (v_p.w > 0.5) {\n" /* NV12 video frame: as bui_ui.hlsl */
+    "    if (v_p.w > 0.5) {\n" /* NV12 video frame: as bui_ui.bsl.hh */
     "      vec2 u = v_uv.xy + (s - R.xy) * k;\n"
     "      float y;\n"
     "      if (v_p.z > 0.5) {\n"
@@ -850,7 +850,7 @@ static const char *const k_fs_tri =
 
 /* textured meshes (BUI_raster_mesh: Dear ImGui's ImDrawList): position,
  * texture coordinates, RGBA8 color; clipped by the scissor; premultiplied
- * output for the shared ONE, ONE_MINUS_SRC_ALPHA blend (bui_ui.hlsl ps_mesh) */
+ * output for the shared ONE, ONE_MINUS_SRC_ALPHA blend (bui_ui.bsl.hh ps_mesh) */
 static const char *const k_vs_mesh =
     "#version 330 core\n"
     "uniform vec2 to_ndc;\n"
@@ -2645,6 +2645,12 @@ static void big_sweep(BuiGpu *g)
 int bui_gpu_max_texture(BuiGpu *g)
 {
   return g->big_max;
+}
+
+int bui_gpu_dot_grid_on(const BuiGpu *g)
+{
+  (void)g;
+  return 0; /* the GLSL translation has no K_DOTGRID: dots draw one instance each */
 }
 
 int bui_gpu_image_tex(BuiGpu *g, uint64_t key, uint64_t base, int stream, int format,

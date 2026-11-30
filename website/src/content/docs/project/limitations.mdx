@@ -30,9 +30,9 @@ BUI looks like Blender. It has Blender's Dark and Light themes (other Blender th
 ## Rendering
 
 - The **CPU rasterizer** is the default. It works everywhere and needs no GPU.
-- The optional **GPU renderer** is Direct3D 11 on Windows (Direct3D 12 opt-in: `BUI_GPU_API=d3d12`) and OpenGL 3.3 on Linux.
-- **macOS has no GPU renderer** (no Metal), so it always draws on the CPU.
-- Vulkan, Metal and WebGPU backends don't exist yet.
+- The optional **GPU renderer** is Direct3D 11 on Windows (Direct3D 12 opt-in: `BUI_GPU_API=d3d12`), Metal on macOS and OpenGL 3.3 on Linux.
+- **Metal runs no app effects yet**: an effect draws its fallback.
+- Vulkan and WebGPU backends don't exist yet.
 
 ## Platforms
 

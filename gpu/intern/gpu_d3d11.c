@@ -1,6 +1,6 @@
 /* BUI GPU renderer: the Direct3D 11 backend of gpu_device.c (the default on Windows).
  *
- * Every primitive is one instance of the uber-shader in gpu/shaders/bui_ui.hlsl, drawn with
+ * Every primitive is one instance of the uber-shader in gpu/shaders/bui_ui.bsl.hh, drawn with
  * DrawInstanced into a persistent render target; present copies the damaged rects into a
  * flip-model swap chain (a bitblt one for alpha windows) and presents them as dirty rects.
  *
@@ -565,20 +565,22 @@ static int d11_swap(BuiGpu *g, int cw, int ch)
     sd.Scaling = DXGI_SCALING_STRETCH;
     sd.AlphaMode = DXGI_ALPHA_MODE_UNSPECIFIED;
   }
-  if (FAILED(IDXGIFactory2_CreateSwapChainForHwnd(d->factory, (IUnknown *)d->dev, g->hwnd, &sd,
+  if (FAILED(IDXGIFactory2_CreateSwapChainForHwnd(d->factory, (IUnknown *)d->dev, (HWND)g->handle, &sd,
                                                   NULL, NULL, &d->swap)))
   {
     return 0;
   }
-  IDXGIFactory2_MakeWindowAssociation(d->factory, g->hwnd, DXGI_MWA_NO_ALT_ENTER);
+  IDXGIFactory2_MakeWindowAssociation(d->factory, (HWND)g->handle, DXGI_MWA_NO_ALT_ENTER);
   return 1;
 }
 
-static void d11_clear(BuiGpu *g, const RECT *r)
+static void d11_clear(BuiGpu *g, const BuiGpuRect *r)
 {
   D11 *d = DEV(g);
   const float clear[4] = {0, 0, 0, 0};
-  ID3D11DeviceContext1_ClearView(d->ctx1, (ID3D11View *)d->rtv, clear, r, 1);
+  RECT rect;
+  bui_dx_rects(r, 1, &rect);
+  ID3D11DeviceContext1_ClearView(d->ctx1, (ID3D11View *)d->rtv, clear, &rect, 1);
 }
 
 static void copy_rect(D11 *d, ID3D11Texture2D *dst, const D3D11_BOX *b)
@@ -587,8 +589,8 @@ static void copy_rect(D11 *d, ID3D11Texture2D *dst, const D3D11_BOX *b)
                                             (ID3D11Resource *)d->target, 0, b);
 }
 
-static int d11_present(BuiGpu *g, int whole, const RECT *copy, int n_copy, const RECT *dirty,
-                       int n_dirty)
+static int d11_present(BuiGpu *g, int whole, const BuiGpuRect *copy, int n_copy,
+                       const BuiGpuRect *dirty, int n_dirty)
 {
   D11 *d = DEV(g);
   ID3D11Texture2D *back = NULL;
@@ -601,14 +603,16 @@ static int d11_present(BuiGpu *g, int whole, const RECT *copy, int n_copy, const
     copy_rect(d, back, &frame);
   }
   for (int i = 0; i < n_copy; i++) {
-    const D3D11_BOX b = {(UINT)copy[i].left, (UINT)copy[i].top, 0, (UINT)copy[i].right,
-                         (UINT)copy[i].bottom, 1};
+    const D3D11_BOX b = {(UINT)copy[i].x0, (UINT)copy[i].y0, 0, (UINT)copy[i].x1,
+                         (UINT)copy[i].y1, 1};
     copy_rect(d, back, &b);
   }
   REL(back);
+  RECT rects[16]; /* n_dirty <= BuiGpu.dmg's 16 */
+  bui_dx_rects(dirty, n_dirty, rects);
   DXGI_PRESENT_PARAMETERS pp = {0};
   pp.DirtyRectsCount = (UINT)n_dirty;
-  pp.pDirtyRects = n_dirty ? (RECT *)dirty : NULL;
+  pp.pDirtyRects = n_dirty ? rects : NULL;
   return bui_dx_present_status(IDXGISwapChain1_Present1(d->swap, 0, 0, &pp));
 }
 

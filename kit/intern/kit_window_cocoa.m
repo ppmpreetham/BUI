@@ -8,7 +8,10 @@
  * Retina backing scale, the window delegate, NSCursor, NSPasteboard and
  * pointer warping. Redraw requests coalesce into one render per loop turn
  * and the damaged rectangles of the CPU raster are invalidated on an NSView
- * whose drawRect: draws the raster as a CGImage at the backing scale.
+ * whose drawRect: draws the raster as a CGImage at the backing scale. With
+ * BUI_GPU / BK_window_set_gpu the raster draws with Metal instead
+ * (gpu_metal.m) into a CAMetalLayer that becomes the view's layer once the
+ * device is ready, as GHOST_WindowCocoa sets GHOST_ContextMTL's layer.
  * Timers, the cross-thread wake (a CFRunLoopSource) and frame pacing run in
  * the loop, like the X11 host.
  *
@@ -33,6 +36,7 @@
 #ifdef BUI_WINDOW_COCOA
 
 #  import <Cocoa/Cocoa.h>
+#  import <QuartzCore/CAMetalLayer.h>
 #  include <CoreGraphics/CoreGraphics.h>
 
 #  include <float.h>
@@ -125,6 +129,8 @@ struct BKWindow {
   BKHost prev; /* the host's own callbacks (emit) */
   BuiRaster *raster;
   BKWindowCallbacks cb;
+  CAMetalLayer *layer; /* retained: the GPU renderer's (nil on the CPU) */
+  int layer_shown;     /* it is the view's layer (the raster draws on the GPU) */
   int render_pending, frames, cursor, tip_id, next_timer, full;
   int want_frame, frame_vsync;
   double frame_start; /* when the last animation frame began */
@@ -332,11 +338,12 @@ static CGColorSpaceRef srgb(void)
 }
 
 /* The raster as a CGImage: 0x00RRGGBB words are little-endian XRGB, and 0xAARRGGBB words
- * (a transparent window) premultiplied little-endian ARGB. */
+ * (a transparent window) premultiplied little-endian ARGB. Nothing on the GPU: the Metal layer
+ * shows the frame (GHOST_WindowViewCocoa.hh draws nothing either). */
 - (void)drawRect:(NSRect)dirty
 {
   CGContextRef cg = [[NSGraphicsContext currentContext] CGContext];
-  if (!cg) {
+  if (!cg || (bk && bk->layer_shown)) {
     return;
   }
   const NSRect b = [self bounds];
@@ -1031,11 +1038,89 @@ static double refresh_ms(void)
   return ms;
 }
 
-/* Invalidate the damaged rectangles (pixels -> points) and draw them now. */
+/* -- the GPU renderer (GHOST_WindowCocoa + GHOST_ContextMTL) -- */
+
+/* GHOST_WindowCocoa::updateDrawingSize: the layer's pixels per point. The drawable follows the
+ * raster's size (gpu_metal.m), which is the view's backing size. */
+static void layer_scale(BKWindow *win)
+{
+  if (win->layer && win->view) {
+    const NSRect b = [win->view bounds];
+    const NSRect px = [win->view convertRectToBacking:b];
+    win->layer.contentsScale = b.size.height > 0 ? px.size.height / b.size.height : win->px;
+  }
+}
+
+/* The view shows the Metal layer while the raster draws on the GPU (GHOST_WindowCocoa:
+ * `wantsLayer = YES; layer = metal_layer`), else draws the CPU raster itself again. The layer is
+ * set only once the device is ready: until then the CPU frames show. */
+static void layer_sync(BKWindow *win)
+{
+  const int gpu = win->view && win->layer && BUI_raster_is_gpu(win->raster);
+  if (gpu == win->layer_shown) {
+    return;
+  }
+  win->layer_shown = gpu;
+  if (gpu) {
+    [win->view setWantsLayer:YES];
+    [win->view setLayer:win->layer];
+    layer_scale(win);
+  }
+  else if (win->view) {
+    [win->view setLayer:nil];
+    [win->view setNeedsDisplay:YES];
+  }
+}
+
+/* Moves the window's raster to the GPU: Metal draws into a CAMetalLayer made as
+ * GHOST_ContextMTL::createMetalLayer (the renderer sets its device, pixel format and colour
+ * space). BUI_raster_gpu_poll switches over at a later render; a failure leaves the CPU raster. */
+static void gpu_attach(BKWindow *win)
+{
+  if (!win->view || BUI_raster_is_gpu(win->raster) || BUI_raster_gpu_pending(win->raster)) {
+    return;
+  }
+  if (!win->layer) {
+    CAMetalLayer *layer = [[CAMetalLayer alloc] init];
+    layer.edgeAntialiasingMask = 0;
+    layer.masksToBounds = NO;
+    layer.contentsGravity = kCAGravityTopLeft; /* live resize: never stretched */
+    [layer removeAllAnimations];
+    win->layer = layer;
+  }
+  if (!BUI_raster_gpu_attach(win->raster, win->layer, 0)) {
+    [win->layer release];
+    win->layer = nil;
+  }
+}
+
+/* Frees the device (it may still be starting) and the layer: the CPU raster draws again. */
+static void gpu_release(BKWindow *win)
+{
+  BUI_raster_gpu_release(win->raster);
+  layer_sync(win);
+  [win->layer release];
+  win->layer = nil;
+}
+
+/* Invalidate the damaged rectangles (pixels -> points) and draw them now; on the GPU, present
+ * (a lost device: the CPU raster redraws everything). */
 static void present(BKWindow *win, int all)
 {
   BUIKitView *v = win->view;
   if (!v) {
+    return;
+  }
+  if (BUI_raster_is_gpu(win->raster)) {
+    BUI_raster_present_native(win->raster, NULL, all);
+    if (!BUI_raster_is_gpu(win->raster)) {
+      layer_sync(win);
+      win->full = 1;
+      win->render_pending = 1;
+    }
+    else if (BUI_raster_alpha(win->raster)) {
+      [win->nswin invalidateShadow];
+    }
     return;
   }
   const CGFloat px = win->px;
@@ -1060,6 +1145,10 @@ static void present(BKWindow *win, int all)
 
 static void do_render(BKWindow *win)
 {
+  if (BUI_raster_gpu_poll(win->raster)) {
+    win->full = 1; /* the renderer changed: its frame starts empty */
+    layer_sync(win);
+  }
   const int w = BK_MAX(1, win->w), h = BK_MAX(1, win->h);
   const int resized = BUI_raster_width(win->raster) != w || BUI_raster_height(win->raster) != h;
   const int regions = BK_render(win->ctx, win->raster, w, h, win->full || resized);
@@ -1311,6 +1400,7 @@ static void on_backing_changed(BKWindow *win)
       }
     }
   }
+  layer_scale(win);
   win->full = 1;
   win->render_pending = 1;
   update_size(win);
@@ -1332,6 +1422,7 @@ static void close_window(BKWindow *win)
     return;
   }
   NSWindow *nw = win->nswin;
+  gpu_release(win); /* the layer and its drawables belong to the view */
   win->nswin = nil;
   if (win->view) {
     win->view->bk = NULL;
@@ -1431,6 +1522,9 @@ BKWindow *BK_window_new(BKContext *ctx, const char *title, int width, int height
   BKHost host = {win,           host_request,       host_set_cursor, host_warp,
                  host_clipboard_get, host_clipboard_set, host_schedule, host_emit};
   BK_context_set_host(ctx, &host);
+  if (BUI_gpu_default()) {
+    gpu_attach(win);
+  }
   return win;
 }
 
@@ -1548,13 +1642,15 @@ BuiRaster *BK_window_raster(BKWindow *win)
 
 void BK_window_set_gpu(BKWindow *win, int on)
 {
-  (void)win;
-  (void)on; /* the GPU renderer is Direct3D 11: the Cocoa host presents the CPU raster */
+  if (win && on) {
+    gpu_attach(win);
+    host_request(win);
+  }
 }
 
 int BK_window_gpu(BKWindow *win)
 {
-  return 0;
+  return win && BUI_raster_is_gpu(win->raster);
 }
 
 int BK_window_frames(BKWindow *win)
@@ -1646,7 +1742,12 @@ void BK_window_wm(BKWindow *win, const char *key, double a, double b)
     else if (!strcmp(key, "transparent")) { /* per-pixel alpha: a clear, non-opaque window */
       const int on = a != 0.0;
       if (on != BUI_raster_alpha(win->raster)) {
+        const int gpu = BUI_raster_is_gpu(win->raster) || BUI_raster_gpu_pending(win->raster);
         BUI_raster_set_alpha(win->raster, on);
+        if (gpu) { /* the device keeps the alpha it was made with: a new one */
+          gpu_release(win);
+          gpu_attach(win);
+        }
         [nw setOpaque:!on];
         [nw setBackgroundColor:on ? [NSColor clearColor] : [NSColor windowBackgroundColor]];
         win->full = 1;
@@ -1782,6 +1883,16 @@ static void run_timers(void)
 
 static void render_due(void)
 {
+  for (BKWindow *win = g_windows; win; win = win->next) {
+    /* a GPU device that is ready switches an idle window over too, drawing its first frame now:
+     * the view shows the layer from here on */
+    if (win->nswin && BUI_raster_gpu_pending(win->raster) && BUI_raster_gpu_poll(win->raster)) {
+      layer_sync(win);
+      win->full = 1;
+      win->render_pending = 1;
+      win->next_frame = 0.0;
+    }
+  }
   const double t = now_ms();
   for (BKWindow *win = g_windows; win; win = win->next) {
     if (win->nswin && win->render_pending && t >= win->next_frame) {
@@ -1802,6 +1913,9 @@ static double next_wait(void)
     if (win->render_pending) {
       const double d = BK_MAX(0.0, win->next_frame - t);
       wait = wait < 0 ? d : BK_MIN(wait, d);
+    }
+    if (BUI_raster_gpu_pending(win->raster)) { /* check the device once per refresh */
+      wait = wait < 0 ? refresh_ms() : BK_MIN(wait, refresh_ms());
     }
     for (int i = 0; i < MAX_TIMERS; i++) {
       if (win->timers[i].ident != 0) {

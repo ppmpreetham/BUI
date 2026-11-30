@@ -13,7 +13,10 @@ Here's the story of BUI so far, in plain words: what each release gave you, and 
 
 ## Coming next
 
-Nothing is waiting on `main` yet. What lands after 0.6.0 shows up here first; the details are under **Unreleased** in the changelog.
+What lands after 0.6.0 shows up here first; the details are under **Unreleased** in the changelog.
+
+- **The GPU renderer on macOS.** `BUI_GPU=1` draws a Mac window through Metal, with the same pixels as the CPU renderer, after Blender's Metal backend. An 800-node editor at 2880×1800 drops from 50 ms of CPU a frame to 6 ms, and its dot grid is now one quad per level where the dots are dense. App effects don't run on Metal yet (they draw their fallback), and the CPU stays the default on macOS for now. See [GPU backends](../../concepts/gpu-backends/#metal-macos).
+- **One shader source for Direct3D and Metal**, `gpu/shaders/bui_ui.bsl.hh`, written in Blender's shared shader syntax.
 
 </Release>
 
