@@ -17,6 +17,9 @@ All notable changes to **blenderui** (BUI). The format follows
 - **`calc()` mixing a percentage and a length in a position** (`radial-gradient(at calc(50px + 50%) ...)`, `background-position`, `background-size`) dropped the whole value.
 - Web-platform-tests: **4,924 of 7,135 pass (69.0%)**, from 4,860.
 
+### Added
+- **A tab's icon and close box are drawn by the host** (`BK_tabs_set_tab_icon`, `BK_tabs_set_tab_close`, `setTabIcon` / `setTabClose` in D). Blender's tabs are labels; a browser's are an icon, a name and an X, and none of the three is a theme key. The kit keeps the tab's width, the gap either side of the label and the label's own ellipsis, and calls the host's pen once per mark with a box (the icon at the tab's left, the close box at its right), the tab's index, its page, whether it is the current tab and whether the pointer is over it - which is when a browser shows the X at all. A press in the close box sends `BK_EV_CLOSE` (the tab's index, its page as the event's ref) instead of selecting the tab: the host closes the page and takes the tab away. Either mark can be set without the other, and NULL gives the room back, so a strip that asks for nothing is exactly as before.
+
 ## [0.6.0] - 2026-11-26
 
 ### Added

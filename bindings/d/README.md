@@ -358,6 +358,29 @@ default for either coordinate). `Node.setMenu` fills a menu button.
 are there for tests and automation. `Context.hitAt(x, y)` returns the
 interactive node under a point.
 
+## Tabs
+
+A `"tabs"` node is a strip of labels with a page under it. The kit lays the
+strip out and keeps each tab's label; the host draws the marks:
+
+```d
+tabs.setTabIcon((TabMark at) {
+    /* at.part: the icon or the close box; at.index: the tab, whose page is
+       the child at that index; at.x/at.y/at.w/at.h: the box to draw in;
+       at.active: the current tab; at.hot: the pointer is over it;
+       at.raster: the frame's target, valid only during the call */
+}, 16);
+tabs.setTabClose((TabMark at) { /* the close box */ }, 16);
+```
+
+Both marks are optional and independent: an icon without a close box, or the
+other way round, is a tab with one mark. The box is `size` pixels square; the
+kit places the icon at the tab's left and the close box at its right, and
+keeps the label's own ellipsis. A press in the close box sends `BK_EV_CLOSE`
+(the tab's index, its page as the event's reference) instead of selecting the
+tab, so the host closes the page and takes the tab away - the kit keeps
+neither. Passing `null` gives the room back: the tab is a label again.
+
 ## Images, video and canvas
 
 ```d

@@ -169,6 +169,50 @@ slider.onChange((NodeEvent e) {
 
 Callbacks run inside C frames. The wrappers catch exceptions and store the first one: `Context.pendingError()` returns it and `Context.check()` rethrows it. Every context input and render method calls `check()` for you, so a throwing host callback surfaces at the next input or render call. Window callbacks (timers, close, frame and focus) store their exceptions the same way; `Window.pendingError()` and `Window.check()` expose them, even when the handler frees the window. `Custom` and `Video` callbacks use the same pattern.
 
+## Tabs
+
+A `"tabs"` node is a strip of labels with a page under it. The kit lays the
+strip out and keeps each tab's label; the host draws the two marks:
+
+```d
+import bui;
+
+void main() {
+    auto root = new Node("frame");
+    auto tabs = new Node("tabs");
+    root.add(tabs);
+
+    auto first = new Node("label");
+    auto second = new Node("label");
+    first.set("text", "One");
+    second.set("text", "Two");
+    tabs.add(first);
+    tabs.add(second);
+    tabs.setStrs("items", ["One", "Two"]);
+    tabs.set("current", 0);
+
+    tabs.setTabIcon((TabMark at) {
+        /* at.part: the icon or the close box; at.index: the tab, whose page is
+           the child at that index; at.x/at.y/at.w/at.h: the box to draw in;
+           at.active: the current tab; at.hot: the pointer is over it;
+           at.raster: the frame's target, valid only during the call */
+    }, 16);
+    tabs.setTabClose((TabMark at) { /* the close box */ }, 16);
+
+    auto context = new Context(root);
+    auto raster = new Raster(320, 120);
+    context.render(raster, true);
+}
+```
+
+Both marks are optional and independent, and the box is `size` pixels square.
+The raw API is `BK_tabs_set_tab_icon` and `BK_tabs_set_tab_close`.
+
+A press in the close box sends `BK_EV_CLOSE` (the tab's index, its page as the
+event's reference) instead of selecting the tab. The host closes the page and
+takes the tab away - the kit keeps neither, and a strip that asks for nothing
+is exactly as it was.
+
 ## Ownership
 
 A `Node` created in D owns its C node. `free()` releases it and is idempotent; the destructor calls it too. Nodes the kit returns (`parent`, `child`, `hover`, `focus`, `popup`, `pickerPart`) are borrowed and never free their C node. When the node has a D wrapper, that wrapper is returned, so identity survives the round trip.

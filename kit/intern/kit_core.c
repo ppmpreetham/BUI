@@ -261,6 +261,29 @@ static void node_detach(BKNode *child)
   }
 }
 
+/* Clear the host-drawn marks of `n` and everything under it (BUI_kit.h): the
+ * tabs' icon and close box and a tree's row icons. A mark's callback object
+ * belongs to a binding, and a node that survives a freed subtree may still
+ * point at one, so this walks the native tree once and asks each class to
+ * forget its marks. It touches no layout and calls no callback.
+ *
+ * Host-owned descendants are cleared too, and must be: a mark's sink is stored
+ * with the topmost wrapper that owns the subtree, not with the node that draws
+ * it, so a surviving host child can still point at a sink this subtree's
+ * wrapper is about to release. A binding clears the child's marks when its own
+ * wrapper goes, if the sink is its. */
+void BK_node_clear_marks(BKNode *n)
+{
+  if (!n) {
+    return;
+  }
+  bk_tabs_clear_marks(n);
+  bk_tree_clear_marks(n);
+  for (int i = 0; i < n->nkids; i++) {
+    BK_node_clear_marks(n->kids[i]);
+  }
+}
+
 void BK_node_free(BKNode *n)
 {
   if (!n) {
@@ -2086,6 +2109,11 @@ static void free_popup(BKNode *p)
   if (p->cls == &bk_cls_menu || p->cls == &bk_cls_pie) {
     bk_menu_on_close(p);
   }
+  /* The kit detaches host-owned nodes instead of freeing them, so a mark's
+   * native callback can outlive the binding store that holds its sink. The
+   * binding is not told when a popup closes, so clear the callbacks here,
+   * before the popup and its owner can go away. */
+  BK_node_clear_marks(p);
   p->parent = NULL;
   BK_node_free(p);
 }
