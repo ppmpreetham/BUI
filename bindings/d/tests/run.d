@@ -511,6 +511,111 @@ private void testMenus() {
     check(clicks == 1, "menu callback");
     check(context.popupCount() == 0, "menu closed after picking");
 
+    // Ten rows in a 120px window: the menu stops at the window edge and
+    // scrolls instead of losing its last rows. The down button walks one
+    // windowful, and a press on it is never a row.
+    auto tallRoot = new Node("frame");
+    auto tallContext = new Context(tallRoot);
+    auto tallRaster = new Raster(240, 120);
+    tallContext.openMenu(tallRoot, [new MenuItem("One", {}), new MenuItem("Two", {}),
+                                     new MenuItem("Three", {}), new MenuItem("Four", {}),
+                                     new MenuItem("Five", {}), new MenuItem("Six", {}),
+                                     new MenuItem("Seven", {}), new MenuItem("Eight", {}),
+                                     new MenuItem("Nine", {}), new MenuItem("Ten", {})],
+                         null, 10, 10);
+    check(tallContext.popupCount() == 1, "tall menu popup opened");
+    auto tallMenu = tallContext.popup(0);
+    tallContext.render(tallRaster, true);
+    const before = tallContext.menuRowRect(tallMenu, 0);
+    const box = tallMenu.rect();
+    check(box[1] + box[3] <= 120, "the menu stops at the window edge");
+    tallContext.scroll(cast(int) (box[0] + box[2] / 2), cast(int) (box[1] + box[3] / 2), 2.0f, 0.0f);
+    tallContext.render(tallRaster, true);
+    check(tallContext.menuRowRect(tallMenu, 0)[1] == before[1],
+          "a sideways scroll leaves the menu where it is");
+    tallContext.press(cast(int) (box[0] + box[2] - 7), cast(int) (box[1] + 20), 0);
+    tallContext.motion(cast(int) (box[0] + box[2] - 7), cast(int) (box[1] + box[3] - 8), 0);
+    tallContext.release(cast(int) (box[0] + box[2] - 7), cast(int) (box[1] + box[3] - 8), 0);
+    tallContext.render(tallRaster, true);
+    const after = tallContext.menuRowRect(tallMenu, 0);
+    check(after[1] < before[1], "dragging the scrollbar thumb scrolls the menu");
+    const last = tallContext.menuRowRect(tallMenu, 9);
+    check(last[1] + last[3] <= box[1] + box[3] && last[1] >= box[1],
+          "dragging to the bottom reaches the last row");
+    check(tallContext.popupCount() == 1, "a scrollbar drag does not pick a row");
+    // Release off the scrollbar after pressing the track: still a scroll, not
+    // a row picked under the pointer.
+    tallContext.press(cast(int) (box[0] + box[2] - 7), cast(int) (box[1] + 8), 0);
+    tallContext.release(cast(int) (box[0] + 8), cast(int) (box[1] + 8), 0);
+    tallContext.render(tallRaster, true);
+    const int afterTrack = tallContext.menuRowRect(tallMenu, 0)[1];
+    check(afterTrack > after[1], "clicking above the thumb scrolls back");
+    check(tallContext.popupCount() == 1, "a scrollbar track click does not pick a row");
+    for (int i = 0; i < 4; i++) {
+        tallContext.wheel(cast(int) (box[0] + box[2] / 2), cast(int) (box[1] + box[3] / 2), -1, 0);
+    }
+    tallContext.render(tallRaster, true);
+    const lastRow = tallContext.menuRowRect(tallMenu, 9);
+    tallContext.motion(cast(int) (lastRow[0] + lastRow[2] / 2),
+                       cast(int) (lastRow[1] + lastRow[3] / 2), 0);
+    auto shortRaster = new Raster(240, 80);
+    tallContext.render(shortRaster, true);
+    const shortBox = tallMenu.rect();
+    const focused = tallContext.menuRowRect(tallMenu, 9);
+    check(focused[1] >= shortBox[1] && focused[1] + focused[3] <= shortBox[1] + shortBox[3],
+          "a resize keeps the focused row visible");
+    shortRaster.free();
+    tallContext.closePopups();
+    tallRaster.free();
+    tallContext.free();
+    tallRoot.free();
+
+    // A window resize that clamps the parent's scroll closes the submenu
+    // instead of leaving it pointing at a row that moved.
+    auto subRoot = new Node("frame");
+    auto subContext = new Context(subRoot);
+    auto subRaster = new Raster(240, 120);
+    MenuItem[] subs;
+    for (int i = 0; i < 15; i++) {
+        subs ~= MenuItem.submenu("Sub", [new MenuItem("Leaf", {})]);
+    }
+    subContext.openMenu(subRoot, subs, null, 10, 10);
+    subContext.render(subRaster, true);
+    auto parentMenu = subContext.popup(0);
+    subContext.wheel(120, 60, -1, 0);
+    subContext.render(subRaster, true);
+    const row5 = subContext.menuRowRect(parentMenu, 5);
+    subContext.press(row5[0] + row5[2] / 2, row5[1] + row5[3] / 2, 0);
+    subContext.release(row5[0] + row5[2] / 2, row5[1] + row5[3] / 2, 0);
+    check(subContext.popupCount() == 2, "submenu opened");
+    auto bigRaster = new Raster(240, 300);
+    subContext.render(bigRaster, true);
+    check(subContext.popupCount() == 1, "a resize that clamps the scroll closes the submenu");
+    bigRaster.free();
+    subContext.closePopups();
+    subRaster.free();
+    subContext.free();
+    subRoot.free();
+
+    // A context menu near the bottom keeps its anchor and scrolls in place;
+    // it does not jump to the top of the window.
+    auto anchorRoot = new Node("frame");
+    auto anchorContext = new Context(anchorRoot);
+    auto anchorRaster = new Raster(320, 300);
+    auto many = new MenuItem[20];
+    for (int i = 0; i < 20; i++) {
+        many[i] = new MenuItem("Row", {});
+    }
+    anchorContext.openMenu(anchorRoot, many, null, 10, 80);
+    check(anchorContext.popupCount() == 1, "anchored menu popup opened");
+    auto anchorMenu = anchorContext.popup(0);
+    anchorContext.render(anchorRaster, true);
+    check(anchorMenu.rect()[1] == 80, "a context menu keeps its anchor and scrolls");
+    anchorContext.closePopups();
+    anchorRaster.free();
+    anchorContext.free();
+    anchorRoot.free();
+
     raster.free();
     context.free();
     root.free();

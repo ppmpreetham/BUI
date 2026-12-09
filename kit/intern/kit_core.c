@@ -2145,6 +2145,7 @@ void bk_open_popup(BKContext *ctx, BKNode *popup, BKNode *owner, BKNode *parent_
     bk_ctx_dirty_rect(ctx, ctx->tip_rect);
   }
   if (ctx->win_w > 0) {
+    bk_menu_on_open(popup);
     bk_popup_place(popup, ctx->win_w, ctx->win_h);
   }
   bk_invalidate(popup);
@@ -3377,6 +3378,10 @@ static int in_BK_wheel(BKContext *ctx, int x, int y, int delta, float px, int mo
     }
     BKEvent e = make_event(ctx, n, x, y, mods);
     e.delta = delta;
+    /* `wheel_y` stays the exact distance every existing consumer expects;
+     * sideways events also mark `wheel_x`, which the menu reads to reject
+     * horizontal motion without changing what other widgets receive. */
+    e.wheel_x = horizontal ? (px != 0.0f ? px : (float)delta) : 0.0f;
     e.wheel_y = px;
     if (n == target) {
       bk_event(n, BK_EV_WHEEL, mods, &e);
