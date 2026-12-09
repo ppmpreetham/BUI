@@ -934,25 +934,243 @@ static void tabs_select(BKNode *n, int i)
   }
 }
 
-static int tab_h(void)
+/* The host's marks: a tab's icon on the left, its close box on the right. Both
+ * are boxes the host draws into, sized when it asks for them; the kit keeps the
+ * label between them and the tab's width around them. */
+typedef struct TabMarks {
+  BKTabMarkFn icon;
+  void *icon_user;
+  int icon_w;
+  BKTabMarkFn close;
+  void *close_user;
+  int close_w;
+  /* How far the strip is scrolled: a window with more tabs than width shows
+   * the ones around the current page, and the wheel moves the rest into view. */
+  int scroll;
+} TabMarks;
+
+#define TABS_MARKS(n) ((TabMarks *)(n)->ext)
+
+static TabMarks *tabs_marks(BKNode *n, bool create)
 {
-  return bk_iround(1.25f * u());
+  TabMarks *m = TABS_MARKS(n);
+  if (!m && create) {
+    m = (TabMarks *)calloc(1, sizeof(TabMarks));
+    n->ext = m;
+  }
+  return m;
 }
 
-static void tab_geom(BKNode *n, int i, int *x, int *w)
+/* The header must be tall enough for the larger mark the host asked for,
+ * or the page below paints over its lower edge. */
+static int tab_h(BKNode *n)
 {
-  int xx = n->x;
-  for (int k = 0; k < n->items.n; k++) {
-    const int tw = (int)bk_text_width(n->items.v[k], -1, false) + 2 * u();
-    if (k == i) {
-      *x = xx;
-      *w = tw;
-      return;
-    }
-    xx += tw + 2;
+  const TabMarks *m = TABS_MARKS(n);
+  const int mark = m ? BK_MAX(m->icon_w, m->close_w) : 0;
+  return BK_MAX(bk_iround(1.25f * u()), mark + 2);
+}
+
+static void tabs_free(BKNode *n)
+{
+  free(n->ext);
+  n->ext = NULL;
+}
+
+/* The strip's scroll offset lives with the marks, but a host that never asked
+ * for a mark still needs one to scroll. Read zero without allocating; create
+ * the record only when the strip actually moves. */
+static int tabs_scroll(const BKNode *n)
+{
+  const TabMarks *m = TABS_MARKS(n);
+  return m ? m->scroll : 0;
+}
+
+static void tabs_scroll_set(BKNode *n, int scroll)
+{
+  TabMarks *m = tabs_marks(n, true);
+  if (m) {
+    m->scroll = scroll;
   }
-  *x = xx;
-  *w = 0;
+}
+
+void bk_tabs_clear_marks(BKNode *n)
+{
+  if (n->cls == &bk_cls_tabs) {
+    TabMarks *m = TABS_MARKS(n);
+    if (m) {
+      m->icon = NULL;
+      m->icon_user = NULL;
+      m->icon_w = 0;
+      m->close = NULL;
+      m->close_user = NULL;
+      m->close_w = 0;
+    }
+  }
+}
+
+/* A tab with marks breathes like a browser's (10 in from the left, 6 to the
+ * right, 8 between a mark and the label); one with none keeps Blender's. */
+static int tab_pad_l(void)
+{
+  return bk_iround(0.5f * u());
+}
+
+static int tab_pad_r(void)
+{
+  return bk_iround(0.3f * u());
+}
+
+static int tab_gap(void)
+{
+  return bk_iround(0.4f * u());
+}
+
+static bool tabs_marked(const BKNode *n)
+{
+  const TabMarks *m = TABS_MARKS(n);
+  return m && (m->icon || m->close);
+}
+
+typedef struct TabBox {
+  int x, w;
+  int icon_x;
+  int label_x;
+  int label_w;    /* the label's own width: the box handed to bk_text_in keeps it whole */
+  int close_x;
+  bool has_icon;  /* presence is a flag: a tab may start at a negative x */
+  bool has_close;
+} TabBox;
+
+static int tab_width(BKNode *n, int k)
+{
+  const TabMarks *m = TABS_MARKS(n);
+  /* bk_text_in measures the label in whole pixels; reserve the same number,
+   * rounding up, or a fractional width would truncate a label that fits. */
+  const int text = (int)ceilf(bk_text_width(n->items.v[k], -1, false));
+  if (!tabs_marked(n)) {
+    return text + 2 * u();
+  }
+  int w = tab_pad_l() + text + tab_pad_r();
+  if (m->icon) {
+    w += m->icon_w + tab_gap();
+  }
+  if (m->close) {
+    w += m->close_w + tab_gap();
+  }
+  return w;
+}
+
+/* Where tab `i`'s three parts start when the tab begins at `x`. */
+static void tab_geom_at(BKNode *n, int i, int x, TabBox *b)
+{
+  const TabMarks *m = TABS_MARKS(n);
+  b->x = x;
+  b->w = (i >= 0 && i < n->items.n) ? tab_width(n, i) : 0;
+  b->has_icon = b->has_close = false;
+  b->icon_x = b->close_x = 0;
+  b->label_w = (i >= 0 && i < n->items.n)
+                   ? (int)ceilf(bk_text_width(n->items.v[i], -1, false)) : 0;
+  int tx = b->x + tab_pad_l();
+  if (tabs_marked(n)) {
+    if (m->icon) {
+      b->has_icon = true;
+      b->icon_x = tx;
+      tx += m->icon_w + tab_gap();
+    }
+    b->label_x = tx;
+    if (m->close) {
+      b->has_close = true;
+      b->close_x = b->x + b->w - tab_pad_r() - m->close_w;
+      /* A name too long for its tab ends where the X starts, not under it. */
+      b->label_w = BK_MIN(b->label_w, b->close_x - tab_gap() - b->label_x);
+    }
+  }
+  else {
+    b->label_x = b->x;
+  }
+}
+
+/* The strip's actual content width: every tab and the 2px gap before the next,
+ * with no gap after the last tab. Overflow and the end of the scroll use the
+ * same number, so a strip that exactly fits does not show arrows. */
+static int tabs_content_w(BKNode *n)
+{
+  int w = 0;
+  for (int k = 0; k < n->items.n; k++) {
+    w += tab_width(n, k);
+    if (k + 1 < n->items.n) {
+      w += 2;
+    }
+  }
+  return w;
+}
+
+/* A strip wider than its window grows two arrow boxes at its edges: the tabs
+ * scroll between them, and neither side eats into a tab's space. An explicitly
+ * narrow strip keeps its tabs instead: two boxes that leave no window would
+ * hide every tab and reject every hit. */
+static int tabs_arrow_w(BKNode *n)
+{
+  if (tabs_content_w(n) <= n->w) {
+    return 0;
+  }
+  const int h = tab_h(n);
+  /* Arrows only when a tab-height window remains between them. */
+  return n->w >= 3 * h ? h : 0;
+}
+
+/* Where tab `i` is: walk the widths before it, then its own parts. The strip
+ * scrolls under a fixed window between the two arrows. */
+static void tab_geom(BKNode *n, int i, TabBox *b)
+{
+  int x = n->x + tabs_arrow_w(n) - tabs_scroll(n);
+  for (int k = 0; k < n->items.n && k < i; k++) {
+    x += tab_width(n, k) + 2;
+  }
+  tab_geom_at(n, i, x, b);
+}
+
+/* The furthest the strip can move before its last tab reaches the right edge.
+ * The content width has no gap after the last tab, so reaching the end leaves
+ * no dead travel and the right arrow dims when there is nothing left. */
+static int tabs_max_scroll(BKNode *n)
+{
+  return BK_MAX(0, tabs_content_w(n) - (n->w - 2 * tabs_arrow_w(n)));
+}
+
+/* Keep the current tab inside the window: a tab opened at the far end, or one
+ * whose neighbours grew, must not be selected off-screen. */
+static void tabs_reveal(BKNode *n)
+{
+  if (n->current < 0 || n->current >= n->items.n) {
+    /* The strip may have shrunk under a stored offset; clamp it even when
+     * there is no tab to reveal. Zero is already in range, so skip the label
+     * measurements the clamp would need. */
+    if (tabs_scroll(n) > 0) {
+      tabs_scroll_set(n, BK_CLAMP(tabs_scroll(n), 0, tabs_max_scroll(n)));
+    }
+    return;
+  }
+  const int arrow = tabs_arrow_w(n);
+  const int left = n->x + arrow;
+  const int right = n->x + n->w - arrow;
+  const int window = right - left;
+  TabBox b;
+  tab_geom(n, n->current, &b);
+  int s = tabs_scroll(n);
+  if (b.w > window) {
+    /* A tab wider than the window cannot be fully revealed. Align its left
+     * edge and keep it there; alternating between the two edges would make
+     * the strip jump on every relayout without an input. */
+    s = BK_CLAMP(b.x + s - left, 0, tabs_max_scroll(n));
+  }
+  else if (b.x < left) {
+    s -= left - b.x;
+  }
+  else if (b.x + b.w > right) {
+    s += b.x + b.w - right;
+  }
+  tabs_scroll_set(n, BK_CLAMP(s, 0, tabs_max_scroll(n)));
 }
 
 static void tabs_measure(BKNode *n, int *rw, int *rh)
@@ -965,15 +1183,18 @@ static void tabs_measure(BKNode *n, int *rw, int *rh)
     ph = BK_MAX(ph, h);
   }
   for (int k = 0; k < n->items.n; k++) {
-    tabs_w += (int)bk_text_width(n->items.v[k], -1, false) + 2 * u() + 2;
+    tabs_w += tab_width(n, k) + 2;
   }
   *rw = BK_MAX(tabs_w, pw);
-  *rh = tab_h() + ph;
+  *rh = tab_h(n) + ph;
 }
 
 static void tabs_arrange(BKNode *n)
 {
-  const int th = tab_h();
+  const int th = tab_h(n);
+  /* A resize, or a tab closing under a scrolled strip, can leave the current
+   * page outside the window; arrange is where every relayout passes through. */
+  tabs_reveal(n);
   for (int i = 0; i < n->nkids; i++) {
     BKNode *c = n->kids[i];
     if (i == n->current) {
@@ -988,43 +1209,133 @@ static void tabs_arrange(BKNode *n)
 
 static int tabs_tab_at(BKNode *n, int x, int y)
 {
-  if (y >= n->y + tab_h()) {
-    return -1;
+  const int arrow = tabs_arrow_w(n);
+  if (y >= n->y + tab_h(n) || x < n->x + arrow || x >= n->x + n->w - arrow) {
+    return -1; /* a tab scrolled out of the window is not under the pointer */
   }
+  int left = n->x + arrow - tabs_scroll(n);
   for (int i = 0; i < n->items.n; i++) {
-    int tx, tw;
-    tab_geom(n, i, &tx, &tw);
-    if (x >= tx && x < tx + tw) {
+    TabBox b;
+    tab_geom_at(n, i, left, &b);
+    if (x >= b.x && x < b.x + b.w) {
       return i;
     }
+    left += b.w + 2;
+  }
+  return -1;
+}
+
+/* Where a mark of `size` sits in the header: below the top edge, centred in
+ * the space the header leaves. */
+static int tab_mark_y(BKNode *n, int size)
+{
+  return n->y + 2 + (tab_h(n) - 2 - size) / 2;
+}
+
+/* A press in a tab's close box: only where the host asked for one. */
+static int tabs_close_at(BKNode *n, int x, int y)
+{
+  const TabMarks *m = TABS_MARKS(n);
+  if (!m || !m->close) {
+    return -1;
+  }
+  const int arrow = tabs_arrow_w(n);
+  /* The close box is a square: a press below it, in the same column, is not
+   * a close. */
+  const int size = m->close_w;
+  const int my = tab_mark_y(n, size);
+  if (y < my - 2 || y >= my + size + 2 || x < n->x + arrow || x >= n->x + n->w - arrow) {
+    return -1;
+  }
+  for (int i = 0, left = n->x + arrow - tabs_scroll(n); i < n->items.n; i++) {
+    TabBox b;
+    tab_geom_at(n, i, left, &b);
+    if (b.has_close && x >= b.close_x - 2 && x < b.close_x + size + 2) {
+      return i;
+    }
+    left += b.w + 2;
   }
   return -1;
 }
 
 static BKNode *tabs_hit(BKNode *n, int x, int y)
 {
-  if (y < n->y + tab_h()) {
+  if (y < n->y + tab_h(n)) {
     return n;
   }
   BKNode *page = current_page(n);
   return page ? bk_hit(page, x, y) : NULL;
 }
 
+/* The two arrow boxes at the ends of an overflowing strip. `n->hot` uses the
+ * negative side of the tab index for them, so a hover needs no extra state. */
+#define TABS_ARROW_LEFT (-2)
+#define TABS_ARROW_RIGHT (-3)
+
+static int tabs_arrow_at(BKNode *n, int x, int y)
+{
+  const int arrow = tabs_arrow_w(n);
+  if (!arrow || y >= n->y + tab_h(n)) {
+    return 0;
+  }
+  if (x >= n->x && x < n->x + arrow) {
+    return TABS_ARROW_LEFT;
+  }
+  if (x >= n->x + n->w - arrow && x < n->x + n->w) {
+    return TABS_ARROW_RIGHT;
+  }
+  return 0;
+}
+
+static void tabs_hot_recheck(BKNode *n, int x, int y);
+
 static int tabs_press(BKNode *n, BKEvent *e)
 {
+  const int arrow = tabs_arrow_at(n, e->x, e->y);
+  if (arrow) {
+    const int arrow_w = tabs_arrow_w(n);
+    const int page = BK_MAX(1, n->w - 2 * arrow_w);
+    const int s = BK_CLAMP(tabs_scroll(n) + (arrow == TABS_ARROW_LEFT ? -page : page),
+                           0, tabs_max_scroll(n));
+    if (s != tabs_scroll(n)) {
+      tabs_scroll_set(n, s);
+      bk_invalidate(n);
+    }
+    tabs_hot_recheck(n, e->x, e->y);
+    return 1;
+  }
+  const int closing = tabs_close_at(n, e->x, e->y);
+  if (closing >= 0) {
+    /* The host owns the page: it closes it, and takes the tab away. */
+    bk_emit(n, BK_EV_CLOSE, closing < n->nkids ? n->kids[closing]->ref : NULL, closing, 0);
+    return 1;
+  }
   tabs_select(n, tabs_tab_at(n, e->x, e->y));
   return 1;
 }
 
 static int tabs_move(BKNode *n, BKEvent *e)
 {
-  const int hot = tabs_tab_at(n, e->x, e->y);
+  const int arrow = tabs_arrow_at(n, e->x, e->y);
+  const int hot = arrow ? arrow : tabs_tab_at(n, e->x, e->y);
   if (hot != n->hot) {
     n->hot = hot;
     bk_invalidate(n);
     return 1;
   }
   return 0;
+}
+
+/* The pointer did not move, but the strip did: after a scroll the tab under it
+ * may be a different one, and the host's marks read `n->hot` on the next draw. */
+static void tabs_hot_recheck(BKNode *n, int x, int y)
+{
+  const int arrow = tabs_arrow_at(n, x, y);
+  const int hot = arrow ? arrow : tabs_tab_at(n, x, y);
+  if (hot != n->hot) {
+    n->hot = hot;
+    bk_invalidate(n);
+  }
 }
 
 static int tabs_leave(BKNode *n)
@@ -1039,17 +1350,118 @@ static int tabs_wheel(BKNode *n, BKEvent *e)
     tabs_select(n, n->current - (e->delta > 0 ? 1 : -1));
     return 1;
   }
+  /* More tabs than width: the wheel walks the strip, the way a browser's tab
+   * bar does, instead of falling through to the page below. Only over the
+   * header: a wheel over page content still belongs to the page's scroll
+   * container. */
+  const int max = tabs_max_scroll(n);
+  if (max > 0 && e->y < n->y + tab_h(n)) {
+    /* A notch is a tab's height of travel: enough to walk a long strip, and
+     * small enough to stop on the tab the pointer is aiming at. */
+    const int s = BK_CLAMP(tabs_scroll(n) - e->delta * 3 * tab_h(n), 0, max);
+    if (s != tabs_scroll(n)) {
+      tabs_scroll_set(n, s);
+      bk_invalidate(n);
+    }
+    tabs_hot_recheck(n, e->x, e->y);
+    return 1;
+  }
   return 0;
 }
 
-static void tabs_draw(BKNode *n)
+/* Hand one of a tab's marks to the host's pen, with the box it may fill. */
+static void tab_mark(BKNode *n, const TabMarks *m, bool icon, int i, int x, bool active)
 {
-  const int th = tab_h();
-  const float rad = bk_widget_radius(&bk_theme.tab);
+  const BKTabMarkFn fn = icon ? m->icon : m->close;
+  if (!fn) {
+    return;
+  }
+  const int size = icon ? m->icon_w : m->close_w;
+  BKTabMark mark;
+  memset(&mark, 0, sizeof(mark));
+  mark.tabs = n;
+  mark.index = i;
+  mark.page = i < n->nkids ? n->kids[i]->ref : NULL;
+  mark.raster = bk_draw.r;
+  mark.part = icon ? BK_TAB_MARK_ICON : BK_TAB_MARK_CLOSE;
+  mark.x = (float)x;
+  mark.y = (float)tab_mark_y(n, size);
+  mark.w = (float)size;
+  mark.h = (float)size;
+  mark.active = active ? 1 : 0;
+  mark.hot = i == n->hot ? 1 : 0;
+  fn(icon ? m->icon_user : m->close_user, &mark);
+}
+
+/* One arrow at a strip's end.
+ *
+ * A chevron on a 24-unit grid with a 1.6-unit stroke - the weight the marks
+ * around it are drawn at, so the arrow belongs to the strip instead of
+ * shouting over it. The first cut scaled with the header (`0.2 * tab_h`) and
+ * took a two pixel pen: four times the ink of the X beside it, which read as a
+ * second, louder icon set.
+ *
+ * The size is in pixels, not in widget units, because the stroke is the thing
+ * that has to land on a device pixel: at 16px the 1.6-unit pen is a hair over
+ * one pixel, the same as the tab's X. The glyph dims when the strip has
+ * nowhere left to go - this comment always claimed it did, but the alpha was a
+ * constant - so the end of the list shows before the press does nothing. Under
+ * the pointer, and only while there is somewhere to go, it takes the current
+ * tab's ink. */
+static void tab_scroll_arrow(BKNode *n, bool right)
+{
+  const int box = tabs_arrow_w(n);
+  if (!box) {
+    return;
+  }
+  const bool more = right ? tabs_scroll(n) < tabs_max_scroll(n) : tabs_scroll(n) > 0;
+  const bool hot = more && n->hot == (right ? TABS_ARROW_RIGHT : TABS_ARROW_LEFT);
+  const float cx = right ? n->x + n->w - box * 0.5f : n->x + box * 0.5f;
+  const float cy = n->y + 2 + (tab_h(n) - 2) * 0.5f;
   float c[4];
+  bk_rgba(hot ? bk_theme.tab.text_sel : bk_theme.tab.text, c);
+  if (!more) {
+    c[3] *= 0.35f;
+  }
+  /* A hovered arrow lifts the way a hovered tab does - the same colour, the
+   * same radius - so the strip has one hover language, not two. */
+  if (hot) {
+    float bg[4];
+    bk_rgba(bk_theme.tab.inner_sel, bg);
+    const float side = 22.0f;
+    const float r = BK_MAX(3.0f, bk_widget_radius(&bk_theme.tab));
+    bk_roundbox(cx - side * 0.5f, cy - side * 0.5f, side, side, r, CNR_ALL, bg);
+  }
+  const float size = 16.0f;
+  const float k = size / 24.0f;
+  const float lw = BK_MAX(1.0f, 1.6f * k);
+  const float ox = cx - size * 0.5f, oy = cy - size * 0.5f;
+  /* The two ends sit at x 9 and 15 and the point at 12, y from 6 to 18: the
+   * proportions of every chevron the shell draws. */
+  const float near = right ? 9.0f : 15.0f;
+  const float tip = right ? 15.0f : 9.0f;
+  bk_line(ox + near * k, oy + 6.0f * k, ox + tip * k, oy + 12.0f * k, c, lw);
+  bk_line(ox + tip * k, oy + 12.0f * k, ox + near * k, oy + 18.0f * k, c, lw);
+}
+
+static void tabs_draw_strip(BKNode *n)
+{
+  const int th = tab_h(n);
+  const float rad = bk_widget_radius(&bk_theme.tab);
+  const TabMarks *m = TABS_MARKS(n);
+  const bool marked = tabs_marked(n);
+  const int arrow = tabs_arrow_w(n);
+  float c[4];
+  /* Tabs live between the arrows: a scrolled tab paints up to their edge,
+   * never under the buttons. */
+  if (arrow) {
+    bk_clip_push(n->x + arrow, n->y, BK_MAX(0, n->w - 2 * arrow), th);
+  }
+  int left = n->x + arrow - tabs_scroll(n);
   for (int i = 0; i < n->items.n; i++) {
-    int tx, tw;
-    tab_geom(n, i, &tx, &tw);
+    TabBox b;
+    tab_geom_at(n, i, left, &b);
+    left += b.w + 2;
     const bool active = i == n->current;
     if (active) {
       bk_rgba(bk_theme.panel_back, c);
@@ -1061,13 +1473,50 @@ static void tabs_draw(BKNode *n)
       }
       bk_rgba(w.inner, c);
     }
-    bk_roundbox(tx, n->y + 2, tw, th - 2 + (active ? 2 : 0), rad, CNR_TL | CNR_TR, c);
-    BKRect tr = bk_rect(tx, n->y + 2, tw, th - 2);
-    bk_text_in(&tr, n->items.v[i], active ? bk_theme.tab.text_sel : bk_theme.tab.text,
-               BK_ALIGN_CENTER, false);
+    bk_roundbox(b.x, n->y + 2, b.w, th - 2 + (active ? 2 : 0), rad, CNR_TL | CNR_TR, c);
+    const uchar *ink = active ? bk_theme.tab.text_sel : bk_theme.tab.text;
+    if (marked) {
+      /* The label keeps the middle; its box is the label's own width either
+       * side of the padding bk_text_in adds, so nothing ellipsizes that fits,
+       * and a name too long stops where the close box starts. */
+      BKRect tr = bk_rect(b.label_x - bk_pad(), n->y + 2, b.label_w + 2 * bk_pad(), th - 2);
+      bk_text_in(&tr, n->items.v[i], ink, BK_ALIGN_LEFT, false);
+      if (b.has_icon) {
+        tab_mark(n, m, true, i, b.icon_x, active);
+      }
+      if (b.has_close) {
+        tab_mark(n, m, false, i, b.close_x, active);
+      }
+    }
+    else {
+      BKRect tr = bk_rect(b.x, n->y + 2, b.w, th - 2);
+      bk_text_in(&tr, n->items.v[i], ink, BK_ALIGN_CENTER, false);
+    }
   }
+  if (arrow) {
+    bk_clip_pop();
+    tab_scroll_arrow(n, false);
+    tab_scroll_arrow(n, true);
+  }
+}
+
+/* The panel the page sits on, below the strip. */
+static void tabs_draw_panel(BKNode *n)
+{
+  const int th = tab_h(n);
+  if (n->h <= th) {
+    return; /* the header fills the node: there is no page below it */
+  }
+  const float rad = bk_widget_radius(&bk_theme.tab);
+  float c[4];
   bk_rgba(bk_theme.panel_back, c);
   bk_roundbox(n->x, n->y + th, n->w, n->h - th, rad, CNR_ALL & ~CNR_TL, c);
+}
+
+static void tabs_draw(BKNode *n)
+{
+  tabs_draw_strip(n);
+  tabs_draw_panel(n);
 }
 
 /* Like panels: paint the widget, then draw children clipped to the content
@@ -1081,8 +1530,13 @@ static void tabs_draw_tree(BKNode *n)
   if (!bk_clip_visible(&r)) {
     return;
   }
-  tabs_draw(n);
-  const int th = tab_h();
+  const int th = tab_h(n);
+  /* The header can be taller than the node the layout gave it (a large mark):
+   * clip it to the node, so it does not paint over the page below. */
+  bk_clip_push(n->x, n->y, n->w, BK_MIN(th, n->h));
+  tabs_draw_strip(n);
+  bk_clip_pop();
+  tabs_draw_panel(n);
   bk_clip_push(n->x, n->y + th, n->w, BK_MAX(0, n->h - th));
   for (int i = 0; i < n->nkids; i++) {
     bk_draw_tree(n->kids[i]);
@@ -1096,15 +1550,15 @@ static bool tabs_a11y_item(BKNode *n, int i, BKA11yNode *r)
   if (i >= n->items.n) {
     return false;
   }
-  int tx, tw;
-  tab_geom(n, i, &tx, &tw);
+  TabBox b;
+  tab_geom(n, i, &b);
   r->role = BK_ROLE_TAB;
   r->name = n->items.v[i];
   r->flags = BK_A11Y_SELECTABLE | BK_A11Y_CLICKABLE | (i == n->current ? BK_A11Y_SELECTED : 0);
-  r->x = (float)tx;
+  r->x = (float)b.x;
   r->y = (float)n->y;
-  r->w = (float)tw;
-  r->h = (float)tab_h();
+  r->w = (float)b.w;
+  r->h = (float)tab_h(n);
   return true;
 }
 
@@ -1115,6 +1569,41 @@ static int tabs_a11y_do(BKNode *n, int item, int action)
   }
   tabs_select(n, item);
   return 1;
+}
+
+/* A tab's icon and its close box, drawn by the host (NULL: none - a tab is a
+ * label, as Blender's are). The box's width is in pixels; the kit keeps the
+ * room for it in the tab's width and leaves the label what is left. */
+void BK_tabs_set_tab_icon(BKNode *tabs, int size, BKTabMarkFn draw, void *user)
+{
+  if (!tabs || tabs->cls != &bk_cls_tabs) {
+    return; /* n->ext is another class's data (or none, which nothing would free) */
+  }
+  TabMarks *m = tabs_marks(tabs, true);
+  if (!m) {
+    return;
+  }
+  m->icon = draw;
+  m->icon_user = user;
+  m->icon_w = draw ? BK_MAX(0, size) : 0;
+  bk_relayout(tabs);
+  bk_invalidate(tabs);
+}
+
+void BK_tabs_set_tab_close(BKNode *tabs, int size, BKTabMarkFn draw, void *user)
+{
+  if (!tabs || tabs->cls != &bk_cls_tabs) {
+    return; /* n->ext is another class's data (or none, which nothing would free) */
+  }
+  TabMarks *m = tabs_marks(tabs, true);
+  if (!m) {
+    return;
+  }
+  m->close = draw;
+  m->close_user = user;
+  m->close_w = draw ? BK_MAX(0, size) : 0;
+  bk_relayout(tabs);
+  bk_invalidate(tabs);
 }
 
 const BKClass bk_cls_tabs = {.name = "tabs", .a11y_role = BK_ROLE_TAB_LIST,
@@ -1129,7 +1618,8 @@ const BKClass bk_cls_tabs = {.name = "tabs", .a11y_role = BK_ROLE_TAB_LIST,
                              .press = tabs_press,
                              .move = tabs_move,
                              .leave = tabs_leave,
-                             .wheel = tabs_wheel};
+                             .wheel = tabs_wheel,
+                             .free_ext = tabs_free};
 
 /* The Properties editor's navigation bar (space_properties.py,
  * PROPERTIES_PT_navigation_bar): icon-only tab buttons scaled 1.4, in aligned

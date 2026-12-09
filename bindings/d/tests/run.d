@@ -28,6 +28,7 @@ void main() {
     testTextarea();
     testCanvas();
     testTree();
+    testTabs();
     testMenus();
     testCustom();
     testTouch();
@@ -485,6 +486,383 @@ private void testTree() {
     raster.free();
     context.free();
     frame.free();
+}
+
+private __gshared float[4] tabBoxAlone, tabBoxWithIcon, tabIconBox;
+
+private void testTabs() {
+    // A tab's two marks, drawn by the host: the icon box at its left, the close
+    // box at its right. The kit keeps the layout - the tab's width, the gap
+    // either side of the label - and a press in the close box is a close, not a
+    // selection.
+    auto root = new Node("frame");
+    auto strip = new Node("tabs");
+    strip.pack("fill", 1);
+    root.add(strip);
+    auto pageA = new Node("label");
+    auto pageB = new Node("label");
+    pageA.set("text", "one");
+    pageB.set("text", "two");
+    strip.add(pageA);
+    strip.add(pageB);
+    strip.setStrs("items", ["alpha", "beta"]);
+    strip.set("current", 0);
+
+    auto context = new Context(root);
+    auto raster = new Raster(320, 120);
+
+    // Close boxes alone: one 16px box per tab, the second one here.
+    int closes, wrongBox;
+    strip.setTabClose((TabMark at) {
+        ++closes;
+        if (at.part != TabMarkPart.close || at.w != 16 || at.h != 16) {
+            ++wrongBox;
+        }
+        if (at.index == 1) {
+            tabBoxAlone = [at.x, at.y, at.w, at.h];
+        }
+    });
+    context.render(raster, true);
+    check(closes == 2, "one close box per tab");
+    check(wrongBox == 0, "a close mark is a 16px box");
+
+    // An icon box on the left widens every tab by the icon and its gap, so the
+    // second tab's close box moves right by two of them (its own tab, then the
+    // one before it) - and by less than two units.
+    strip.setTabIcon((TabMark at) {
+        if (at.index == 1) {
+            tabIconBox = [at.x, at.y, at.w, at.h];
+        }
+    });
+    strip.setTabClose((TabMark at) {
+        if (at.index == 1) {
+            tabBoxWithIcon = [at.x, at.y, at.w, at.h];
+        }
+    });
+    context.render(raster, true);
+    const float shifted = tabBoxWithIcon[0] - tabBoxAlone[0];
+    check(tabIconBox[0] > 0 && tabIconBox[2] == 16, "an icon mark is a 16px box");
+    check(shifted > 32 && shifted < 32 + 2 * unit(), "an icon box widens its tab by icon + gap");
+    check(tabIconBox[0] < tabBoxWithIcon[0], "the icon is at the tab's left, the close box at its right");
+
+    // A press in the close box: the host hears which tab, and nothing is selected.
+    int closed = -1;
+    int selected = -1;
+    strip.on(BK_EV_CLOSE, (NodeEvent e) {
+        closed = cast(int) e.a;
+    });
+    strip.on(BK_EV_CHANGE, (NodeEvent e) {
+        selected = cast(int) e.a;
+    });
+    context.press(cast(int) (tabBoxWithIcon[0] + 8), cast(int) (tabBoxWithIcon[1] + 8), 0);
+    context.release(cast(int) (tabBoxWithIcon[0] + 8), cast(int) (tabBoxWithIcon[1] + 8), 0);
+    check(closed == 1, "the close box reports its tab");
+    check(selected == -1 && strip.num("current") == 0, "a press in the close box does not select");
+
+    // Without a close box there is nothing to close: the same strip is a row of
+    // tabs again, and a press on a tab selects it (its icon box included - the
+    // icon is a mark, not a button).
+    strip.setTabClose(null);
+    closed = -1;
+    context.render(raster, true);
+    context.press(cast(int) (tabIconBox[0] + 8), cast(int) (tabIconBox[1] + 8), 0);
+    context.release(cast(int) (tabIconBox[0] + 8), cast(int) (tabIconBox[1] + 8), 0);
+    check(closed == -1, "without a close box nothing closes");
+    check(selected == 1, "a press on a tab selects it");
+
+    // The marks know the state: the current tab, and the one under the pointer.
+    int activeIndex = -1, hotIndex = -1;
+    strip.setTabIcon((TabMark at) {
+        if (at.active) {
+            activeIndex = at.index;
+        }
+        if (at.hot) {
+            hotIndex = at.index;
+        }
+    });
+    context.motion(cast(int) (tabIconBox[0] + 8), cast(int) (tabIconBox[1] + 8), 0);
+    context.render(raster, true);
+    check(activeIndex == 1, "the mark knows the current tab");
+    check(hotIndex == 1, "the mark knows the tab under the pointer");
+
+    // A mark larger than the base header grows the header instead of being
+    // painted under the page.
+    strip.setTabIcon((TabMark at) {}, 16);
+    const int shortHeader = strip.natural()[1];
+    float tallY, tallH;
+    strip.setTabIcon((TabMark at) {
+        tallY = at.y;
+        tallH = at.h;
+    }, 32);
+    const int tallHeader = strip.natural()[1];
+    context.render(raster, true);
+    check(tallHeader > shortHeader, "the header grows with a taller mark");
+    check(tallH == 32 && tallY >= strip.rect()[1] + 2, "a tall mark starts inside the header");
+
+    // A handler that throws must not unwind through the kit's frame: the
+    // exception comes back from render(), after the frame has completed.
+    strip.setTabIcon((TabMark at) { throw new Exception("mark broke"); });
+    bool threw;
+    try {
+        context.render(raster, true);
+    }
+    catch (Exception e) {
+        threw = e.msg == "mark broke";
+    }
+    check(threw, "a throwing mark is rethrown after the frame finishes");
+
+    // The close box is a square: a press below it, in the same column, is not
+    // a close.
+    strip.setTabIcon(null);
+    float closeBoxY;
+    strip.setTabClose((TabMark at) {
+        closeBoxY = at.y;
+    }, 16);
+    context.render(raster, true);
+    closed = -1;
+    context.press(cast(int) (tabBoxAlone[0] + 8), cast(int) (closeBoxY + 40), 0);
+    check(closed == -1, "a press below the close box does not close");
+
+    // The mark's sink belongs to the node, not to a handler's lifetime: a
+    // handler registered under a different epoch replaces the entry's
+    // handlers, and it must not drop the sink - or the kit would call into a
+    // released sink. The probe runs on its own thread: a dead stack slot on
+    // this one would keep the sink alive by itself, and the test would pass
+    // with the bug it is meant to catch.
+    tabProbeIconCalls = 0;
+    tabProbeCloseCalls = 0;
+    tabProbeIconReleased = 0;
+    tabProbeCloseReleased = 0;
+    tabEpochProbe(&tabProbeIconCalls, &tabProbeIconReleased,
+                  &tabProbeCloseCalls, &tabProbeCloseReleased);
+    GC.collect();
+    check(tabProbeIconReleased == 0, "a handler under another epoch does not release a tab icon");
+    check(tabProbeCloseReleased == 0, "a handler under another epoch does not release a tab close box");
+    auto epochTabs = g_tabProbeHost.child(0);
+    auto epochContext = new Context(epochTabs);
+    auto epochRaster = new Raster(200, 120);
+    epochContext.render(epochRaster, true);
+    check(tabProbeIconCalls > 0, "a live owner still draws its tab icon under another epoch");
+    check(tabProbeCloseCalls > 0, "a live owner still draws its tab close box under another epoch");
+    epochRaster.free();
+    epochContext.free();
+    freeTabProbe();
+
+    // The sink lives in the owning ancestor's store, so when the collector
+    // takes that ancestor it must also take the native callbacks: a surviving
+    // tabs node must not draw into the released sink.
+    staleTabIconCalls = 0;
+    staleTabCloseCalls = 0;
+    auto tabSurvivor = collectedTabMarkProbe(&staleTabIconCalls, &staleTabCloseCalls);
+    GC.collect();
+    new Node("frame").free(); // frees what the collection queued
+    auto tabContext = new Context(tabSurvivor);
+    auto tabRaster = new Raster(200, 120);
+    tabContext.render(tabRaster, true);
+    check(staleTabIconCalls == 0, "a collected owner clears its surviving tabs icon");
+    check(staleTabCloseCalls == 0, "a collected owner clears its surviving tabs close box");
+    tabRaster.free();
+    tabContext.free();
+    tabSurvivor.free();
+
+    // A survivor's own store keeps its marks when the parent is freed: a raw
+    // BK_node_add skips the D wrapper's handler moves, so the sinks stay on the
+    // detached tabs node, and the parent's handoff must not drop them.
+    rawTabCalls = 0;
+    rawTabReleased = 0;
+    auto rawParent = new Node("frame");
+    auto rawTabs = new Node("tabs");
+    rawTabs.add(new Node("label"));
+    rawTabs.setStrs("items", ["One"]);
+    rawTabs.set("current", 0);
+    rawTabs.setTabIcon(captureTabMarkFlag(&rawTabCalls, &rawTabReleased), 16);
+    rawParent.on((NodeEvent e) { });
+    check(BK_node_add(rawParent.handle, rawTabs.handle, -1) == 1, "raw tabs add");
+    rawParent.free();
+    GC.collect();
+    auto rawContext = new Context(rawTabs);
+    auto rawRaster = new Raster(200, 120);
+    rawContext.render(rawRaster, true);
+    check(rawTabCalls > 0, "a survivor's own tab mark sink survives the parent's free");
+    rawRaster.free();
+    rawContext.free();
+    rawTabs.free();
+
+    // A mark inside a popup is cleared when the popup closes: its sink lives in
+    // the owner's store, while the kit detaches and keeps the host-owned tabs.
+    // Freeing the owner must not leave a callback into the released sink.
+    popupTabCalls = 0;
+    popupTabReleased = 0;
+    auto popupRoot = new Node("frame");
+    auto popupContext = new Context(popupRoot);
+    popupContext.openMenu(popupRoot, [new MenuItem("One", {})]);
+    auto popupTabs = new Node("tabs");
+    popupTabs.add(new Node("label"));
+    popupTabs.setStrs("items", ["One"]);
+    popupTabs.set("current", 0);
+    popupContext.popup(0).add(popupTabs);
+    popupTabs.setTabIcon(captureTabMarkFlag(&popupTabCalls, &popupTabReleased), 16);
+    popupContext.closePopups();
+    check(popupContext.popupCount() == 0, "popup closes with marked tabs");
+    popupRoot.free();
+    GC.collect();
+    auto popupHost = new Node("frame");
+    popupHost.add(popupTabs);
+    auto popupSurvivorContext = new Context(popupHost);
+    auto popupRaster = new Raster(200, 120);
+    popupSurvivorContext.render(popupRaster, true);
+    check(popupTabCalls == 0, "a popup close clears a surviving tabs node's marks");
+    popupRaster.free();
+    popupSurvivorContext.free();
+    popupHost.free();
+    popupTabs.free();
+
+    // More tabs than the strip is wide: the current one must be brought inside
+    // the window on both ends, and the ones beyond the window stay there (the
+    // strip scrolls under the pointer instead of painting past its edge).
+    auto narrowRoot = new Node("frame");
+    auto narrow = new Node("tabs");
+    narrow.pack("fill", 1);
+    narrowRoot.add(narrow);
+    for (int i = 0; i < 8; ++i) {
+        narrow.add(new Node("label"));
+    }
+    narrow.setStrs("items", ["a long tab name one", "a long tab name two",
+                             "a long tab name three", "a long tab name four",
+                             "a long tab name five", "a long tab name six",
+                             "a long tab name seven", "a long tab name eight"]);
+    narrow.set("current", 7);
+    auto narrowContext = new Context(narrowRoot);
+    auto narrowRaster = new Raster(320, 120);
+    float firstX, lastX;
+    narrow.setTabIcon((TabMark at) {
+        if (at.index == 0) {
+            firstX = at.x;
+        }
+        if (at.index == 7) {
+            lastX = at.x;
+        }
+    }, 16);
+    narrowContext.render(narrowRaster, true);
+    const auto box = narrow.rect();
+    check(lastX >= box[0] && lastX + 16 <= box[0] + box[2],
+          "the last tab is scrolled into the window");
+    check(firstX < box[0], "the first tab is off the left edge");
+
+    // The arrow at the left edge walks the strip towards its first tabs, and a
+    // press in it is not a tab selection.
+    const float endX = lastX;
+    narrowContext.press(cast(int) (box[0] + 10), cast(int) (box[1] + 10), 0);
+    narrowContext.release(cast(int) (box[0] + 10), cast(int) (box[1] + 10), 0);
+    narrowContext.render(narrowRaster, true);
+    check(lastX > endX, "the left arrow walks the strip towards its first tab");
+    check(narrow.num("current") == 7, "a press in an arrow does not select a tab");
+
+    narrow.set("current", 0);
+    narrowContext.render(narrowRaster, true);
+    check(firstX >= box[0] && firstX < box[0] + 40,
+          "the first tab returns to the left edge");
+    check(lastX + 16 > box[0] + box[2], "the last tab is off the right edge");
+    narrowRaster.free();
+    narrowContext.free();
+    narrowRoot.free();
+
+    raster.free();
+    context.free();
+    root.free();
+}
+
+/// A probe for a mark's sink: its destructor reports that the handler which
+/// owned it was released, so the caller can see a lost sink.
+private final class TabMarkFlag {
+    int* released;
+    int ticks;
+    this(int* released) {
+        this.released = released;
+    }
+    ~this() {
+        ++*released;
+    }
+}
+
+/// A tab mark handler that owns a flag nothing else reaches: the flag is
+/// released only when the handler is, so the collector reports a lost sink.
+private TabMarkHandler captureTabMarkFlag(int* calls, int* released) {
+    auto flag = new TabMarkFlag(released);
+    return (TabMark at) {
+        ++*calls;
+        flag.ticks = flag.ticks;
+    };
+}
+
+/// A host that outlives the probe thread, so the tabs' owner keeps the mark's
+/// sink: in the fixed binding the sink stays attached to the owner, and in the
+/// broken one the handler's epoch drops it.
+private __gshared Node g_tabProbeHost;
+
+/// Probe counters with static lifetime: a mark's flag may be finalized after
+/// the probe returns, and a stack slot would be gone by then.
+private __gshared int staleTabIconCalls, staleTabCloseCalls;
+private __gshared int rawTabCalls, rawTabReleased;
+private __gshared int popupTabCalls, popupTabReleased;
+
+/// The probe's counters outlive the probe: the sink may be finalized after the
+/// call returns, and a stack slot would be gone by then.
+private __gshared int tabProbeIconCalls, tabProbeCloseCalls;
+private __gshared int tabProbeIconReleased, tabProbeCloseReleased;
+
+/// Register both marks and then a handler on a tabs node, and report whether
+/// the marks' sinks were released, so the caller can render them with the
+/// owner still alive. A thread gives the probe a stack the main collector no
+/// longer scans, so nothing but the owner reaches the sinks.
+private void tabEpochProbe(int* iconCalls, int* iconReleased, int* closeCalls, int* closeReleased) {
+    auto thread = new Thread({
+        auto host = new Node("frame");
+        auto tabs = new Node("tabs");
+        host.add(tabs);
+        auto page = new Node("label");
+        page.set("text", "one");
+        tabs.add(page);
+        tabs.setStrs("items", ["one"]);
+        tabs.set("current", 0);
+        tabs.setTabIcon(captureTabMarkFlag(iconCalls, iconReleased));
+        tabs.setTabClose(captureTabMarkFlag(closeCalls, closeReleased));
+        tabs.on((NodeEvent e) { });
+        g_tabProbeHost = host;
+    });
+    thread.start();
+    thread.join();
+}
+
+private void freeTabProbe() {
+    if (g_tabProbeHost !is null) {
+        g_tabProbeHost.free();
+        g_tabProbeHost = null;
+    }
+}
+
+/// Build a frame around a marked tabs node and return the tabs. The frame is
+/// reachable only through the tabs' native parent, so the next collection
+/// takes it; a thread gives the probe a stack the main collector no longer
+/// scans, so no D reference keeps the frame alive.
+private Node collectedTabMarkProbe(int* iconCalls, int* closeCalls) {
+    Node tabs;
+    auto thread = new Thread({
+        auto host = new Node("frame");
+        auto t = new Node("tabs");
+        host.add(t);
+        auto page = new Node("label");
+        page.set("text", "one");
+        t.add(page);
+        t.setStrs("items", ["one"]);
+        t.set("current", 0);
+        t.setTabIcon((TabMark at) { ++*iconCalls; }, 16);
+        t.setTabClose((TabMark at) { ++*closeCalls; }, 16);
+        tabs = t;
+    });
+    thread.start();
+    thread.join();
+    return tabs;
 }
 
 private void testMenus() {

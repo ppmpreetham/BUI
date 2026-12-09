@@ -222,6 +222,20 @@ private struct HandlerStore {
         }
     }
 
+    /// Move every entry for `root`'s subtree into an empty `target`, without
+    /// searching it: the two stores are disjoint, so one subtree walk plus one
+    /// link per entry is enough. A target that already holds entries uses
+    /// `takeSubtree` instead, because those entries may collide.
+    void takeSubtreeDisjoint(BKNode* root, HandlerStore* target) {
+        if (empty) {
+            return;
+        }
+        target.append(take(root));
+        for (int i = 0, n = BK_node_child_count(root); i < n; ++i) {
+            takeSubtreeDisjoint(BK_node_child(root, i), target);
+        }
+    }
+
     /// Drop every entry for `root`'s subtree, over the native tree for the same
     /// reason.
     void dropSubtree(BKNode* root) {
@@ -254,6 +268,16 @@ private struct HandlerStore {
                 p = &entry.next;
             }
         }
+    }
+
+    /// Append an entry without looking for its key: the caller knows the
+    /// source and target stores are disjoint.
+    private void append(HandlerEntry* entry) {
+        if (entry is null) {
+            return;
+        }
+        entry.next = first;
+        first = entry;
     }
 }
 
@@ -353,8 +377,11 @@ final class Node {
         BK_node_set_ref(h, null);
         BK_custom_set(h, null, null); /* a custom node's handlers are D objects; 0 for other nodes */
         // A D-owned descendant survives BK_node_free, but a host-drawn mark's
-        // sink belongs to this wrapper's store and becomes unreachable with
-        // it. Clear the native callbacks now, without touching that store.
+        // sink belongs to the topmost wrapper's store - this one - and becomes
+        // unreachable with it. Clear the native callbacks now, without touching
+        // that store: a survivor with its own store would keep its marks, but
+        // the kit cannot tell whose sink a callback points at, and a live
+        // callback into a released sink would be fatal.
         BK_node_clear_marks(h);
         deferFree(h, false);
     }
@@ -591,8 +618,16 @@ final class Node {
             if (wrapper is null) {
                 continue;
             }
-            wrapper.store_.drop();
-            store.takeSubtree(child, &wrapper.store_);
+            // Keep whatever the survivor already holds: a mark registered while
+            // it was detached stores its sink here, and the native callback
+            // still points at it. The parent's entries move in beside them;
+            // disjoint stores splice, overlapping ones fall back to adopt().
+            if (wrapper.store_.empty) {
+                store.takeSubtreeDisjoint(child, &wrapper.store_);
+            }
+            else {
+                store.takeSubtree(child, &wrapper.store_);
+            }
         }
     }
 
