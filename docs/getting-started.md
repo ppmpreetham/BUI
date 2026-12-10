@@ -148,9 +148,9 @@ Both renderers draw the same pixels. The GPU uses far less CPU per frame
 [benchmark](../bindings/rust/bench/README.md)), but the process needs about
 10 MB more RAM plus GPU memory. The device starts in the background, so the
 first frames are drawn on the CPU and the switch happens a few frames in.
-The GPU renderer is Direct3D 11 on Windows (Direct3D 12 opt-in: `BUI_GPU_API=d3d12`)
-and OpenGL 3.3 on Linux (libGL is loaded at run time). Without a GPU or OpenGL, and on macOS, windows stay
-on the software raster.
+The GPU renderer is Direct3D 11 on Windows (Direct3D 12 opt-in: `BUI_GPU_API=d3d12`),
+Metal on macOS and OpenGL 3.3 on Linux (libGL is loaded at run time). Without a GPU or OpenGL,
+windows stay on the software raster.
 
 `bui.host.run()` runs one loop for all windows, `bui.host.update()` processes
 pending events once, and `bui.host.quit()` stops the loop.

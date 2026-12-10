@@ -20,7 +20,7 @@ BUI runs on Windows, Linux and macOS. Windows and Linux are fully supported; mac
 | C# (.NET 8+) | Works | Works | Works |
 | Lua, Ruby | Works | Works | Works |
 | Go, D | Works | Works | Untested |
-| Renderer | CPU raster, or GPU (Direct3D 11; Direct3D 12 opt-in) | CPU raster, or GPU (OpenGL 3.3) | CPU raster |
+| Renderer | CPU raster, or GPU (Direct3D 11; Direct3D 12 opt-in) | CPU raster, or GPU (OpenGL 3.3) | CPU raster, or GPU (Metal) |
 | HiDPI | Per-monitor DPI | `Xft.dpi` | Retina (backing scale) |
 | Images | All [built-in formats](/docs/concepts/images); decode threads; GPU atlas | All built-in formats; decode threads; GPU atlas | All built-in formats; decode threads (CPU raster) |
 | [Video](/docs/concepts/video) | Works: Media Foundation (DXVA), tested | Works: GStreamer (VA-API where available), tested under WSL | AVFoundation: written, **untested** |
@@ -50,11 +50,11 @@ BUI runs on Windows, Linux and macOS. Windows and Linux are fully supported; mac
 - **Window:** a native Cocoa host, ported from Blender's GHOST code, with Retina scaling. It works: it's checked by CI and has been tried by hand on three Macs (two Apple Silicon, one Intel): by [Krish Kalaria](https://github.com/krishkalaria12), who also fixed the bugs he found (issue #3, pull request #4), by [DanNoby](https://github.com/DanNoby) (17/17 tests; issue #6 added a toolchain note to the guide and found the duplicate Objective-C classes, now fixed), and by [piaoboo](https://github.com/piaoboo) (an Intel MacBook Pro: the wheel works and the source build passes 25/25 tests; issue #17). AppKit only allows windows on the main thread.
 - **Python fallback:** if the native host misbehaves, use the standard Tk window: `BUI_HOST=tk`. That needs a Python with `tkinter` (for example from python.org, or `brew install python-tk`).
 - **JavaScript is headless.** Node runs BUI on its own UI thread, and macOS only allows windows on the main thread.
-- **Renderer:** the CPU raster only.
+- **Renderer:** the CPU raster by default; Metal with `BUI_GPU=1` (app effects don't run there: an effect item draws its fallback image).
 - **Testing.** The [macOS testing guide](https://github.com/ppmpreetham/BUI/blob/main/docs/macos-testing.md) lists what to build, what to run and what to report, if you want to check another Mac (an older macOS, say).
 
-<ComingSoon feature="macOS GPU and JavaScript windows">
-The GPU renderer on Metal (or the OpenGL backend), and Node windows on the main thread.
+<ComingSoon feature="macOS effects and JavaScript windows">
+App effects and render targets on Metal, and Node windows on the main thread.
 </ComingSoon>
 
 ## Packages

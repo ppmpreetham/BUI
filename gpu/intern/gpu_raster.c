@@ -3,6 +3,7 @@
 #include "GPU_raster.h"
 #include "gpu_d3d11.h"
 
+#include <limits.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -282,18 +283,38 @@ static volatile const char g_gpu_api_marker[BUI_GPU_API_MARKER_LEN] = BUI_GPU_AP
 
 void BUI_gpu_set_api(BuiGpuApi api)
 {
-  if (api == BUI_GPU_API_DEFAULT || api == BUI_GPU_API_D3D11 || api == BUI_GPU_API_D3D12) {
+  if (api == BUI_GPU_API_DEFAULT || api == BUI_GPU_API_D3D11 || api == BUI_GPU_API_D3D12 ||
+      api == BUI_GPU_API_METAL)
+  {
     g_gpu_api = api;
   }
 }
 
-/* "d3d11" / "d3d12" (any case) at `s`, `n` bytes; BUI_GPU_API_DEFAULT for anything else. */
+/* "d3d11" / "d3d12" / "metal" (any case) at `s`, `n` bytes; BUI_GPU_API_DEFAULT for anything
+ * else. */
 static BuiGpuApi gpu_api_name(const char *s, size_t n)
 {
+  if (n == 5 && (s[0] | 0x20) == 'm' && (s[1] | 0x20) == 'e' && (s[2] | 0x20) == 't' &&
+      (s[3] | 0x20) == 'a' && (s[4] | 0x20) == 'l')
+  {
+    return BUI_GPU_API_METAL;
+  }
   if (n != 5 || (s[0] | 0x20) != 'd' || s[1] != '3' || (s[2] | 0x20) != 'd' || s[3] != '1') {
     return BUI_GPU_API_DEFAULT;
   }
   return s[4] == '1' ? BUI_GPU_API_D3D11 : s[4] == '2' ? BUI_GPU_API_D3D12 : BUI_GPU_API_DEFAULT;
+}
+
+/* The platform's own API when `api` has no renderer here (Metal on macOS only, Direct3D on
+ * Windows only). */
+static BuiGpuApi gpu_api_here(BuiGpuApi api)
+{
+#ifdef __APPLE__
+  (void)api;
+  return BUI_GPU_API_METAL;
+#else
+  return api == BUI_GPU_API_METAL ? BUI_GPU_API_D3D11 : api;
+#endif
 }
 
 /* An environment variable with a value it doesn't take: said under BUI_GPU_DEBUG, then ignored. */
@@ -311,12 +332,12 @@ BuiGpuApi BUI_gpu_api(void)
   if (env && env[0]) {
     const BuiGpuApi api = gpu_api_name(env, strlen(env));
     if (api != BUI_GPU_API_DEFAULT) {
-      return api;
+      return gpu_api_here(api);
     }
-    gpu_env_ignored("BUI_GPU_API", env, "d3d11 or d3d12");
+    gpu_env_ignored("BUI_GPU_API", env, "d3d11, d3d12 or metal");
   }
   if (g_gpu_api != BUI_GPU_API_DEFAULT) {
-    return g_gpu_api;
+    return gpu_api_here(g_gpu_api);
   }
   char baked[BUI_GPU_API_MARKER_LEN + 1];
   size_t n = 0;
@@ -326,7 +347,7 @@ BuiGpuApi BUI_gpu_api(void)
   baked[n] = 0;
   const size_t eq = sizeof("BUIGPUAPI=") - 1;
   const BuiGpuApi api = n > eq ? gpu_api_name(baked + eq, n - eq) : BUI_GPU_API_DEFAULT;
-  return api != BUI_GPU_API_DEFAULT ? api : BUI_GPU_API_D3D11;
+  return gpu_api_here(api != BUI_GPU_API_DEFAULT ? api : BUI_GPU_API_D3D11);
 }
 
 static BuiGpuAdapter g_gpu_adapter = BUI_GPU_ADAPTER_DEFAULT;
@@ -415,8 +436,21 @@ int BUI_raster_gpu_attach(BuiRaster *r, void *window_handle, int wait)
   return 1;
 }
 
+/* back to the software raster (device lost) */
+static void gpu_drop(BuiRaster *r)
+{
+  bui_gpu_free(r->gpu);
+  r->gpu = NULL;
+  r->pix = r->prev = NULL;
+  raster_alloc(r, r->w, r->h);
+  r->gpu_switched = 1;
+}
+
 int BUI_raster_gpu_poll(BuiRaster *r)
 {
+  if (r->gpu && bui_gpu_state(r->gpu, 0) < 0) {
+    gpu_drop(r);
+  }
   if (r->gpu_pending) {
     const int st = bui_gpu_state(r->gpu_pending, 0);
     if (st == 0) {
@@ -452,7 +486,7 @@ void BUI_raster_gpu_release(BuiRaster *r)
 
 int BUI_raster_gpu_pending(const BuiRaster *r)
 {
-  return r->gpu_pending != NULL;
+  return r->gpu_pending || (r->gpu && bui_gpu_state(r->gpu, 0) != 1);
 }
 
 int BUI_raster_is_gpu(const BuiRaster *r)
@@ -465,14 +499,14 @@ BuiGpuApi BUI_raster_gpu_api(const BuiRaster *r)
   return r->gpu ? bui_gpu_api_of(r->gpu) : BUI_GPU_API_DEFAULT;
 }
 
-/* back to the software raster (device lost) */
-static void gpu_drop(BuiRaster *r)
+/* Presents; on a lost device the software raster takes over. 0 when no frame was shown. */
+static int gpu_present(BuiRaster *r, int full)
 {
-  bui_gpu_free(r->gpu);
-  r->gpu = NULL;
-  r->pix = r->prev = NULL;
-  raster_alloc(r, r->w, r->h);
-  r->gpu_switched = 1;
+  const int st = bui_gpu_present(r->gpu, full);
+  if (st == BUI_PRESENT_LOST) {
+    gpu_drop(r);
+  }
+  return st == BUI_PRESENT_OK;
 }
 
 /* Instance over the clipped pixel box; NULL when nothing to draw. */
@@ -897,6 +931,76 @@ void BUI_raster_circle(
     BuiRaster *r, float cx, float cy, float radius, float line_width, const float rgba[4])
 {
   BY_ALPHA(r, circle_keep, r, cx, cy, radius, line_width, rgba);
+}
+
+/* Dots per axis the K_DOTGRID pixel shader visits (its loop bounds in bui_ui.bsl.hh). */
+#define BUI_DOT_GRID_REACH 8
+
+/* One axis of a dot grid: moves `*g` to its first dot in [lo, hi) within `ext` of a frame `size`
+ * px long, then the dots [*r_i0, *r_i1) from there are those near the clip [clip0, clip1) too. In
+ * doubles up to there, as `lo` and the dot's index may be too big for a float; the frame, not the
+ * clip, picks the origin, so every damage region puts the dots in the same places. */
+static int dot_span(float *g, float step, float lo, float hi, float ext, int size, int clip0,
+                    int clip1, int *r_i0, int *r_i1)
+{
+  const double first = ceil((fmax(lo, -(double)ext) - *g) / step);
+  const double n = ceil((fmin(hi, (double)size + ext) - *g) / step) - first;
+  const double o = *g + first * step;
+  const double i0 = fmax(0.0, ceil((clip0 - ext - o) / step));
+  const double i1 = fmin(n, floor((clip1 + ext - o) / step) + 1.0);
+  if (!(n >= 1.0 && i1 > i0 && i1 <= INT_MAX)) { /* NaN too */
+    return 0;
+  }
+  *g = (float)o;
+  *r_i0 = (int)i0;
+  *r_i1 = (int)i1;
+  return 1;
+}
+
+void BUI_raster_dot_grid(BuiRaster *r,
+                         float gx,
+                         float gy,
+                         float step,
+                         float radius,
+                         float x0,
+                         float y0,
+                         float x1,
+                         float y1,
+                         const float rgba[4])
+{
+  if (!(step > 0.0f) || radius <= 0.0f || rgba[3] <= 0.0f) {
+    return;
+  }
+  const float ext = radius + 1.0f;
+  int i0, i1, j0, j1, bx0, by0, bx1, by1;
+  if (!dot_span(&gx, step, x0, x1, ext, r->w, r->cx0, r->cx1, &i0, &i1) ||
+      !dot_span(&gy, step, y0, y1, ext, r->h, r->cy0, r->cy1, &j0, &j1) ||
+      !clip_box(r, gx + (float)i0 * step - ext, gy + (float)j0 * step - ext,
+                gx + (float)(i1 - 1) * step + ext, gy + (float)(j1 - 1) * step + ext, &bx0, &by0,
+                &bx1, &by1))
+  {
+    return;
+  }
+  /* GPU time follows the pixels shaded: one quad over the grid where the dots' own quads would
+   * cover more (dense dots), else a quad per dot (sparse dots, a zoomed-in editor) */
+  const double dots_area = (double)(i1 - i0) * (j1 - j0) * (2.0 * ext) * (2.0 * ext);
+  if (r->gpu && bui_gpu_dot_grid_on(r->gpu) &&
+      2.0f * radius + 1.0f < (float)BUI_DOT_GRID_REACH * step &&
+      dots_area > (double)(bx1 - bx0) * (by1 - by0))
+  {
+    BuiGpuInst *in = gpu_inst(r, BG_DOTGRID, bx0, by0, bx1, by1);
+    if (in) {
+      v4(in->rect, gx, gy, step, radius);
+      v4(in->uv, (float)i0, (float)j0, (float)i1, (float)j1);
+      c4(in->c0, rgba);
+    }
+    return;
+  }
+  for (int j = j0; j < j1; j++) {
+    for (int i = i0; i < i1; i++) {
+      BUI_raster_circle(r, gx + (float)i * step, gy + (float)j * step, radius, 0.0f, rgba);
+    }
+  }
 }
 
 SHAPE_INLINE void line_keep(
@@ -1818,7 +1922,7 @@ static inline float erf_approx(float x)
 
 /* A rounded box (half size hw, hh, corner `corner`) blurred by a Gaussian of `sigma`, at (px, py)
  * from its centre: exact along x (erf), four samples along y (Evan Wallace, "Fast Rounded Rectangle
- * Shadows"). Kept in step with shadow_gauss in bui_ui.hlsl and gpu_gl.c. */
+ * Shadows"). Kept in step with shadow_gauss in bui_ui.bsl.hh and gpu_gl.c. */
 static float shadow_gauss(float px, float py, float hw, float hh, float corner, float sigma)
 {
   const float low = py - hh, high = py + hh;
@@ -1839,7 +1943,7 @@ static float shadow_gauss(float px, float py, float hw, float hh, float corner, 
  * (saturating), drawn only outside the rounded box `box` (corner `brad`), which covers it.
  * `gauss` 0: a menu's, fading over `size` pixels (smoothstep); 1: CSS `box-shadow`'s, the shape
  * blurred by a Gaussian of sigma `size` (under a quarter pixel: a hard, antialiased edge). The
- * GPU draws it in BG_SHADOW (bui_ui.hlsl). */
+ * GPU draws it in BG_SHADOW (bui_ui.bsl.hh). */
 SHAPE_INLINE void shadow_keep(BuiRaster *r, const float shape[4], float rad, const float box[4], float brad,
                               float size, int gauss, const float rgba[4], float gain, const int keep)
 {
@@ -5275,10 +5379,7 @@ static void be_build(TextRun *e, const FontSlot *fs)
 int BUI_raster_present_native(BuiRaster *r, void *window_handle, int full)
 {
   if (r->gpu) {
-    if (!bui_gpu_present(r->gpu, full)) {
-      gpu_drop(r); /* device lost: the software raster takes over */
-    }
-    return 1;
+    return gpu_present(r, full);
   }
   HWND hwnd = (HWND)window_handle;
   if (!hwnd || !IsWindow(hwnd)) {
@@ -5344,10 +5445,7 @@ int BUI_raster_present_native(BuiRaster *r, void *window_handle, int full)
 int BUI_raster_present_native(BuiRaster *r, void *window_handle, int full)
 {
   if (r->gpu) {
-    if (!bui_gpu_present(r->gpu, full)) {
-      gpu_drop(r);
-    }
-    return 1;
+    return gpu_present(r, full);
   }
   (void)window_handle;
   (void)full;

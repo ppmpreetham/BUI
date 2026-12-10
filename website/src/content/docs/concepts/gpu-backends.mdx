@@ -1,16 +1,16 @@
 ---
 title: GPU backends and adapters
 sidebarLabel: GPU backends
-description: Pick Direct3D 11 or 12 on Windows, choose which GPU of a hybrid laptop draws, run on WARP in CI, and turn on the debug layer. One page for every graphics switch.
+description: Pick Direct3D 11 or 12 on Windows, draw through Metal on macOS, choose which GPU of a hybrid laptop draws, run on WARP in CI, and turn on the debug layer. One page for every graphics switch.
 section: Concepts
 order: 31
 languages: ["rust", "c", "javascript"]
-sources: ["CHANGELOG.md", "gpu/include/GPU_raster.h", "gpu/intern/gpu_raster.c", "gpu/intern/gpu_device.c", "gpu/intern/gpu_d3d11.c", "gpu/intern/gpu_d3d12.c", "gpu/intern/gpu_dx.c", "gpu/intern/gpu_gl.c", "bindings/rust/blenderui/src/window.rs", "bindings/node/cli.js", "bindings/node/windows.js"]
+sources: ["CHANGELOG.md", "gpu/include/GPU_raster.h", "gpu/intern/gpu_raster.c", "gpu/intern/gpu_device.c", "gpu/intern/gpu_d3d11.c", "gpu/intern/gpu_d3d12.c", "gpu/intern/gpu_dx.c", "gpu/intern/gpu_metal.m", "gpu/shaders/bui_ui.bsl.hh", "kit/intern/kit_window_cocoa.m", "gpu/intern/gpu_gl.c", "bindings/rust/blenderui/src/window.rs", "bindings/node/cli.js", "bindings/node/windows.js"]
 ---
 
-[CPU and GPU rendering](../rendering/) says when to use the GPU. This page is about **which GPU, and which graphics API**, once you have turned it on. It matters most on Windows, where BUI can draw through Direct3D 11 or Direct3D 12 and a laptop often has two graphics cards.
+[CPU and GPU rendering](../rendering/) says when to use the GPU. This page is about **which GPU, and which graphics API**, once you have turned it on. It matters most on Windows, where BUI can draw through Direct3D 11 or Direct3D 12 and a laptop often has two graphics cards. macOS draws through Metal, Linux through OpenGL 3.3.
 
-Everything here changes how the frame is *produced*, never what it looks like: all of the renderers draw the same pixels.
+Everything here changes how the frame is *produced*, not what it looks like: the renderers are built to draw the same pixels, and in the scenes of the `gpu_parity` test they do, but for a few pixels on triangle edges and the antialiasing of text.
 
 ## The short version
 
@@ -18,6 +18,7 @@ Everything here changes how the frame is *produced*, never what it looks like: a
 | --- | --- |
 | The GPU renderer at all | `BUI_GPU=1` (see [rendering](../rendering/#turn-on-the-gpu)) |
 | Direct3D 12 instead of 11 | `BUI_GPU_API=d3d12` |
+| Metal (macOS) | `BUI_GPU=1` is enough: it is the only API there |
 | The discrete GPU of a hybrid laptop | `BUI_GPU_ADAPTER=high-performance` |
 | To see why the GPU didn't start | `BUI_GPU_DEBUG=1` |
 | A GPU in a VM or CI | `BUI_GPU_WARP=1` |
@@ -34,11 +35,11 @@ Both backends share one core (`gpu/intern/gpu_device.c`) and fill the same table
 - your app embeds BUI next to other Direct3D 12 code, or
 - you profile it with a tool that wants Direct3D 12, such as NVIDIA Nsight's GPU Trace.
 
-A device that can't start on Direct3D 12 starts on Direct3D 11, so asking for it is safe on older machines. On Linux there is only OpenGL 3.3 and the choice is ignored.
+A device that can't start on Direct3D 12 starts on Direct3D 11, so asking for it is safe on older machines. On macOS every choice starts on Metal, and on Linux there is only OpenGL 3.3 and the choice is ignored.
 
 The order BUI follows, first match wins:
 
-1. The `BUI_GPU_API` environment variable (`d3d11` or `d3d12`; anything else is ignored).
+1. The `BUI_GPU_API` environment variable (`d3d11`, `d3d12` or `metal`; anything else is ignored). On Windows, `metal` means Direct3D 11.
 2. The app's choice in code.
 3. The default baked into the executable by the `bui` command.
 4. Direct3D 11.
@@ -63,7 +64,7 @@ BUI_gpu_set_default(1);
 BUI_gpu_set_api(BUI_GPU_API_D3D12);   /* for devices created from now on */
 
 /* After a window exists: what its device really runs on. */
-BuiGpuApi api = BUI_raster_gpu_api(raster);   /* D3D11, D3D12, OPENGL or DEFAULT (CPU) */
+BuiGpuApi api = BUI_raster_gpu_api(raster);   /* D3D11, D3D12, METAL, OPENGL or DEFAULT (CPU) */
 ```
 
 </Tab>
@@ -84,6 +85,18 @@ bui build app.jsx --gpu d3d12
 `bui build app.jsx --gpu d3d11|d3d12` stores the Direct3D the executable starts with. `bui package app.exe --gpu d3d12` does the same for any BUI executable, Rust and C apps included. The variable still wins when the app runs, so users and testers can switch back without a rebuild.
 
 Under the hood the program carries a fixed-size marker (`BUIGPUAPI=d3d11`) that the command patches in place; a program without the GPU renderer says so instead of silently ignoring the flag.
+
+## Metal (macOS)
+
+On a Mac, `BUI_GPU=1` (or `.gpu(true)`, `bui.set_gpu(True)`, `BK_window_set_gpu`) draws through **Metal** (`gpu/intern/gpu_metal.m`). It shares the Direct3D backends' core and shader source, and follows Blender's own Metal backend:
+
+- **The CPU renderer's pixels.** In the parity test's scenes, 10 of 211,200 pixels differ by more than 3/255, all on triangle edges (text drawn from outlines, `BUI_SLUG=1`, also differs in its antialiasing). The frame is 8-bit `BGRA` in sRGB, blended premultiplied, like the CPU raster's picture. Blender's wide-gamut (EDR) format would change the colours.
+- **The shader compiles at run time**, from `gpu/shaders/bui_ui.bsl.hh` and its Metal prelude, on the worker thread that also creates the device. Building needs no Xcode, only the Command Line Tools.
+- **Only damage redraws.** The frame lives in a texture of its own, and presenting draws it into the window's next drawable. At most three frames are in flight, fewer while the GPU lags (Blender's frame pacing).
+- **The window gets a `CAMetalLayer`** as its view's layer once the device is ready. Until then, and after a lost device, the CPU renderer draws. Any host can drive it: `BUI_raster_gpu_attach` takes the layer (for example SDL3's `SDL_Metal_GetLayer`).
+- **App effects don't run on Metal yet.** `BUI_effect_error` says "effects are not supported on Metal yet". An effect item draws its fallback image; a pass into a render target draws nothing.
+
+The CPU renderer stays the macOS default until more Macs have tried Metal; the [macOS testing guide](https://github.com/ppmpreetham/BUI/blob/main/docs/macos-testing.md) has a checklist. `BUI_GPU_LOSE_DEVICE=1` makes the first present report a lost device, to check that the window falls back to the CPU; `2` makes the GPU fail after that present.
 
 ## Which GPU draws (hybrid laptops)
 
@@ -123,11 +136,11 @@ python my_app.py
 </Tab>
 </LangTabs>
 
-`high-performance` asks DXGI for its high-performance adapter (`EnumAdapterByGpuPreference`). `default` is the display's. The variable beats the call in code; other values are ignored, and `BUI_GPU_DEBUG=1` says so.
+`high-performance` asks DXGI for its high-performance adapter (`EnumAdapterByGpuPreference`); on macOS it takes the first Metal device that is not low-power (the discrete GPU of an Intel Mac with two). `default` is the display's adapter on Windows and the system default Metal device on macOS. The variable beats the call in code; other values are ignored, and `BUI_GPU_DEBUG=1` says so.
 
 ## When something doesn't start
 
-Run with `BUI_GPU_DEBUG=1`. BUI prints to stderr which step failed (and on Linux, what it runs on), then draws on the CPU instead. Nothing crashes: where no device can start, the app quietly stays on the software renderer.
+Run with `BUI_GPU_DEBUG=1`. BUI prints to stderr which step failed (and on Linux and macOS, what it runs on), then draws on the CPU instead. Nothing crashes: where no device can start, the app quietly stays on the software renderer.
 
 `BUI_GPU_DEBUG=2` also turns on the **Direct3D 12 debug layer**. It prints the layer's warnings and errors and, at exit, any objects that were leaked.
 

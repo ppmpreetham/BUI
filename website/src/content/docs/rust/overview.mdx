@@ -157,7 +157,7 @@ Application::new().gpu(true).run(|cx| { /* every window on the GPU */ });
 cx.open_window(WindowOptions { gpu: Some(true), ..Default::default() }, build);
 ```
 
-- The GPU renderer is **Direct3D 11 on Windows and OpenGL 3.3 on Linux**; `Application::gpu_api(GpuApi::D3d12)` opts into Direct3D 12. Elsewhere, or without a device, windows stay on the software raster.
+- The GPU renderer is **Direct3D 11 on Windows, Metal on macOS and OpenGL 3.3 on Linux**; `Application::gpu_api(GpuApi::D3d12)` opts into Direct3D 12. Elsewhere, or without a device, windows stay on the software raster.
 - `BUI_GPU=1` or `BUI_GPU=0` overrides both settings.
 - `window.is_gpu()` turns `true` a few frames in, once the device is ready.
 - Both renderers produce the same pixels; the `gpu_parity` test checks it.
@@ -217,7 +217,7 @@ BUI's Rust side covers a lot, but not everything. Each page lists its own gaps; 
 - **Images**: every [format](/docs/concepts/images) decodes and animations play, but one inside a CSS effect layer (filters, masks, 3D transforms) shows its first frame. `video` plays; `audio` and `iframe` show a placeholder.
 - **Transforms:** every 2D transform draws, but clicks use the untransformed box. 3D transforms have no effect.
 - **Tables** size columns from their widest single-line content, a simpler version of browsers' auto layout.
-- **Windows** are native on Windows (Win32), Linux (X11) and macOS (Cocoa). The Cocoa host is new and has been tried by hand on three Macs (two Apple Silicon, one Intel) so far, and it needs the main thread. The GPU renderer runs on Windows and Linux.
+- **Windows** are native on Windows (Win32), Linux (X11) and macOS (Cocoa). The Cocoa host is new and has been tried by hand on three Macs (two Apple Silicon, one Intel) so far, and it needs the main thread. The GPU renderer runs on all three.
 - **Components:** async resources (`use_resource`) and generic components are <ComingSoon inline />.
 
 <Callout type="joke">

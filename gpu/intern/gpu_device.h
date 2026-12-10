@@ -7,7 +7,8 @@
  * and the damage of each present. What only a graphics API can do (making textures, compiling
  * effects, drawing the batches, presenting) is a backend's BuiGpuOps table:
  *  - gpu_d3d11.c: Direct3D 11 (the default on Windows);
- *  - gpu_d3d12.c: Direct3D 12 (opt-in: BUI_gpu_set_api, BUI_GPU_API).
+ *  - gpu_d3d12.c: Direct3D 12 (opt-in: BUI_gpu_set_api, BUI_GPU_API);
+ *  - gpu_metal.m: Metal (macOS).
  * One device is one backend for its whole life: the table is picked when the device is created
  * (BUI_gpu_api, GPU_raster.h), and Direct3D 12 falls back to Direct3D 11 when it cannot start.
  * Blender splits its GPU module the same way: gpu/intern holds what every backend shares and
@@ -16,13 +17,11 @@
  * SPDX-License-Identifier: GPL-2.0-or-later */
 #pragma once
 
-#ifndef WIN32_LEAN_AND_MEAN
-#  define WIN32_LEAN_AND_MEAN
-#endif
-#include <windows.h>
-
 #include <stddef.h>
 #include <stdint.h>
+#ifndef _WIN32
+#  include <pthread.h>
+#endif
 
 #include "gpu_d3d11.h"
 #include "gpu_effect.h"
@@ -47,8 +46,10 @@ enum {
   BUI_TEX_TARGET = 2,    /* effects draw into it; it starts transparent black */
 };
 
-/* What a backend's present reports. */
-enum { BUI_PRESENT_OK = 0, BUI_PRESENT_OCCLUDED = 1, BUI_PRESENT_LOST = 2 };
+/* A pixel rect: x0, y0 inclusive, x1, y1 exclusive (a Win32 RECT's layout). */
+typedef struct BuiGpuRect {
+  int x0, y0, x1, y1;
+} BuiGpuRect;
 
 typedef struct BuiGpuOps {
   BuiGpuApi api;
@@ -61,9 +62,10 @@ typedef struct BuiGpuOps {
    * BUI_TEX_TARGET one: cleared). NULL when the device cannot make it. */
   BuiGpuTex *(*tex_create)(BuiGpu *g, BuiGpuFormat fmt, int w, int h, const void *data, int pitch,
                            int flags);
-  /* Replaces a rect of `t` (drawn after what was flushed before, before what is recorded after). */
-  void (*tex_update)(BuiGpu *g, BuiGpuTex *t, int x, int y, int w, int h, const void *data,
-                     int pitch);
+  /* Replaces a rect of `t` (drawn after what was flushed before, before what is recorded after).
+   * 0 when the upload failed (`t` is unchanged). */
+  int (*tex_update)(BuiGpu *g, BuiGpuTex *t, int x, int y, int w, int h, const void *data,
+                    int pitch);
   void (*tex_free)(BuiGpu *g, BuiGpuTex *t);
   /* Compiles effect `v` (gpu_effect.h). NULL with the compiler's text in `log` when it fails. */
   BuiGpuProg *(*fx_build)(BuiGpu *g, const BuiEffectView *v, char *log, size_t log_n);
@@ -74,21 +76,25 @@ typedef struct BuiGpuOps {
   /* Draws the recorded batches (BuiGpu.b ...) into the frame target, in order. */
   void (*draw)(BuiGpu *g);
   /* Sets a rect of the frame target to transparent. */
-  void (*clear)(BuiGpu *g, const RECT *r);
+  void (*clear)(BuiGpu *g, const BuiGpuRect *r);
   /* The window's swap chain at cw x ch, made or resized. 0 when there is none. */
   int (*swap)(BuiGpu *g, int cw, int ch);
   /* Copies the frame (whole: its w x h; else the `copy` rects) into the swap chain's buffer and
    * presents it, with `dirty` rects (n_dirty 0: everything changed). BUI_PRESENT_*. */
-  int (*present)(BuiGpu *g, int whole, const RECT *copy, int n_copy, const RECT *dirty,
-                 int n_dirty);
+  int (*present)(BuiGpu *g, int whole, const BuiGpuRect *copy, int n_copy,
+                 const BuiGpuRect *dirty, int n_dirty);
   /* Ends a frame that is not presented (no window): its work goes to the GPU. NULL: nothing to do. */
   void (*submit)(BuiGpu *g);
   /* The frame target's w x h top-left as 0xAARRGGBB rows into `dst`. 0 when it fails. */
   int (*read)(BuiGpu *g, uint32_t *dst, int w, int h);
+  /* Work already presented: 0 while it runs on the GPU, 1 when it is done, -1 when it failed (the
+   * device is lost). NULL: present reports every loss. */
+  int (*state)(BuiGpu *g);
 } BuiGpuOps;
 
 extern const BuiGpuOps bui_gpu_d3d11_ops;
 extern const BuiGpuOps bui_gpu_d3d12_ops;
+extern const BuiGpuOps bui_gpu_metal_ops;
 
 /* -------------------------------------------------------------------- */
 /** \name Recorded draws
@@ -185,14 +191,22 @@ typedef struct BuiGpuFxConsts {
 
 /** \} */
 
+/* The device's worker thread. */
+#ifdef _WIN32
+typedef void *BuiGpuThread; /* HANDLE */
+#else
+typedef pthread_t BuiGpuThread;
+#endif
+
 struct BuiGpu {
   const BuiGpuOps *ops;
-  void *dev; /* the backend's device */
-  HWND hwnd;
+  void *dev;    /* the backend's device */
+  void *handle; /* the window: an HWND (Windows), a CAMetalLayer (macOS); NULL offscreen */
   /* alpha: frames keep premultiplied alpha (the target starts transparent) */
   int alpha;
-  volatile LONG state; /* 0 pending, 1 ready, -1 failed */
-  HANDLE thread;
+  volatile long state; /* 0 pending, 1 ready, -1 failed: atomic (device_state_*) */
+  BuiGpuThread thread;
+  int thread_live; /* `thread` was started and not joined yet */
 
   int has_target; /* ops->target made it */
   int tw, th;     /* target texture size (>= the frame) */
@@ -239,11 +253,11 @@ struct BuiGpu {
   BuiGpuBatch *b;
   int n_b, cap_b;
 
-  RECT dmg[16];
+  BuiGpuRect dmg[16];
   int n_dmg, dmg_full;
   /* the last present's damage (whole: the whole frame): with two flip buffers, the buffer being
    * drawn is two frames old, so it needs this frame's damage and that one's, not everything */
-  RECT prev[16];
+  BuiGpuRect prev[16];
   int n_prev, prev_whole;
 };
 

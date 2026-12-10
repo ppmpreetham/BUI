@@ -5,7 +5,8 @@
  * (so damage-region redraws work exactly like the software raster) and
  * presents it with a flip-model swap chain plus dirty rects. On Windows it is
  * gpu_device.c over a Direct3D 11 (gpu_d3d11.c) or Direct3D 12 (gpu_d3d12.c)
- * backend; on Linux gpu_gl.c (OpenGL 3.3).
+ * backend, on macOS gpu_device.c over Metal (gpu_metal.m); on Linux gpu_gl.c
+ * (OpenGL 3.3).
  *
  * SPDX-License-Identifier: GPL-2.0-or-later */
 #pragma once
@@ -14,7 +15,7 @@
 
 #include "GPU_raster.h"
 
-/* instance kinds: keep in sync with gpu/shaders/bui_ui.hlsl */
+/* instance kinds: keep in sync with gpu/shaders/bui_ui.bsl.hh */
 enum {
   BG_RECT = 0,
   BG_WIDGET = 1,
@@ -27,6 +28,7 @@ enum {
   BG_HSV = 8,
   BG_SPHERE = 9,
   BG_SLUG = 10, /* glyph outline (Slug): rect = pen x, baseline y, px per unit, shear */
+  BG_DOTGRID = 11, /* rect = grid origin x, y, step, radius; uv = dot indices i0, j0, i1, j1 */
 };
 enum {
   BG_W_SHADE_H = 1,
@@ -50,12 +52,13 @@ typedef struct BuiGpu BuiGpu;
  * GPU renderer is available. */
 /* `alpha`: frames keep premultiplied alpha (the target starts transparent, and the window
  * shows it with per-pixel alpha). */
-BuiGpu *bui_gpu_create(void *hwnd, int alpha);
+BuiGpu *bui_gpu_create(void *handle, int alpha);
 void bui_gpu_free(BuiGpu *g);
 /* The API the (ready) device runs on. */
 BuiGpuApi bui_gpu_api_of(const BuiGpu *g);
-/* 1 once the device is ready, -1 when creation failed, 0 while pending
- * (never 0 with `wait`). */
+/* 1 once the device is ready, -1 when creation failed, 0 while pending (never 0 with `wait`).
+ * A ready device that only reports failures later (Metal) goes to 0 while presented frames run on
+ * it and to -1 when one failed. */
 int bui_gpu_state(BuiGpu *g, int wait);
 
 void bui_gpu_begin(BuiGpu *g, int w, int h);
@@ -93,6 +96,8 @@ int bui_gpu_image(BuiGpu *g, uint64_t key, const uint32_t *argb, int w, int h, i
  * can't be made. Unused ones are freed. */
 int bui_gpu_image_tex(BuiGpu *g, uint64_t key, uint64_t base, int stream, int format,
                       const uint32_t *px, int stride, int w, int h);
+/* 1 when the device's shader draws a whole dot grid as one BG_DOTGRID instance. */
+int bui_gpu_dot_grid_on(const BuiGpu *g);
 /* The largest texture side the device takes (images over it are tiled). */
 int bui_gpu_max_texture(BuiGpu *g);
 /* An image instance sampling texture `tex` (0: the atlas), batched with
@@ -161,7 +166,9 @@ int bui_image_forgotten(unsigned *seen, uint64_t *r_keys, int max);
 void bui_gpu_clear(BuiGpu *g, int x, int y, int w, int h);
 /* Records damage for present (x, y, w, h); w <= 0 means the whole frame. */
 void bui_gpu_damage(BuiGpu *g, int x, int y, int w, int h);
-/* Draws everything recorded and presents. Returns 0 on device loss. */
+enum { BUI_PRESENT_OK = 0, BUI_PRESENT_OCCLUDED = 1, BUI_PRESENT_LOST = 2 };
+/* Draws everything recorded and presents. BUI_PRESENT_OCCLUDED: nothing was shown, present
+ * again later; BUI_PRESENT_LOST: the device is gone. */
 int bui_gpu_present(BuiGpu *g, int full);
 /* Reads the frame back as 0x00RRGGBB rows. 0 when there is none yet. */
 int bui_gpu_read(BuiGpu *g, uint32_t *dst, int w, int h);

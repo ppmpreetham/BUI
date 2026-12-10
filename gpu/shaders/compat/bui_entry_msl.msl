@@ -1,0 +1,47 @@
+/* Metal entry points of bui_ui.bsl.hh: each fills the wrapping struct's resources from its
+ * arguments and calls the stage function. Vertex data is buffer 0 (described per batch kind in
+ * gpu_metal.m); a uniform of slot n is buffer 1 + n.
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later */
+
+#define BUI_MSL_UNIFORM_ARG(type, name, slot) constant type &name [[buffer(1 + slot)]],
+#define BUI_MSL_TEXTURE_ARG(type, name, slot) texture2d<type> name [[texture(slot)]],
+#define BUI_MSL_SAMPLER_ARG(name, slot) sampler name [[sampler(slot)]],
+#define BUI_MSL_UNIFORM_SET(type, name, slot) sh.name = name;
+#define BUI_MSL_TEXTURE_SET(type, name, slot) sh.name = &name;
+#define BUI_MSL_SAMPLER_SET(name, slot) sh.name = &name;
+#define BUI_MSL_ARGS BUI_RESOURCES(BUI_MSL_UNIFORM_ARG, BUI_MSL_TEXTURE_ARG, BUI_MSL_SAMPLER_ARG)
+#define BUI_MSL_SET \
+  BuiShader sh; \
+  BUI_RESOURCES(BUI_MSL_UNIFORM_SET, BUI_MSL_TEXTURE_SET, BUI_MSL_SAMPLER_SET)
+
+vertex QuadOut bui_vs_quad(BUI_MSL_ARGS uint vid [[vertex_id]], Inst inst [[stage_in]])
+{
+  BUI_MSL_SET
+  return sh.vs_quad(vid, inst);
+}
+fragment float4 bui_ps_quad(BUI_MSL_ARGS QuadOut v [[stage_in]])
+{
+  BUI_MSL_SET
+  return sh.ps_quad(v);
+}
+vertex TriOut bui_vs_tri(BUI_MSL_ARGS TriIn i [[stage_in]])
+{
+  BUI_MSL_SET
+  return sh.vs_tri(i);
+}
+fragment float4 bui_ps_tri(BUI_MSL_ARGS TriOut i [[stage_in]])
+{
+  BUI_MSL_SET
+  return sh.ps_tri(i);
+}
+vertex MeshOut bui_vs_mesh(BUI_MSL_ARGS MeshIn i [[stage_in]])
+{
+  BUI_MSL_SET
+  return sh.vs_mesh(i);
+}
+fragment float4 bui_ps_mesh(BUI_MSL_ARGS MeshOut i [[stage_in]])
+{
+  BUI_MSL_SET
+  return sh.ps_mesh(i);
+}

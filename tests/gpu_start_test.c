@@ -2,6 +2,7 @@
  *  - offscreen: the GPU device starts on a worker thread, BUI_raster_gpu_pending
  *    reports it, and BUI_raster_gpu_poll switches the raster when it is ready;
  *  - an idle window (no input, no animation) switches to the GPU;
+ *  - macOS: an idle window whose GPU fails after a present switches back to the CPU;
  *  - a frame callback that closes its window ends the loop without an X error;
  *  - a window that closes while its GPU device starts releases the device first, so
  *    Mesa prints no "failed to create drawable" (CMakeLists.txt fails the test on it).
@@ -82,6 +83,16 @@ static int idle_window_switch(void)
   return gpu ? PASS : FAIL;
 }
 
+#ifdef __APPLE__
+static int idle_window_lost(void)
+{
+  setenv("BUI_GPU_LOSE_DEVICE", "2", 1);
+  const int on_gpu = idle_window_switch() == PASS;
+  unsetenv("BUI_GPU_LOSE_DEVICE");
+  return on_gpu ? FAIL : PASS;
+}
+#endif
+
 static void close_on_frame(void *data, BKWindow *win)
 {
   (void)data;
@@ -150,13 +161,22 @@ int main(void)
 #endif
   const int display = BK_window_supported();
   const int offscreen = offscreen_start();
+  const int idle = offscreen == PASS && display ? idle_window_switch() : SKIP;
   const int results[] = {
       offscreen,
-      offscreen == PASS && display ? idle_window_switch() : SKIP,
+      idle,
+#ifdef __APPLE__
+      idle == PASS ? idle_window_lost() : SKIP,
+#endif
       display ? close_in_frame_callback() : SKIP,
       offscreen == PASS && display ? close_before_gpu_ready() : SKIP,
   };
-  const char *names[] = {"offscreen start", "idle window switch", "close in frame callback",
+  const char *names[] = {"offscreen start",
+                         "idle window switch",
+#ifdef __APPLE__
+                         "idle window lost GPU",
+#endif
+                         "close in frame callback",
                          "close before GPU ready"};
   const int count = (int)(sizeof(results) / sizeof(results[0]));
   int failed = 0, skipped = 0;

@@ -56,7 +56,7 @@ A port of Blender's own Cocoa code (GHOST's `GHOST_SystemCocoa.mm` and `GHOST_Wi
 
 - AppKit only works on the **main thread**, so every window call must come from it. On any other thread, the native host reports itself unavailable and Python falls back to Tk.
 - That's also why **JavaScript is headless on macOS** for now: Node runs BUI on its own UI thread, which isn't the main thread.
-- The renderer is the CPU raster; there's no GPU renderer on macOS yet.
+- The renderer is the CPU raster by default; `BUI_GPU=1` draws through Metal.
 
 <Callout type="tip" title="Have a Mac?">
 Running the Cocoa host and reporting what happens is one of the most useful things you can do for BUI right now. See [Contributing](../../project/contributing/).
