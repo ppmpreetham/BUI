@@ -142,6 +142,9 @@ static int device_init(BuiGpu *g)
   if (!atlas_create(g, &g->mask, 2048, 1)) {
     return bui_gpu_fail("atlas", 0);
   }
+  if (g->ops->submit) {
+    g->ops->submit(g); /* a raster that never draws must not hold a command buffer */
+  }
   return 1;
 }
 
@@ -282,7 +285,7 @@ int bui_gpu_state(BuiGpu *g, int wait)
     thread_join(g);
     g->thread_live = 0;
   }
-  return (int)s;
+  return s == 1 && g->ops->state ? g->ops->state(g) : (int)s;
 }
 
 BuiGpuApi bui_gpu_api_of(const BuiGpu *g)
@@ -1251,9 +1254,12 @@ int bui_gpu_image_tex(BuiGpu *g, uint64_t key, uint64_t base, int stream, int fo
         (t->key == key || (stream && t->stream && t->base == base)))
     {
       if (t->key != key) { /* the stream's next frame: in place, no new texture */
-        if (big_upload(g, t, 0, px, stride)) {
-          t->key = key;
+        flush(g); /* draws recorded so far still need the old frame */
+        if (!big_upload(g, t, 0, px, stride)) {
+          big_release(g, t); /* maybe half updated (NV12 has two planes) */
+          return 0;
         }
+        t->key = key;
       }
       t->used = g->frame;
       return i + 1;

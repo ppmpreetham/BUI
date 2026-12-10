@@ -10,7 +10,7 @@ sources: ["CHANGELOG.md", "gpu/include/GPU_raster.h", "gpu/intern/gpu_raster.c",
 
 [CPU and GPU rendering](../rendering/) says when to use the GPU. This page is about **which GPU, and which graphics API**, once you have turned it on. It matters most on Windows, where BUI can draw through Direct3D 11 or Direct3D 12 and a laptop often has two graphics cards. macOS draws through Metal, Linux through OpenGL 3.3.
 
-Everything here changes how the frame is *produced*, never what it looks like: all of the renderers draw the same pixels.
+Everything here changes how the frame is *produced*, not what it looks like: the renderers are built to draw the same pixels, and in the scenes of the `gpu_parity` test they do, but for a few pixels on triangle edges and the antialiasing of text.
 
 ## The short version
 
@@ -96,7 +96,7 @@ On a Mac, `BUI_GPU=1` (or `.gpu(true)`, `bui.set_gpu(True)`, `BK_window_set_gpu`
 - **The window gets a `CAMetalLayer`** as its view's layer once the device is ready. Until then, and after a lost device, the CPU renderer draws. Any host can drive it: `BUI_raster_gpu_attach` takes the layer (for example SDL3's `SDL_Metal_GetLayer`).
 - **App effects don't run on Metal yet.** `BUI_effect_error` says "effects are not supported on Metal yet". An effect item draws its fallback image; a pass into a render target draws nothing.
 
-The CPU renderer stays the macOS default until more Macs have tried Metal; the [macOS testing guide](https://github.com/ppmpreetham/BUI/blob/main/docs/macos-testing.md) has a checklist. `BUI_GPU_LOSE_DEVICE=1` makes the first present report a lost device, to check that the window falls back to the CPU.
+The CPU renderer stays the macOS default until more Macs have tried Metal; the [macOS testing guide](https://github.com/ppmpreetham/BUI/blob/main/docs/macos-testing.md) has a checklist. `BUI_GPU_LOSE_DEVICE=1` makes the first present report a lost device, to check that the window falls back to the CPU; `2` makes the GPU fail after that present.
 
 ## Which GPU draws (hybrid laptops)
 

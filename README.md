@@ -1249,7 +1249,8 @@ editor ...) are a separate, larger set.
 
 ## 19. Rendering on the CPU and the GPU
 
-BUI has two renderers, and they draw **the same pixels**.
+BUI has two renderers, built to draw **the same pixels**: a parity test compares
+them (its results are below).
 
 - **The software raster** (`gpu/intern/gpu_raster.c`) is the default. It draws
   anti-aliased shapes with signed-distance coverage, like Blender's widget
@@ -2076,7 +2077,7 @@ wins.
 | `BUI_GPU_DEBUG`                  | `1` prints why the GPU renderer couldn't start; `2` also turns on the Direct3D 12 debug layer.                                                                                                                              |
 | `BUI_GPU_API`                    | `d3d11` or `d3d12` (Windows): the Direct3D the GPU renderer uses; `metal` on macOS (where every value starts on Metal; on Windows it means Direct3D 11). Linux ignores it. Overrides `Application::gpu_api`, `BUI_gpu_set_api()` and `bui build --gpu`.                      |
 | `BUI_GPU_ADAPTER`                | `high-performance` (Windows, macOS): render on the GPU DXGI picks for performance (a hybrid laptop's discrete one), on macOS the first that is not low-power. `default` (the default) keeps the display's; on macOS, the system default Metal device. |
-| `BUI_GPU_LOSE_DEVICE`            | Testing: `1` makes the Metal renderer's first present report a lost device, so the window falls back to the CPU renderer.                                                                                                     |
+| `BUI_GPU_LOSE_DEVICE`            | Testing: `1` makes the Metal renderer's first present report a lost device, so the window falls back to the CPU renderer; with `2`, the GPU fails after that present.                                                                                                     |
 | `BUI_CHECK_DAMAGE`               | Testing: `1` draws each partial frame again in full and prints how many pixels the damage missed. Software renderer only. Slow.                                                                                               |
 | `BUI_GPU_WARP`                   | `1` (Windows) creates the Direct3D device (11 or 12) on WARP, the software rasterizer. Handy in VMs and CI.                                                                                                                          |
 | `BUI_GPU_MAX_TEXTURE`            | Testing: the largest texture side the GPU renderers give one image (at least 64), so images over it are tiled as on devices with a small limit.                                                                              |

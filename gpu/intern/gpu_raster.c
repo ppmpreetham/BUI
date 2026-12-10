@@ -436,8 +436,21 @@ int BUI_raster_gpu_attach(BuiRaster *r, void *window_handle, int wait)
   return 1;
 }
 
+/* back to the software raster (device lost) */
+static void gpu_drop(BuiRaster *r)
+{
+  bui_gpu_free(r->gpu);
+  r->gpu = NULL;
+  r->pix = r->prev = NULL;
+  raster_alloc(r, r->w, r->h);
+  r->gpu_switched = 1;
+}
+
 int BUI_raster_gpu_poll(BuiRaster *r)
 {
+  if (r->gpu && bui_gpu_state(r->gpu, 0) < 0) {
+    gpu_drop(r);
+  }
   if (r->gpu_pending) {
     const int st = bui_gpu_state(r->gpu_pending, 0);
     if (st == 0) {
@@ -473,7 +486,7 @@ void BUI_raster_gpu_release(BuiRaster *r)
 
 int BUI_raster_gpu_pending(const BuiRaster *r)
 {
-  return r->gpu_pending != NULL;
+  return r->gpu_pending || (r->gpu && bui_gpu_state(r->gpu, 0) != 1);
 }
 
 int BUI_raster_is_gpu(const BuiRaster *r)
@@ -484,16 +497,6 @@ int BUI_raster_is_gpu(const BuiRaster *r)
 BuiGpuApi BUI_raster_gpu_api(const BuiRaster *r)
 {
   return r->gpu ? bui_gpu_api_of(r->gpu) : BUI_GPU_API_DEFAULT;
-}
-
-/* back to the software raster (device lost) */
-static void gpu_drop(BuiRaster *r)
-{
-  bui_gpu_free(r->gpu);
-  r->gpu = NULL;
-  r->pix = r->prev = NULL;
-  raster_alloc(r, r->w, r->h);
-  r->gpu_switched = 1;
 }
 
 /* Presents; on a lost device the software raster takes over. 0 when no frame was shown. */
@@ -933,15 +936,15 @@ void BUI_raster_circle(
 /* Dots per axis the K_DOTGRID pixel shader visits (its loop bounds in bui_ui.bsl.hh). */
 #define BUI_DOT_GRID_REACH 8
 
-/* One axis of a dot grid: moves `*g` to its first dot in [lo, hi), then the dots [*r_i0, *r_i1)
- * from there are those within `ext` of [clip0, clip1). The origin ignores the clip, so every
- * damage region puts the dots in the same places. Integers: a float index stops advancing at
- * 2^24. */
-static int dot_span(float *g, float step, float lo, float hi, float ext, int clip0, int clip1,
-                    int *r_i0, int *r_i1)
+/* One axis of a dot grid: moves `*g` to its first dot in [lo, hi) within `ext` of a frame `size`
+ * px long, then the dots [*r_i0, *r_i1) from there are those near the clip [clip0, clip1) too. In
+ * doubles up to there, as `lo` and the dot's index may be too big for a float; the frame, not the
+ * clip, picks the origin, so every damage region puts the dots in the same places. */
+static int dot_span(float *g, float step, float lo, float hi, float ext, int size, int clip0,
+                    int clip1, int *r_i0, int *r_i1)
 {
-  const double first = ceil(((double)lo - *g) / step);
-  const double n = ceil(((double)hi - *g) / step) - first;
+  const double first = ceil((fmax(lo, -(double)ext) - *g) / step);
+  const double n = ceil((fmin(hi, (double)size + ext) - *g) / step) - first;
   const double o = *g + first * step;
   const double i0 = fmax(0.0, ceil((clip0 - ext - o) / step));
   const double i1 = fmin(n, floor((clip1 + ext - o) / step) + 1.0);
@@ -970,8 +973,8 @@ void BUI_raster_dot_grid(BuiRaster *r,
   }
   const float ext = radius + 1.0f;
   int i0, i1, j0, j1, bx0, by0, bx1, by1;
-  if (!dot_span(&gx, step, x0, x1, ext, r->cx0, r->cx1, &i0, &i1) ||
-      !dot_span(&gy, step, y0, y1, ext, r->cy0, r->cy1, &j0, &j1) ||
+  if (!dot_span(&gx, step, x0, x1, ext, r->w, r->cx0, r->cx1, &i0, &i1) ||
+      !dot_span(&gy, step, y0, y1, ext, r->h, r->cy0, r->cy1, &j0, &j1) ||
       !clip_box(r, gx + (float)i0 * step - ext, gy + (float)j0 * step - ext,
                 gx + (float)(i1 - 1) * step + ext, gy + (float)(j1 - 1) * step + ext, &bx0, &by0,
                 &bx1, &by1))

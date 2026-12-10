@@ -667,6 +667,7 @@ const BuiGpuOps bui_gpu_d3d11_ops = {
     d11_present,
     NULL, /* submit: the immediate context sends work on its own */
     d11_read,
+    NULL, /* state */
 };
 
 #endif /* _WIN32 && BUI_GPU */

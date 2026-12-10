@@ -99,8 +99,10 @@ typedef struct Mtl {
 
   /* present() pacing (mtl_context.mm), written by completion handlers */
   int in_flight;  /* atomic */
-  int lost;       /* atomic: a command buffer failed */
-  int lose_once;  /* BUI_GPU_LOSE_DEVICE=1: the first present reports a lost device */
+  int lost;       /* atomic: a command buffer failed, or work could not be encoded */
+  int running;    /* atomic: committed command buffers whose handler hasn't run */
+  int lose_once;  /* BUI_GPU_LOSE_DEVICE: the first present reports a lost device (1), or its
+                   * command buffer fails after it returned (2) */
   os_unfair_lock latency_lock;
   int64_t latency_us[MTL_FRAME_AVERAGE_COUNT];
   int64_t avg_latency_us; /* atomic */
@@ -332,7 +334,7 @@ static int mtl_init(BuiGpu *g)
     g->dev = m;
     m->latency_lock = OS_UNFAIR_LOCK_INIT;
     const char *lose = getenv("BUI_GPU_LOSE_DEVICE");
-    m->lose_once = lose && lose[0] == '1';
+    m->lose_once = lose && (lose[0] == '1' || lose[0] == '2') ? lose[0] - '0' : 0;
     m->layer = (CAMetalLayer *)g->handle;
     m->dev = device_pick(m->layer);
     if (!m->dev) {
@@ -406,7 +408,7 @@ static void mtl_exit(BuiGpu *g)
       RELEASE(m->ring[i].reader);
       RELEASE(m->ring[i].buf);
     }
-    while (__atomic_load_n(&m->in_flight, __ATOMIC_ACQUIRE) > 0) {
+    while (__atomic_load_n(&m->running, __ATOMIC_ACQUIRE) > 0) {
       usleep(1000); /* the last completion handlers still read `m` */
     }
     RELEASE(m->last_present);
@@ -432,6 +434,50 @@ static void mtl_exit(BuiGpu *g)
 /** \name Command buffer and upload memory
  * \{ */
 
+/* Work of this frame could not be encoded: the next present reports a lost device, so the CPU
+ * raster redraws everything. */
+static void device_lose(Mtl *m)
+{
+  __atomic_store_n(&m->lost, 1, __ATOMIC_RELEASE);
+}
+
+/* MTLContext::latency_resolve_average (completion handlers), with the new sample counted too. */
+static void latency_add(Mtl *m, int64_t us)
+{
+  os_unfair_lock_lock(&m->latency_lock);
+  int64_t sum = 0, n = 0;
+  for (int i = MTL_FRAME_AVERAGE_COUNT - 1; i > 0; i--) {
+    m->latency_us[i] = m->latency_us[i - 1];
+    sum += m->latency_us[i];
+    n += m->latency_us[i] > 0;
+  }
+  m->latency_us[0] = us;
+  sum += us;
+  n += us > 0;
+  __atomic_store_n(&m->avg_latency_us, n > 0 ? sum / n : 0, __ATOMIC_RELEASE);
+  os_unfair_lock_unlock(&m->latency_lock);
+}
+
+/* Commits `cmd`, noting when it is done and whether it failed. `drawable`: it presents one, which
+ * counts for the pacing. `fail`: it counts as failed (a test). */
+static void commit(Mtl *m, id<MTLCommandBuffer> cmd, int drawable, int fail)
+{
+  __atomic_add_fetch(&m->running, 1, __ATOMIC_ACQ_REL);
+  __atomic_add_fetch(&m->in_flight, drawable, __ATOMIC_ACQ_REL);
+  const int64_t submitted = now_us();
+  [cmd addCompletedHandler:^(id<MTLCommandBuffer> cb) {
+    if (fail || cb.status == MTLCommandBufferStatusError) {
+      device_lose(m);
+    }
+    if (drawable) {
+      latency_add(m, now_us() - submitted);
+      __atomic_sub_fetch(&m->in_flight, 1, __ATOMIC_ACQ_REL);
+    }
+    __atomic_sub_fetch(&m->running, 1, __ATOMIC_ACQ_REL); /* last: mtl_exit frees `m` at 0 */
+  }];
+  [cmd commit];
+}
+
 /* This frame's command buffer, begun on first use. */
 static id<MTLCommandBuffer> frame_cmd(Mtl *m)
 {
@@ -452,13 +498,7 @@ static id<MTLCommandBuffer> frame_commit(Mtl *m)
     return nil;
   }
   m->cmd = nil;
-  int *lost = &m->lost;
-  [cmd addCompletedHandler:^(id<MTLCommandBuffer> cb) {
-    if (cb.status == MTLCommandBufferStatusError) {
-      __atomic_store_n(lost, 1, __ATOMIC_RELEASE);
-    }
-  }];
-  [cmd commit];
+  commit(m, cmd, 0, 0);
   Scratch *s = &m->ring[m->cur];
   [s->reader release];
   s->reader = cmd; /* takes the reference */
@@ -507,8 +547,9 @@ static id<MTLBlitCommandEncoder> blit_encoder(Mtl *m)
   return m->blit;
 }
 
-/* A render pass on `tex` that clears it to `rgba`, then ends (GHOST's clear on create). */
-static void clear_pass(Mtl *m, id<MTLTexture> tex, const float rgba[4])
+/* A render pass on `tex` that clears it to `rgba`, then ends (GHOST's clear on create). 0 when it
+ * could not be encoded. */
+static int clear_pass(Mtl *m, id<MTLTexture> tex, const float rgba[4])
 {
   end_encoders(m);
   MTLRenderPassDescriptor *pd = [MTLRenderPassDescriptor renderPassDescriptor];
@@ -516,7 +557,13 @@ static void clear_pass(Mtl *m, id<MTLTexture> tex, const float rgba[4])
   pd.colorAttachments[0].loadAction = MTLLoadActionClear;
   pd.colorAttachments[0].storeAction = MTLStoreActionStore;
   pd.colorAttachments[0].clearColor = MTLClearColorMake(rgba[0], rgba[1], rgba[2], rgba[3]);
-  [[frame_cmd(m) renderCommandEncoderWithDescriptor:pd] endEncoding];
+  id<MTLRenderCommandEncoder> e = [frame_cmd(m) renderCommandEncoderWithDescriptor:pd];
+  if (!e) {
+    device_lose(m);
+    return 0;
+  }
+  [e endEncoding];
+  return 1;
 }
 
 /** \} */
@@ -544,21 +591,22 @@ static int mtl_tex_update(BuiGpu *g, BuiGpuTex *t, int x, int y, int w, int h, c
   @autoreleasepool {
     const size_t row = (size_t)w * t->bpp;
     const Span sp = scratch(m, row * h);
-    if (!sp.ptr) {
+    id<MTLBlitCommandEncoder> blit = sp.ptr ? blit_encoder(m) : nil;
+    if (!blit) {
       return 0;
     }
     for (int r = 0; r < h; r++) {
       memcpy(sp.ptr + row * r, (const uint8_t *)data + (size_t)pitch * r, row);
     }
-    [blit_encoder(m) copyFromBuffer:sp.buf
-                       sourceOffset:sp.offset
-                  sourceBytesPerRow:row
-                sourceBytesPerImage:row * h
-                         sourceSize:MTLSizeMake(w, h, 1)
-                          toTexture:t->tex
-                   destinationSlice:0
-                   destinationLevel:0
-                  destinationOrigin:MTLOriginMake(x, y, 0)];
+    [blit copyFromBuffer:sp.buf
+             sourceOffset:sp.offset
+        sourceBytesPerRow:row
+      sourceBytesPerImage:row * h
+               sourceSize:MTLSizeMake(w, h, 1)
+                toTexture:t->tex
+         destinationSlice:0
+         destinationLevel:0
+        destinationOrigin:MTLOriginMake(x, y, 0)];
   }
   return 1;
 }
@@ -588,7 +636,10 @@ static BuiGpuTex *mtl_tex_create(BuiGpu *g, BuiGpuFormat fmt, int w, int h, cons
     }
     if (flags & BUI_TEX_TARGET) {
       const float zero[4] = {0, 0, 0, 0};
-      clear_pass(m, t->tex, zero);
+      if (!clear_pass(m, t->tex, zero)) {
+        mtl_tex_free(g, t);
+        return NULL;
+      }
     }
     else if (data && !mtl_tex_update(g, t, 0, 0, w, h, data, pitch)) {
       mtl_tex_free(g, t);
@@ -641,9 +692,8 @@ static int mtl_target(BuiGpu *g, int tw, int th)
       m->th = th;
     }
     const float clear[4] = {0, 0, 0, g->alpha ? 0.0f : 1.0f};
-    clear_pass(m, m->frame, clear);
+    return clear_pass(m, m->frame, clear);
   }
-  return 1;
 }
 
 static id<MTLTexture> tex_of(const BuiGpuTex *t, id<MTLTexture> fallback)
@@ -670,7 +720,7 @@ static int scissor_clip(Mtl *m, const int c[4])
 }
 
 /* The render encoder on the frame (its contents kept: only damaged regions are redrawn), with
- * what every batch kind shares bound. */
+ * what every batch kind shares bound. Nil when it could not be made. */
 static id<MTLRenderCommandEncoder> render_encoder(BuiGpu *g)
 {
   Mtl *m = DEV(g);
@@ -687,6 +737,10 @@ static id<MTLRenderCommandEncoder> render_encoder(BuiGpu *g)
   pd.colorAttachments[0].storeAction = MTLStoreActionStore;
   m->render = [[frame_cmd(m) renderCommandEncoderWithDescriptor:pd] retain];
   id<MTLRenderCommandEncoder> e = m->render;
+  if (!e) {
+    device_lose(m);
+    return nil;
+  }
   [e setViewport:(MTLViewport){0, 0, (double)m->tw, (double)m->th, 0, 1}];
   /* both stages: each entry point copies the uniforms into the shader's struct */
   const float frame[4] = {2.0f / (float)m->tw, 2.0f / (float)m->th, 0, 0};
@@ -712,13 +766,12 @@ static void mtl_draw(BuiGpu *g)
     for (int k = 0; k < 3; k++) {
       int n;
       const void *data = bui_gpu_batch_data(g, (BuiGpuBatchKind)k, &n);
-      const size_t stride = k == BUI_BATCH_QUADS ? sizeof(BuiGpuInst) :
-                            k == BUI_BATCH_TRIS  ? sizeof(BuiGpuTriV) :
-                                                   sizeof(BuiMeshVertex);
+      const size_t stride = k_layouts[k].stride;
       memset(&vb[k], 0, sizeof(vb[k]));
       if (n) {
         vb[k] = scratch(m, stride * n);
         if (!vb[k].ptr) {
+          device_lose(m);
           return;
         }
         memcpy(vb[k].ptr, data, stride * n);
@@ -728,12 +781,16 @@ static void mtl_draw(BuiGpu *g)
     if (g->n_mi) {
       ib = scratch(m, sizeof(uint32_t) * (size_t)g->n_mi);
       if (!ib.ptr) {
+        device_lose(m);
         return;
       }
       memcpy(ib.ptr, g->mi, sizeof(uint32_t) * (size_t)g->n_mi);
     }
 
     id<MTLRenderCommandEncoder> e = render_encoder(g);
+    if (!e) {
+      return;
+    }
     int cur = -1, scissored = 0;
     /* the encoder may outlive a draw, so what is bound at t1 is unknown here */
     BuiGpuTex *img = NULL;
@@ -750,6 +807,9 @@ static void mtl_draw(BuiGpu *g)
         if (!fc->effect && dst && dst->tex) {
           clear_pass(m, dst->tex->tex, g->fxf + fc->floats);
           e = render_encoder(g);
+          if (!e) {
+            return;
+          }
           cur = -1;
           scissored = 0;
           img_bound = 0;
@@ -814,7 +874,7 @@ static void mtl_clear(BuiGpu *g, const BuiGpuRect *r)
   @autoreleasepool {
     id<MTLRenderCommandEncoder> e = render_encoder(g);
     const int c[4] = {r->x0, r->y0, r->x1, r->y1};
-    if (scissor_clip(m, c)) {
+    if (e && scissor_clip(m, c)) {
       [e setRenderPipelineState:m->clear];
       [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
       scissor_full(m);
@@ -850,23 +910,6 @@ static int mtl_swap(BuiGpu *g, int cw, int ch)
   return 1;
 }
 
-/* MTLContext::latency_resolve_average (completion handlers), with the new sample counted too. */
-static void latency_add(Mtl *m, int64_t us)
-{
-  os_unfair_lock_lock(&m->latency_lock);
-  int64_t sum = 0, n = 0;
-  for (int i = MTL_FRAME_AVERAGE_COUNT - 1; i > 0; i--) {
-    m->latency_us[i] = m->latency_us[i - 1];
-    sum += m->latency_us[i];
-    n += m->latency_us[i] > 0;
-  }
-  m->latency_us[0] = us;
-  sum += us;
-  n += us > 0;
-  __atomic_store_n(&m->avg_latency_us, n > 0 ? sum / n : 0, __ATOMIC_RELEASE);
-  os_unfair_lock_unlock(&m->latency_lock);
-}
-
 /* mtl_context.mm present(): the frame's work is committed; then, once fewer drawables are in
  * flight than the latency allows, the frame is drawn into the next drawable in a command buffer
  * of its own and presented. Drawables rotate, so the whole frame goes out every time (the dirty
@@ -882,8 +925,9 @@ static int mtl_present(BuiGpu *g, int whole, const BuiGpuRect *copy, int n_copy,
   Mtl *m = DEV(g);
   @autoreleasepool {
     frame_commit(m);
-    if (m->lose_once) {
-      m->lose_once = 0;
+    const int lose = m->lose_once;
+    m->lose_once = 0;
+    if (lose == 1) {
       return BUI_PRESENT_LOST;
     }
     if (__atomic_load_n(&m->lost, __ATOMIC_ACQUIRE)) {
@@ -908,21 +952,15 @@ static int mtl_present(BuiGpu *g, int whole, const BuiGpuRect *copy, int n_copy,
     pd.colorAttachments[0].loadAction = MTLLoadActionDontCare;
     pd.colorAttachments[0].storeAction = MTLStoreActionStore;
     id<MTLRenderCommandEncoder> e = [cmd renderCommandEncoderWithDescriptor:pd];
+    if (!e) {
+      return BUI_PRESENT_LOST;
+    }
     [e setRenderPipelineState:m->present];
     [e setFragmentTexture:m->frame atIndex:0];
     [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
     [e endEncoding];
     [cmd presentDrawable:drawable];
-    __atomic_add_fetch(&m->in_flight, 1, __ATOMIC_ACQ_REL);
-    const int64_t submitted = now_us();
-    [cmd addCompletedHandler:^(id<MTLCommandBuffer> cb) {
-      if (cb.status == MTLCommandBufferStatusError) {
-        __atomic_store_n(&m->lost, 1, __ATOMIC_RELEASE);
-      }
-      latency_add(m, now_us() - submitted);
-      __atomic_sub_fetch(&m->in_flight, 1, __ATOMIC_ACQ_REL);
-    }];
-    [cmd commit];
+    commit(m, cmd, 1, lose == 2);
     [m->last_present release];
     m->last_present = [cmd retain];
   }
@@ -943,18 +981,20 @@ static int mtl_read(BuiGpu *g, uint32_t *dst, int w, int h)
   @autoreleasepool {
     const size_t row = (size_t)w * 4;
     id<MTLBuffer> buf = [m->dev newBufferWithLength:row * h options:MTLResourceStorageModeShared];
-    if (!buf) {
+    id<MTLBlitCommandEncoder> blit = buf ? blit_encoder(m) : nil;
+    if (!blit) {
+      [buf release];
       return 0;
     }
-    [blit_encoder(m) copyFromTexture:m->frame
-                         sourceSlice:0
-                         sourceLevel:0
-                        sourceOrigin:MTLOriginMake(0, 0, 0)
-                          sourceSize:MTLSizeMake(w, h, 1)
-                            toBuffer:buf
-                   destinationOffset:0
-              destinationBytesPerRow:row
-            destinationBytesPerImage:row * h];
+    [blit copyFromTexture:m->frame
+                   sourceSlice:0
+                   sourceLevel:0
+                  sourceOrigin:MTLOriginMake(0, 0, 0)
+                    sourceSize:MTLSizeMake(w, h, 1)
+                      toBuffer:buf
+             destinationOffset:0
+        destinationBytesPerRow:row
+      destinationBytesPerImage:row * h];
     id<MTLCommandBuffer> cmd = frame_commit(m);
     [cmd waitUntilCompleted];
     if (cmd.status == MTLCommandBufferStatusCompleted) {
@@ -964,6 +1004,18 @@ static int mtl_read(BuiGpu *g, uint32_t *dst, int w, int h)
     [buf release];
   }
   return ok;
+}
+
+/* Only windows wait for the answer: nothing polls an offscreen raster. */
+static int mtl_state(BuiGpu *g)
+{
+  Mtl *m = DEV(g);
+  if (!m->layer) {
+    return 1;
+  }
+  /* read before `lost`: a handler sets that first */
+  const int running = __atomic_load_n(&m->running, __ATOMIC_ACQUIRE);
+  return __atomic_load_n(&m->lost, __ATOMIC_ACQUIRE) ? -1 : running == 0;
 }
 
 /** \} */
@@ -984,6 +1036,7 @@ const BuiGpuOps bui_gpu_metal_ops = {
     mtl_present,
     mtl_submit,
     mtl_read,
+    mtl_state,
 };
 
 #endif /* __APPLE__ && BUI_GPU */

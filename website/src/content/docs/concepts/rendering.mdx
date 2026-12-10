@@ -8,7 +8,7 @@ languages: ["python", "rust", "javascript", "c"]
 sources: ["docs/getting-started.md", "ARCHITECTURE.md", "README.md", "CHANGELOG.md", "gpu/include/GPU_raster.h", "gpu/intern/gpu_raster.c", "gpu/intern/gpu_d3d11.c", "gpu/intern/gpu_d3d11.h", "gpu/intern/gpu_metal.m", "gpu/shaders/bui_ui.bsl.hh", "gpu/intern/gpu_gl.c", "gpu/CMakeLists.txt", "kit/intern/kit_frame.c", "bindings/python/bui/__init__.py", "bindings/rust/bench/README.md"]
 ---
 
-BUI has two renderers, and they draw **the same pixels**. The CPU one is the default, needs nothing from your graphics card and uses the least memory. The GPU one takes the drawing off the CPU, which pays off on big, busy windows. Switching is one line, or one environment variable.
+BUI has two renderers, built to draw **the same pixels** (the `gpu_parity` test compares them). The CPU one is the default, needs nothing from your graphics card and uses the least memory. The GPU one takes the drawing off the CPU, which pays off on big, busy windows. Switching is one line, or one environment variable.
 
 ## Pick one in ten seconds
 

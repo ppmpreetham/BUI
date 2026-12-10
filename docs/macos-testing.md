@@ -220,7 +220,8 @@ terminal should print `bui gpu: Metal on ...`) and compare with `BUI_GPU=0`:
 - [ ] **Minimize and hide** (Cmd+M, Cmd+H, another Space): no beach ball, and the
       window is complete when it comes back.
 - [ ] **Device loss:** `BUI_GPU=1 BUI_GPU_LOSE_DEVICE=1` makes the first present
-      report a lost device: the window must keep drawing, on the CPU.
+      report a lost device: the window must keep drawing, on the CPU. So must it
+      with `BUI_GPU_LOSE_DEVICE=2` (the GPU fails after that present).
 - [ ] **Intel Macs with two GPUs:** `BUI_GPU_ADAPTER=high-performance` should
       print the discrete GPU's name.
 

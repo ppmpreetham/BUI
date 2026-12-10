@@ -1478,6 +1478,7 @@ const BuiGpuOps bui_gpu_d3d12_ops = {
     d12_present,
     d12_submit,
     d12_read,
+    NULL, /* state */
 };
 
 #endif /* _WIN32 && BUI_GPU */

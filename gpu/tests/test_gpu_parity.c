@@ -303,7 +303,18 @@ static int dot_grids(void)
     BUI_raster_end_frame(r);
     const uint32_t far_in = BUI_raster_pixels(r)[5 * 65 + 5] & 0xFFFFFFu;
     const uint32_t far_out = BUI_raster_pixels(r)[5 * 65 + 20] & 0xFFFFFFu;
-    const int same = wide == 0xFFFFFFu && far_in == 0xFFFFFFu && far_out == 0;
+    /* bounds far outside the frame change nothing */
+    uint32_t phase[2][4];
+    for (int b = 0; b < 2; b++) {
+      BUI_raster_begin_frame(r, 65, 65);
+      BUI_raster_fill_rect(r, 0, 0, 65, 65, bg);
+      BUI_raster_dot_grid(r, 0.25f, 0.5f, 1.0f, 0.5f, b ? -16777216.0f : 0.0f, 0, 10, 1, white);
+      BUI_raster_end_frame(r);
+      for (int x = 0; x < 4; x++) { /* past x = 0, which a dot left of the near bounds touches */
+        phase[b][x] = BUI_raster_pixels(r)[x + 1];
+      }
+    }
+    const int same = memcmp(phase[0], phase[1], sizeof(phase[0])) == 0 && wide == 0xFFFFFFu && far_in == 0xFFFFFFu && far_out == 0;
     printf("dot grids (%s): %06x %06x %06x: %s\n", k ? "GPU" : "CPU", (unsigned)wide,
            (unsigned)far_in, (unsigned)far_out, same ? "ok" : "WRONG");
     ok &= same;
@@ -429,6 +440,58 @@ static void nv12_frame(uint8_t *f, int t)
   }
 }
 
+/* Two frames of one stream in one frame: each draw must show its own. */
+static int video_two_frames(void)
+{
+  enum { N = 32 };
+  static uint8_t f[2][N * N * 3 / 2];
+  for (int k = 0; k < 2; k++) {
+    memset(f[k], k ? 220 : 40, N * N);
+    memset(f[k] + N * N, 128, N * N / 2);
+  }
+  BuiRaster *r = BUI_raster_create(2 * N, N);
+  if (!test_gpu_attach(r)) {
+    printf("two video frames: no GPU device, skipped\n");
+    BUI_raster_free(r);
+    return 1;
+  }
+  const BuiPixmap first = {(const uint32_t *)f[0], N, N, 970, BUI_PIXMAP_NV12_BT709, 4444};
+  const BuiPixmap second = {(const uint32_t *)f[1], N, N, 971, BUI_PIXMAP_NV12_BT709, 4444};
+  BUI_raster_begin_frame(r, 2 * N, N);
+  BUI_raster_image(r, 0, 0, N, N, &first, NULL, 1.0f, 0);
+  BUI_raster_image(r, N, 0, N, N, &second, NULL, 1.0f, 0);
+  BUI_raster_end_frame(r);
+  const uint32_t *px = BUI_raster_pixels(r);
+  const unsigned a = px[N / 2 * 2 * N + N / 2] & 0xFF, b = px[N / 2 * 2 * N + N + N / 2] & 0xFF;
+  const int ok = a < 60 && b > 200;
+  printf("two video frames: %u %u: %s\n", a, b, ok ? "ok" : "WRONG");
+  BUI_image_forget(4444);
+  BUI_raster_free(r);
+  return ok;
+}
+
+#ifdef __APPLE__
+/* More attached rasters than a Metal queue has command buffers (64), none of them drawn. */
+static int idle_rasters(void)
+{
+  enum { N = 66 };
+  BuiRaster *rs[N];
+  int n = 0;
+  for (; n < N; n++) {
+    rs[n] = BUI_raster_create(16, 16);
+    if (!test_gpu_attach(rs[n])) {
+      n++;
+      break;
+    }
+  }
+  printf("idle rasters: %d attached\n", n);
+  for (int i = 0; i < n; i++) {
+    BUI_raster_free(rs[i]);
+  }
+  return 1;
+}
+#endif
+
 static int video_frames(void)
 {
   static uint8_t f[2][VW * VH * 3 / 2];
@@ -547,6 +610,10 @@ int main(void)
   ok &= image_after_clear();
   ok &= big_image(0);
   ok &= video_frames();
+  ok &= video_two_frames();
+#ifdef __APPLE__
+  ok &= idle_rasters(); /* hangs where one fails */
+#endif
   ok &= big_image(512); /* tiles of 510 px with a pixel of overlap */
   return ok ? 0 : 1;
 }

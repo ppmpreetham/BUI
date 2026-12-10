@@ -157,7 +157,7 @@ Application::new().gpu(true).run(|cx| { /* every window on the GPU */ });
 cx.open_window(WindowOptions { gpu: Some(true), ..Default::default() }, build);
 ```
 
-- The GPU renderer is **Direct3D 11 on Windows and OpenGL 3.3 on Linux**; `Application::gpu_api(GpuApi::D3d12)` opts into Direct3D 12. Elsewhere, or without a device, windows stay on the software raster.
+- The GPU renderer is **Direct3D 11 on Windows, Metal on macOS and OpenGL 3.3 on Linux**; `Application::gpu_api(GpuApi::D3d12)` opts into Direct3D 12. Elsewhere, or without a device, windows stay on the software raster.
 - `BUI_GPU=1` or `BUI_GPU=0` overrides both settings.
 - `window.is_gpu()` turns `true` a few frames in, once the device is ready.
 - Both renderers produce the same pixels; the `gpu_parity` test checks it.

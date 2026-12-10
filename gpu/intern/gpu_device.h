@@ -87,6 +87,9 @@ typedef struct BuiGpuOps {
   void (*submit)(BuiGpu *g);
   /* The frame target's w x h top-left as 0xAARRGGBB rows into `dst`. 0 when it fails. */
   int (*read)(BuiGpu *g, uint32_t *dst, int w, int h);
+  /* Work already presented: 0 while it runs on the GPU, 1 when it is done, -1 when it failed (the
+   * device is lost). NULL: present reports every loss. */
+  int (*state)(BuiGpu *g);
 } BuiGpuOps;
 
 extern const BuiGpuOps bui_gpu_d3d11_ops;
