@@ -46,7 +46,7 @@ Each row has a status: **Works** when it works and is tested, **Partial** when c
     ["Rust components", "partial", "No async resources (<code>use_resource</code>) and no generic components yet"],
     ["Dear ImGui", "partial", "Python and safe Rust skip the <code>va_list</code>, <code>void*</code> and C-callback functions; in the Blender-widgets build, title bars, tooltips, plain popups, tables and the color picker keep ImGui's drawing"],
     ["npm packages", "partial", "Prebuilt for Windows x64, Linux x64 and macOS, one optional package per platform; no musl or arm64 Linux"],
-    ["macOS", "partial", "The Cocoa window host works: checked by CI and tried by hand on three Macs (two Apple Silicon, one Intel) (<a href='https://github.com/ppmpreetham/BUI/blob/main/docs/macos-testing.md'>testing guide</a>); JavaScript is headless there; no GPU renderer yet"],
+    ["macOS", "partial", "The Cocoa window host works: checked by CI and tried by hand on three Macs (two Apple Silicon, one Intel) (<a href='https://github.com/ppmpreetham/BUI/blob/main/docs/macos-testing.md'>testing guide</a>); JavaScript is headless there; the GPU renderer (Metal) is opt-in"],
     ["WebAssembly", "partial", "A Rust app runs in a browser <code>&lt;canvas&gt;</code> (<code>blenderui-web</code>: the software raster, one thread, the primary pointer button, the wheel and keys); the React and DOM-like APIs on top are not built yet"],
     ["Accessibility", "partial", "Screen readers through AccessKit: UI Automation (Windows) works; AT-SPI (Linux) and NSAccessibility (macOS) are next"],
     ["Themes", "partial", "Dark and Light work; loading other Blender theme files doesn't yet"],

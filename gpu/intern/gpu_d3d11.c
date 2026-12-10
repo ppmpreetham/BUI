@@ -274,12 +274,13 @@ static BuiGpuTex *d11_tex_create(BuiGpu *g, BuiGpuFormat fmt, int w, int h, cons
   return t;
 }
 
-static void d11_tex_update(BuiGpu *g, BuiGpuTex *t, int x, int y, int w, int h, const void *data,
-                           int pitch)
+static int d11_tex_update(BuiGpu *g, BuiGpuTex *t, int x, int y, int w, int h, const void *data,
+                          int pitch)
 {
   D3D11_BOX box = {(UINT)x, (UINT)y, 0, (UINT)(x + w), (UINT)(y + h), 1};
   ID3D11DeviceContext_UpdateSubresource(DEV(g)->ctx, (ID3D11Resource *)t->tex, 0, &box, data,
                                         (UINT)pitch, 0);
+  return 1;
 }
 
 static void d11_fx_free(BuiGpu *g, BuiGpuProg *p)

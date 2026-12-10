@@ -502,7 +502,8 @@ const BuiGpuSink *BUI_raster_sink(BuiRaster *r);
 
 /* Blit damaged regions (or everything when `full`) straight to a native
  * window: an HWND on Windows. A GPU raster presents to the window it was attached to (the handle
- * is unused). Returns 0 when unsupported on this platform. */
+ * is unused). Returns 0 when nothing was shown: unsupported on this platform, the window is
+ * occluded (present again later), or the GPU device was lost (the CPU raster took over: redraw). */
 int BUI_raster_present_native(BuiRaster *r, void *window_handle, int full);
 
 #ifdef __cplusplus

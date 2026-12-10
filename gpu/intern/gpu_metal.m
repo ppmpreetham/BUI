@@ -534,18 +534,18 @@ static void mtl_tex_free(BuiGpu *g, BuiGpuTex *t)
 
 /* MTLTexture::update_sub: through this frame's scratch memory and its blit encoder, so the
  * update lands between the draws encoded before and after it. */
-static void mtl_tex_update(BuiGpu *g, BuiGpuTex *t, int x, int y, int w, int h, const void *data,
-                           int pitch)
+static int mtl_tex_update(BuiGpu *g, BuiGpuTex *t, int x, int y, int w, int h, const void *data,
+                          int pitch)
 {
   if (w <= 0 || h <= 0) {
-    return;
+    return 1;
   }
   Mtl *m = DEV(g);
   @autoreleasepool {
     const size_t row = (size_t)w * t->bpp;
     const Span sp = scratch(m, row * h);
     if (!sp.ptr) {
-      return;
+      return 0;
     }
     for (int r = 0; r < h; r++) {
       memcpy(sp.ptr + row * r, (const uint8_t *)data + (size_t)pitch * r, row);
@@ -560,6 +560,7 @@ static void mtl_tex_update(BuiGpu *g, BuiGpuTex *t, int x, int y, int w, int h, 
                    destinationLevel:0
                   destinationOrigin:MTLOriginMake(x, y, 0)];
   }
+  return 1;
 }
 
 static BuiGpuTex *mtl_tex_create(BuiGpu *g, BuiGpuFormat fmt, int w, int h, const void *data,
@@ -589,8 +590,9 @@ static BuiGpuTex *mtl_tex_create(BuiGpu *g, BuiGpuFormat fmt, int w, int h, cons
       const float zero[4] = {0, 0, 0, 0};
       clear_pass(m, t->tex, zero);
     }
-    else if (data) {
-      mtl_tex_update(g, t, 0, 0, w, h, data, pitch);
+    else if (data && !mtl_tex_update(g, t, 0, 0, w, h, data, pitch)) {
+      mtl_tex_free(g, t);
+      return NULL;
     }
   }
   return t;
@@ -733,7 +735,9 @@ static void mtl_draw(BuiGpu *g)
 
     id<MTLRenderCommandEncoder> e = render_encoder(g);
     int cur = -1, scissored = 0;
-    BuiGpuTex *img = g->rgba.tex;
+    /* the encoder may outlive a draw, so what is bound at t1 is unknown here */
+    BuiGpuTex *img = NULL;
+    int img_bound = 0;
     for (int i = 0; i < g->n_b; i++) {
       const BuiGpuBatch *b = &g->b[i];
       if (b->count == 0) {
@@ -748,7 +752,7 @@ static void mtl_draw(BuiGpu *g)
           e = render_encoder(g);
           cur = -1;
           scissored = 0;
-          img = g->rgba.tex;
+          img_bound = 0;
         }
         continue;
       }
@@ -778,8 +782,10 @@ static void mtl_draw(BuiGpu *g)
       if (b->kind == BUI_BATCH_QUADS) {
         BuiGpuTex *uv;
         BuiGpuTex *want = bui_gpu_batch_image(g, b, &uv);
-        if (want != img) { /* t1: the atlas, or a big image's own texture (t5: NV12 chroma) */
+        if (!img_bound || want != img) {
+          /* t1: the atlas, or a big image's own texture (t5: NV12 chroma) */
           img = want;
+          img_bound = 1;
           [e setFragmentTexture:tex_of(img, g->white->tex) atIndex:1];
           [e setFragmentTexture:tex_of(uv, g->white->tex) atIndex:5];
         }
@@ -844,7 +850,7 @@ static int mtl_swap(BuiGpu *g, int cw, int ch)
   return 1;
 }
 
-/* MTLContext::latency_resolve_average (completion handlers). */
+/* MTLContext::latency_resolve_average (completion handlers), with the new sample counted too. */
 static void latency_add(Mtl *m, int64_t us)
 {
   os_unfair_lock_lock(&m->latency_lock);
@@ -856,6 +862,7 @@ static void latency_add(Mtl *m, int64_t us)
   }
   m->latency_us[0] = us;
   sum += us;
+  n += us > 0;
   __atomic_store_n(&m->avg_latency_us, n > 0 ? sum / n : 0, __ATOMIC_RELEASE);
   os_unfair_lock_unlock(&m->latency_lock);
 }

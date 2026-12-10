@@ -668,6 +668,13 @@ static CGColorSpaceRef srgb(void)
   }
 }
 
+- (void)windowDidChangeOcclusionState:(NSNotification *)notification
+{
+  if (bk && bk->full && ([bk->nswin occlusionState] & NSWindowOcclusionStateVisible)) {
+    bk->render_pending = 1;
+  }
+}
+
 - (void)windowDidDeminiaturize:(NSNotification *)notification
 {
   if (bk) {
@@ -1104,7 +1111,7 @@ static void gpu_release(BKWindow *win)
 }
 
 /* Invalidate the damaged rectangles (pixels -> points) and draw them now; on the GPU, present
- * (a lost device: the CPU raster redraws everything). */
+ * (a lost device or no drawable: everything is redrawn). */
 static void present(BKWindow *win, int all)
 {
   BUIKitView *v = win->view;
@@ -1112,11 +1119,15 @@ static void present(BKWindow *win, int all)
     return;
   }
   if (BUI_raster_is_gpu(win->raster)) {
-    BUI_raster_present_native(win->raster, NULL, all);
-    if (!BUI_raster_is_gpu(win->raster)) {
+    if (!BUI_raster_present_native(win->raster, NULL, all)) {
       layer_sync(win);
       win->full = 1;
-      win->render_pending = 1;
+      /* out of sight, nextDrawable may block: windowDidChangeOcclusionState draws it then */
+      if (!BUI_raster_is_gpu(win->raster) ||
+          ([win->nswin occlusionState] & NSWindowOcclusionStateVisible))
+      {
+        win->render_pending = 1;
+      }
     }
     else if (BUI_raster_alpha(win->raster)) {
       [win->nswin invalidateShadow];
@@ -1151,12 +1162,12 @@ static void do_render(BKWindow *win)
   }
   const int w = BK_MAX(1, win->w), h = BK_MAX(1, win->h);
   const int resized = BUI_raster_width(win->raster) != w || BUI_raster_height(win->raster) != h;
-  const int regions = BK_render(win->ctx, win->raster, w, h, win->full || resized);
-  if (regions || resized || win->full) {
-    present(win, resized || win->full);
+  const int all = win->full || resized;
+  win->full = 0; /* present() may ask for a full frame again */
+  if (BK_render(win->ctx, win->raster, w, h, all) || all) {
+    present(win, all);
     win->frames++;
   }
-  win->full = 0;
 }
 
 static void render_window(BKWindow *win)
@@ -1187,6 +1198,9 @@ static void render_window(BKWindow *win)
   }
   if (BK_animating(win->ctx)) {
     win->render_pending = 1;
+    paced = 1;
+  }
+  if (win->full) { /* the present failed */
     paced = 1;
   }
   /* the next frame one refresh after this one began: early frames wait,

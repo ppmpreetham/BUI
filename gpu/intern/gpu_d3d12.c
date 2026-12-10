@@ -637,12 +637,15 @@ static BuiGpuTex *tex_make(D12 *d, BuiGpuFormat fmt, int w, int h, int flags, co
   return t;
 }
 
-static void d12_tex_update(BuiGpu *g, BuiGpuTex *t, int x, int y, int w, int h, const void *data,
-                           int pitch)
+static int d12_tex_update(BuiGpu *g, BuiGpuTex *t, int x, int y, int w, int h, const void *data,
+                          int pitch)
 {
   D12 *d = DEV(g);
-  if (w <= 0 || h <= 0 || !d->open) {
-    return;
+  if (w <= 0 || h <= 0) {
+    return 1;
+  }
+  if (!d->open) {
+    return 0;
   }
   const UINT row = (UINT)(w * t->texel);
   const UINT rp = (row + D3D12_TEXTURE_DATA_PITCH_ALIGNMENT - 1) & ~(D3D12_TEXTURE_DATA_PITCH_ALIGNMENT - 1);
@@ -651,7 +654,7 @@ static void d12_tex_update(BuiGpu *g, BuiGpuTex *t, int x, int y, int w, int h, 
   }
   Upload u;
   if (!upload_alloc(d, (size_t)rp * h, D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT, &u)) {
-    return;
+    return 0;
   }
   for (int j = 0; j < h; j++) {
     memcpy(u.cpu + (size_t)rp * j, (const uint8_t *)data + (size_t)pitch * j, row);
@@ -676,6 +679,7 @@ static void d12_tex_update(BuiGpu *g, BuiGpuTex *t, int x, int y, int w, int h, 
   src.PlacedFootprint.Footprint.Depth = 1;
   src.PlacedFootprint.Footprint.RowPitch = rp;
   ID3D12GraphicsCommandList_CopyTextureRegion(d->list, &dst, (UINT)x, (UINT)y, 0, &src, NULL);
+  return 1;
 }
 
 static BuiGpuTex *d12_tex_create(BuiGpu *g, BuiGpuFormat fmt, int w, int h, const void *data,
@@ -683,8 +687,9 @@ static BuiGpuTex *d12_tex_create(BuiGpu *g, BuiGpuFormat fmt, int w, int h, cons
 {
   const float zero[4] = {0, 0, 0, 0};
   BuiGpuTex *t = tex_make(DEV(g), fmt, w, h, flags, zero);
-  if (t && data) {
-    d12_tex_update(g, t, 0, 0, w, h, data, pitch);
+  if (t && data && !d12_tex_update(g, t, 0, 0, w, h, data, pitch)) {
+    d12_tex_free(g, t);
+    return NULL;
   }
   return t;
 }

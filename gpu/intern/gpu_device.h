@@ -51,9 +51,6 @@ typedef struct BuiGpuRect {
   int x0, y0, x1, y1;
 } BuiGpuRect;
 
-/* What a backend's present reports. */
-enum { BUI_PRESENT_OK = 0, BUI_PRESENT_OCCLUDED = 1, BUI_PRESENT_LOST = 2 };
-
 typedef struct BuiGpuOps {
   BuiGpuApi api;
   /* Worker thread: the device and its pipeline (sets g->dev and g->max_tex). 0 when it cannot
@@ -65,9 +62,10 @@ typedef struct BuiGpuOps {
    * BUI_TEX_TARGET one: cleared). NULL when the device cannot make it. */
   BuiGpuTex *(*tex_create)(BuiGpu *g, BuiGpuFormat fmt, int w, int h, const void *data, int pitch,
                            int flags);
-  /* Replaces a rect of `t` (drawn after what was flushed before, before what is recorded after). */
-  void (*tex_update)(BuiGpu *g, BuiGpuTex *t, int x, int y, int w, int h, const void *data,
-                     int pitch);
+  /* Replaces a rect of `t` (drawn after what was flushed before, before what is recorded after).
+   * 0 when the upload failed (`t` is unchanged). */
+  int (*tex_update)(BuiGpu *g, BuiGpuTex *t, int x, int y, int w, int h, const void *data,
+                    int pitch);
   void (*tex_free)(BuiGpu *g, BuiGpuTex *t);
   /* Compiles effect `v` (gpu_effect.h). NULL with the compiler's text in `log` when it fails. */
   BuiGpuProg *(*fx_build)(BuiGpu *g, const BuiEffectView *v, char *log, size_t log_n);

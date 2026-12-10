@@ -456,7 +456,8 @@ float4 shadow(QuadOut v, float2 s)
 
 /* BUI_raster_dot_grid: discs of radius rect.w at rect.xy + (i, j) * rect.z, i in [uv.x, uv.z),
  * j in [uv.y, uv.w), each covering as K_ELLIPSE's circle. Dots of one colour composite in any
- * order to 1 - prod(1 - a), so only those within reach of the pixel are visited. */
+ * order to 1 - prod(1 - a), so only those within reach of the pixel are visited: at most
+ * BUI_DOT_GRID_REACH (gpu_raster.c, which draws wider dots one by one) per axis. */
 float4 dot_grid(QuadOut v, float2 s)
 {
   const float4 R = v.rect;

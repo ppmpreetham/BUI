@@ -2942,7 +2942,7 @@ int bui_gpu_present(BuiGpu *g, int full)
   flush(g);
   if (!g->target || !make_current(g)) {
     g->n_dmg = g->dmg_full = 0;
-    return g->target != 0;
+    return g->target ? BUI_PRESENT_OK : BUI_PRESENT_LOST;
   }
   if (g->onscreen) {
     /* the back buffer is undefined after a swap (no GLX dirty-rect present):
@@ -2962,7 +2962,7 @@ int bui_gpu_present(BuiGpu *g, int full)
     GL(glFlush)();
   }
   g->n_dmg = g->dmg_full = 0;
-  return GL(glGetError)() != GL_CONTEXT_LOST;
+  return GL(glGetError)() == GL_CONTEXT_LOST ? BUI_PRESENT_LOST : BUI_PRESENT_OK;
 }
 
 int bui_gpu_read(BuiGpu *g, uint32_t *dst, int w, int h)

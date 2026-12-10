@@ -17,7 +17,7 @@ BUI has two renderers, and they draw **the same pixels**. The CPU one is the def
 | A tool window, a form, a settings panel | **CPU** (the default). It's the lightest on memory and idles at zero. |
 | A large or HiDPI window, lots of animation, thousands of items | **GPU**. It uses about half the CPU per frame, or less. |
 | A server, a container, a test | **CPU**. No GPU or OpenGL needed. |
-| macOS | **CPU**: the GPU renderer isn't available there yet. |
+| macOS | **CPU** (the default). Metal is opt-in: `BUI_GPU=1`. |
 
 Not sure? Start on the CPU, then try `BUI_GPU=1` and compare with [`BUI_PROFILE=1`](../../performance/profiling/). To choose Direct3D 11 or 12, or the discrete GPU of a hybrid laptop, see [GPU backends and adapters](../gpu-backends/).
 
@@ -136,7 +136,7 @@ In short: the GPU halves (or better) the CPU cost per frame. In exchange, the pr
 | GPU text looks heavier than you'd like, or costs too much | Try the atlas: `BUI_SLUG=0`. |
 
 <ComingSoon feature="Effects on macOS">
-The Metal renderer doesn't run app effects (`BK_ITEM_EFFECT`) or render targets yet: they draw their fallback, and `BUI_effect_error` says so.
+The Metal renderer doesn't run app effects (`BK_ITEM_EFFECT`) or render targets yet, and `BUI_effect_error` says so. An effect item draws its fallback image. A pass into a render target has no fallback: it draws nothing.
 </ComingSoon>
 
 <ComingSoon feature="Vulkan and WebGPU">

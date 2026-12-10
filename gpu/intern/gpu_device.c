@@ -416,8 +416,11 @@ static void dtex_get(BuiGpu *g, int id)
     }
     for (int i = 0; i < n; i++) {
       const int *r = rects[i];
-      g->ops->tex_update(g, t->tex, r[0], r[1], r[2], r[3],
-                         v.rgba + ((size_t)r[1] * v.w + r[0]) * 4, v.w * 4);
+      if (!g->ops->tex_update(g, t->tex, r[0], r[1], r[2], r[3],
+                              v.rgba + ((size_t)r[1] * v.w + r[0]) * 4, v.w * 4))
+      {
+        return; /* the old gen: tried again at the next draw */
+      }
     }
     t->gen = v.gen;
     return;
@@ -872,7 +875,9 @@ int bui_gpu_mask(BuiGpu *g, const void *key, unsigned gen, const uint8_t *mask, 
     mask_reset(g); /* empty now, and the map slot must be found again */
     return bui_gpu_mask(g, key, gen, mask, w, h, r_x, r_y);
   }
-  g->ops->tex_update(g, g->mask.tex, x, y, w, h, mask, w);
+  if (!g->ops->tex_update(g, g->mask.tex, x, y, w, h, mask, w)) {
+    return 0;
+  }
   if (key) {
     BuiGpuSlot *s = &g->mask_map[idx];
     s->k1 = k1;
@@ -918,18 +923,21 @@ static void slug_reset(BuiGpu *g)
   g->slug_n = g->curve_next = g->band_next = 0;
 }
 
-/* Uploads `count` texels at linear index `at`, row by row. */
-static void slug_upload(BuiGpu *g, BuiGpuTex *tex, int at, const void *data, int count, int texel)
+/* Uploads `count` texels at linear index `at`, row by row. 0 when an upload failed. */
+static int slug_upload(BuiGpu *g, BuiGpuTex *tex, int at, const void *data, int count, int texel)
 {
   const char *p = (const char *)data;
   while (count > 0) {
     const int x = at % SLUG_W, y = at / SLUG_W;
     const int n = count < SLUG_W - x ? count : SLUG_W - x;
-    g->ops->tex_update(g, tex, x, y, n, 1, p, n * texel);
+    if (!g->ops->tex_update(g, tex, x, y, n, 1, p, n * texel)) {
+      return 0;
+    }
     p += (size_t)n * texel;
     at += n;
     count -= n;
   }
+  return 1;
 }
 
 typedef struct SlugSort {
@@ -952,8 +960,16 @@ static float max3(float a, float b, float c)
   return a > b ? (a > c ? a : c) : (b > c ? b : c);
 }
 
+/* What slug_build did; below SLUG_EMPTY nothing may be cached. */
+typedef enum SlugBuild {
+  SLUG_UPLOAD_FAILED = -2,
+  SLUG_FULL = -1, /* the caller resets and retries */
+  SLUG_EMPTY = 0,
+  SLUG_BUILT = 1,
+} SlugBuild;
+
 /* Builds and uploads a glyph's curve and band data. */
-static int slug_build(BuiGpu *g, BuiGpuSlugGlyph *sg, const float *cv, int n, const float bb[4])
+static SlugBuild slug_build(BuiGpu *g, BuiGpuSlugGlyph *sg, const float *cv, int n, const float bb[4])
 {
   const int nb = n < 8 ? 1 : (n / 4 < SLUG_MAX_BANDS ? n / 4 : SLUG_MAX_BANDS);
   const float w = bb[2] - bb[0] > 1.0f ? bb[2] - bb[0] : 1.0f;
@@ -966,12 +982,12 @@ static int slug_build(BuiGpu *g, BuiGpuSlugGlyph *sg, const float *cv, int n, co
   const int max_entries = 2 * nb * n;
   const int need_band = 2 * nb + max_entries, need_curve = 2 * n;
   if (need_curve > SLUG_W * SLUG_H / 4 || need_band > SLUG_W * SLUG_H / 4) {
-    return 0; /* absurd glyph */
+    return SLUG_EMPTY; /* absurd glyph */
   }
   if (g->curve_next + need_curve > SLUG_W * SLUG_H || g->band_next + need_band > SLUG_W * SLUG_H ||
       g->slug_n >= SLUG_MAP_FILL)
   {
-    return -1; /* full: caller resets and retries */
+    return SLUG_FULL;
   }
   float *ct = (float *)malloc(sizeof(float) * 8 * (size_t)n);
   uint32_t *bt = (uint32_t *)malloc(sizeof(uint32_t) * 2 * (size_t)need_band);
@@ -980,7 +996,7 @@ static int slug_build(BuiGpu *g, BuiGpuSlugGlyph *sg, const float *cv, int n, co
     free(ct);
     free(bt);
     free(tmp);
-    return 0;
+    return SLUG_EMPTY;
   }
   const int cbase = g->curve_next; /* even: a curve never straddles a row */
   for (int i = 0; i < n; i++) {
@@ -1026,13 +1042,16 @@ static int slug_build(BuiGpu *g, BuiGpuSlugGlyph *sg, const float *cv, int n, co
       at += m;
     }
   }
-  slug_upload(g, g->curve_tex, cbase, ct, 2 * n, 16);
-  slug_upload(g, g->band_tex, bbase, bt, at, 8);
-  g->curve_next += 2 * n;
-  g->band_next += at;
+  const int uploaded = slug_upload(g, g->curve_tex, cbase, ct, 2 * n, 16) &&
+                       slug_upload(g, g->band_tex, bbase, bt, at, 8);
   free(ct);
   free(bt);
   free(tmp);
+  if (!uploaded) {
+    return SLUG_UPLOAD_FAILED;
+  }
+  g->curve_next += 2 * n;
+  g->band_next += at;
   memcpy(sg->bbox, bb, sizeof(float[4]));
   sg->band[0] = hs;
   sg->band[1] = -bb[1] * hs;
@@ -1043,7 +1062,7 @@ static int slug_build(BuiGpu *g, BuiGpuSlugGlyph *sg, const float *cv, int n, co
   sg->loc[2] = nb;
   sg->loc[3] = 0;
   sg->ok = 1;
-  return 1;
+  return SLUG_BUILT;
 }
 
 int bui_gpu_slug_glyph(BuiGpu *g, int face, int glyph, unsigned gen, float r_bbox[4],
@@ -1072,8 +1091,12 @@ int bui_gpu_slug_glyph(BuiGpu *g, int face, int glyph, unsigned gen, float r_bbo
     float bb[4];
     sg->ok = 0;
     if (bui_text_glyph_outline(face, glyph, &cv, &n, bb)) {
-      int got = slug_build(g, sg, cv, n, bb);
-      if (got < 0) {
+      const SlugBuild got = slug_build(g, sg, cv, n, bb);
+      if (got == SLUG_UPLOAD_FAILED) {
+        free(cv);
+        return 0;
+      }
+      if (got == SLUG_FULL) {
         slug_reset(g);
         free(cv);
         return bui_gpu_slug_glyph(g, face, glyph, gen, r_bbox, r_band, r_loc);
@@ -1130,7 +1153,9 @@ int bui_gpu_image(BuiGpu *g, uint64_t key, const uint32_t *argb, int w, int h, i
     img_reset(g);
     return bui_gpu_image(g, key, argb, w, h, r_x, r_y);
   }
-  g->ops->tex_update(g, g->rgba.tex, x, y, w, h, argb, w * 4);
+  if (!g->ops->tex_update(g, g->rgba.tex, x, y, w, h, argb, w * 4)) {
+    return 0;
+  }
   BuiGpuSlot *s = &g->img_map[idx];
   s->k1 = k1;
   s->k2 = k2;
@@ -1165,11 +1190,8 @@ static int big_upload(BuiGpu *g, BuiGpuBig *t, int create, const uint32_t *px, i
   const int nv12 = t->format != BUI_PIXMAP_ARGB;
   const uint8_t *uv = (const uint8_t *)px + (size_t)t->w * t->h;
   if (!create) {
-    g->ops->tex_update(g, t->tex, 0, 0, t->w, t->h, px, stride * (nv12 ? 1 : 4));
-    if (nv12) {
-      g->ops->tex_update(g, t->uv, 0, 0, t->w / 2, t->h / 2, uv, t->w);
-    }
-    return 1;
+    return g->ops->tex_update(g, t->tex, 0, 0, t->w, t->h, px, stride * (nv12 ? 1 : 4)) &&
+           (!nv12 || g->ops->tex_update(g, t->uv, 0, 0, t->w / 2, t->h / 2, uv, t->w));
   }
   const int flags = t->stream ? 0 : BUI_TEX_IMMUTABLE;
   if (!nv12) { /* 0xAARRGGBB in memory order */
@@ -1229,8 +1251,9 @@ int bui_gpu_image_tex(BuiGpu *g, uint64_t key, uint64_t base, int stream, int fo
         (t->key == key || (stream && t->stream && t->base == base)))
     {
       if (t->key != key) { /* the stream's next frame: in place, no new texture */
-        big_upload(g, t, 0, px, stride);
-        t->key = key;
+        if (big_upload(g, t, 0, px, stride)) {
+          t->key = key;
+        }
       }
       t->used = g->frame;
       return i + 1;
@@ -1384,7 +1407,8 @@ int bui_gpu_present(BuiGpu *g, int full)
     if (g->ops->submit) {
       g->ops->submit(g);
     }
-    return g->has_target && !g->alpha; /* no alpha surface: the renderer is given up */
+    /* no alpha surface: the renderer is given up */
+    return g->has_target && !g->alpha ? BUI_PRESENT_OK : BUI_PRESENT_LOST;
   }
   for (int i = 0; i < g->n_dmg; i++) { /* clamp: DXGI rejects rects outside the buffer */
     BuiGpuRect *r = &g->dmg[i];
@@ -1423,7 +1447,7 @@ int bui_gpu_present(BuiGpu *g, int full)
   const int st = g->ops->present(g, copy_whole, copy, n_copy, g->dmg, dirty ? g->n_dmg : 0);
   g->swap_fresh = st == BUI_PRESENT_OCCLUDED;
   g->n_dmg = g->dmg_full = 0;
-  return st != BUI_PRESENT_LOST;
+  return st;
 }
 
 int bui_gpu_read(BuiGpu *g, uint32_t *dst, int w, int h)
@@ -1643,7 +1667,7 @@ int bui_gpu_present(BuiGpu *g, int full)
 {
   (void)g;
   (void)full;
-  return 0;
+  return BUI_PRESENT_LOST;
 }
 int bui_gpu_read(BuiGpu *g, uint32_t *dst, int w, int h)
 {

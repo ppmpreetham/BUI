@@ -3,6 +3,7 @@
 #include "GPU_raster.h"
 #include "gpu_d3d11.h"
 
+#include <limits.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -495,6 +496,16 @@ static void gpu_drop(BuiRaster *r)
   r->gpu_switched = 1;
 }
 
+/* Presents; on a lost device the software raster takes over. 0 when no frame was shown. */
+static int gpu_present(BuiRaster *r, int full)
+{
+  const int st = bui_gpu_present(r->gpu, full);
+  if (st == BUI_PRESENT_LOST) {
+    gpu_drop(r);
+  }
+  return st == BUI_PRESENT_OK;
+}
+
 /* Instance over the clipped pixel box; NULL when nothing to draw. */
 static BuiGpuInst *gpu_inst(BuiRaster *r, int kind, int x0, int y0, int x1, int y1)
 {
@@ -919,6 +930,30 @@ void BUI_raster_circle(
   BY_ALPHA(r, circle_keep, r, cx, cy, radius, line_width, rgba);
 }
 
+/* Dots per axis the K_DOTGRID pixel shader visits (its loop bounds in bui_ui.bsl.hh). */
+#define BUI_DOT_GRID_REACH 8
+
+/* One axis of a dot grid: moves `*g` to its first dot in [lo, hi), then the dots [*r_i0, *r_i1)
+ * from there are those within `ext` of [clip0, clip1). The origin ignores the clip, so every
+ * damage region puts the dots in the same places. Integers: a float index stops advancing at
+ * 2^24. */
+static int dot_span(float *g, float step, float lo, float hi, float ext, int clip0, int clip1,
+                    int *r_i0, int *r_i1)
+{
+  const double first = ceil(((double)lo - *g) / step);
+  const double n = ceil(((double)hi - *g) / step) - first;
+  const double o = *g + first * step;
+  const double i0 = fmax(0.0, ceil((clip0 - ext - o) / step));
+  const double i1 = fmin(n, floor((clip1 + ext - o) / step) + 1.0);
+  if (!(n >= 1.0 && i1 > i0 && i1 <= INT_MAX)) { /* NaN too */
+    return 0;
+  }
+  *g = (float)o;
+  *r_i0 = (int)i0;
+  *r_i1 = (int)i1;
+  return 1;
+}
+
 void BUI_raster_dot_grid(BuiRaster *r,
                          float gx,
                          float gy,
@@ -933,31 +968,34 @@ void BUI_raster_dot_grid(BuiRaster *r,
   if (!(step > 0.0f) || radius <= 0.0f || rgba[3] <= 0.0f) {
     return;
   }
-  const float i0 = ceilf((x0 - gx) / step), i1 = ceilf((x1 - gx) / step);
-  const float j0 = ceilf((y0 - gy) / step), j1 = ceilf((y1 - gy) / step);
   const float ext = radius + 1.0f;
-  int bx0, by0, bx1, by1;
-  if (i1 <= i0 || j1 <= j0 ||
-      !clip_box(r, gx + i0 * step - ext, gy + j0 * step - ext, gx + (i1 - 1.0f) * step + ext,
-                gy + (j1 - 1.0f) * step + ext, &bx0, &by0, &bx1, &by1))
+  int i0, i1, j0, j1, bx0, by0, bx1, by1;
+  if (!dot_span(&gx, step, x0, x1, ext, r->cx0, r->cx1, &i0, &i1) ||
+      !dot_span(&gy, step, y0, y1, ext, r->cy0, r->cy1, &j0, &j1) ||
+      !clip_box(r, gx + (float)i0 * step - ext, gy + (float)j0 * step - ext,
+                gx + (float)(i1 - 1) * step + ext, gy + (float)(j1 - 1) * step + ext, &bx0, &by0,
+                &bx1, &by1))
   {
     return;
   }
   /* GPU time follows the pixels shaded: one quad over the grid where the dots' own quads would
    * cover more (dense dots), else a quad per dot (sparse dots, a zoomed-in editor) */
   const double dots_area = (double)(i1 - i0) * (j1 - j0) * (2.0 * ext) * (2.0 * ext);
-  if (r->gpu && bui_gpu_dot_grid_on(r->gpu) && dots_area > (double)(bx1 - bx0) * (by1 - by0)) {
+  if (r->gpu && bui_gpu_dot_grid_on(r->gpu) &&
+      2.0f * radius + 1.0f < (float)BUI_DOT_GRID_REACH * step &&
+      dots_area > (double)(bx1 - bx0) * (by1 - by0))
+  {
     BuiGpuInst *in = gpu_inst(r, BG_DOTGRID, bx0, by0, bx1, by1);
     if (in) {
       v4(in->rect, gx, gy, step, radius);
-      v4(in->uv, i0, j0, i1, j1);
+      v4(in->uv, (float)i0, (float)j0, (float)i1, (float)j1);
       c4(in->c0, rgba);
     }
     return;
   }
-  for (float j = j0; j < j1; j++) {
-    for (float i = i0; i < i1; i++) {
-      BUI_raster_circle(r, gx + i * step, gy + j * step, radius, 0.0f, rgba);
+  for (int j = j0; j < j1; j++) {
+    for (int i = i0; i < i1; i++) {
+      BUI_raster_circle(r, gx + (float)i * step, gy + (float)j * step, radius, 0.0f, rgba);
     }
   }
 }
@@ -5338,10 +5376,7 @@ static void be_build(TextRun *e, const FontSlot *fs)
 int BUI_raster_present_native(BuiRaster *r, void *window_handle, int full)
 {
   if (r->gpu) {
-    if (!bui_gpu_present(r->gpu, full)) {
-      gpu_drop(r); /* device lost: the software raster takes over */
-    }
-    return 1;
+    return gpu_present(r, full);
   }
   HWND hwnd = (HWND)window_handle;
   if (!hwnd || !IsWindow(hwnd)) {
@@ -5407,10 +5442,7 @@ int BUI_raster_present_native(BuiRaster *r, void *window_handle, int full)
 int BUI_raster_present_native(BuiRaster *r, void *window_handle, int full)
 {
   if (r->gpu) {
-    if (!bui_gpu_present(r->gpu, full)) {
-      gpu_drop(r);
-    }
-    return 1;
+    return gpu_present(r, full);
   }
   (void)window_handle;
   (void)full;

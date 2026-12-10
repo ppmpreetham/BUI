@@ -165,7 +165,9 @@ int bui_image_forgotten(unsigned *seen, uint64_t *r_keys, int max);
 void bui_gpu_clear(BuiGpu *g, int x, int y, int w, int h);
 /* Records damage for present (x, y, w, h); w <= 0 means the whole frame. */
 void bui_gpu_damage(BuiGpu *g, int x, int y, int w, int h);
-/* Draws everything recorded and presents. Returns 0 on device loss. */
+enum { BUI_PRESENT_OK = 0, BUI_PRESENT_OCCLUDED = 1, BUI_PRESENT_LOST = 2 };
+/* Draws everything recorded and presents. BUI_PRESENT_OCCLUDED: nothing was shown, present
+ * again later; BUI_PRESENT_LOST: the device is gone. */
 int bui_gpu_present(BuiGpu *g, int full);
 /* Reads the frame back as 0x00RRGGBB rows. 0 when there is none yet. */
 int bui_gpu_read(BuiGpu *g, uint32_t *dst, int w, int h);

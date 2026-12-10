@@ -262,7 +262,7 @@ If you're starting fresh in Python, the Blender components are the friendliest.
 ### Fast by design
 
 - **Damage rendering**: an idle UI costs 0% CPU, and a hover redraws only the widget it touches.
-- **Opt-in GPU renderer** (Direct3D 11 on Windows, or Direct3D 12 when asked; Metal on macOS; OpenGL 3.3 on Linux), modeled on Blender's instanced widget drawing. It draws the same pixels as the CPU raster. `BUI_GPU_API=d3d12` picks Direct3D 12 and `BUI_GPU_ADAPTER=high-performance` the discrete GPU of a hybrid laptop ([GPU backends and adapters](https://bui.preetham.top/docs/concepts/gpu-backends/)).
+- **Opt-in GPU renderer** (Direct3D 11 on Windows, or Direct3D 12 when asked; Metal on macOS; OpenGL 3.3 on Linux), modeled on Blender's instanced widget drawing. It draws the CPU raster's pixels (checked by a parity test). `BUI_GPU_API=d3d12` picks Direct3D 12 and `BUI_GPU_ADAPTER=high-performance` the discrete GPU of a hybrid laptop ([GPU backends and adapters](https://bui.preetham.top/docs/concepts/gpu-backends/)).
 - **GPU effects**: your own GLSL pixel shader in a canvas (`BK_ITEM_EFFECT`, Rust `Painter::effect`), run on Direct3D and OpenGL in paint order with an image as the fallback; the compile log comes back as a string.
 - **Android** (`platform/android`, [docs/android.md](docs/android.md)): the kit's window host on a `NativeActivity`, so C, Lua and Rust apps run as on a desktop (`Application::run`, `bui.open`); damage-driven rendering, [touch](docs/touch.md) (taps, flings, long presses, pinches) and the soft keyboard; `python platform/android/build.py [--lua DIR | --rust CRATE]` makes a signed APK of 1 to 2 MB. Run on an x86_64 emulator, and on an arm64 phone (the refresh rate, a Rust app on `blenderui::android_main!`).
 - **GPU render targets**: an effect can draw into a texture (`RenderTarget`, `BUI_target_create`, `Painter::effect_to`, `Rgba8` / `Rgba16F` / `Rgba32F`) and sample it in a later pass, so simulations can feed back on themselves. Tested on Direct3D 11; the OpenGL backend has the same code and has not been run.
@@ -1295,8 +1295,8 @@ it. Where no device can start, BUI quietly stays on the CPU
 **Which one?** A tool window, form or settings panel: the CPU (lightest on
 memory, idles at zero). A large or HiDPI window, lots of animation, thousands
 of items: the GPU (about half the CPU per frame, or less, for about 10 MB more
-RAM plus GPU memory). Servers and tests: the CPU. macOS: the CPU, for now
-(a GPU renderer there is coming soon).
+RAM plus GPU memory). Servers and tests: the CPU. macOS: the CPU is
+the default; Metal is opt-in (`BUI_GPU=1`).
 
 More: [Rendering](https://bui.preetham.top/docs/concepts/rendering/).
 
@@ -2027,7 +2027,7 @@ py bindings/python/bench/tk_canvas_bench.py 3000 one    # move one
 | C# (.NET 8+)                 | Works                            | Works                                                    | Works                  | Not yet                                   | Not yet                                |
 | Lua, Ruby                    | Works                            | Works                                                    | Works                  | Lua works                                 | Not yet                                |
 | Go, D                        | Works                            | Works                                                    | Untested               | Not yet                                   | Not yet                                |
-| Renderer                     | CPU raster, or GPU (Direct3D 11; 12 opt-in) | CPU raster, or GPU (OpenGL 3.3)               | CPU raster             | CPU raster                                | CPU raster                             |
+| Renderer                     | CPU raster, or GPU (Direct3D 11; 12 opt-in) | CPU raster, or GPU (OpenGL 3.3)               | CPU raster, or GPU (Metal, opt-in) | CPU raster                                | CPU raster                             |
 | HiDPI                        | Per-monitor DPI                  | `Xft.dpi`                                                | Retina (backing scale) | Display density (a CSS pixel is a dp)     | `devicePixelRatio`                     |
 
 **Works** means it works and is tested; **Untested** means it should build but no one has run it there yet. **Experimental** means it's written
@@ -2074,8 +2074,8 @@ wins.
 | `BUI_GPU`                        | `1` draws native windows on the GPU (Direct3D 11 / Metal / OpenGL 3.3). Overrides `bui.set_gpu()`, `Application::gpu()`, `BUI_gpu_set_default()`. `0` turns those defaults off; a window that asks for the GPU itself still gets it. |
 | `BUI_SLUG`                       | GPU text: `1` from glyph outlines (Slug, the default), `0` from a per-glyph atlas.                                                                                                                                           |
 | `BUI_GPU_DEBUG`                  | `1` prints why the GPU renderer couldn't start; `2` also turns on the Direct3D 12 debug layer.                                                                                                                              |
-| `BUI_GPU_API`                    | `d3d11` or `d3d12` (Windows): the Direct3D the GPU renderer uses; `metal` on macOS (where every value starts on Metal). Overrides `Application::gpu_api`, `BUI_gpu_set_api()` and `bui build --gpu`.                      |
-| `BUI_GPU_ADAPTER`                | `high-performance` (Windows, macOS): render on the GPU DXGI picks for performance (a hybrid laptop's discrete one), on macOS the first that is not low-power. `default` (the default) keeps the display's.                    |
+| `BUI_GPU_API`                    | `d3d11` or `d3d12` (Windows): the Direct3D the GPU renderer uses; `metal` on macOS (where every value starts on Metal; on Windows it means Direct3D 11). Linux ignores it. Overrides `Application::gpu_api`, `BUI_gpu_set_api()` and `bui build --gpu`.                      |
+| `BUI_GPU_ADAPTER`                | `high-performance` (Windows, macOS): render on the GPU DXGI picks for performance (a hybrid laptop's discrete one), on macOS the first that is not low-power. `default` (the default) keeps the display's; on macOS, the system default Metal device. |
 | `BUI_GPU_LOSE_DEVICE`            | Testing: `1` makes the Metal renderer's first present report a lost device, so the window falls back to the CPU renderer.                                                                                                     |
 | `BUI_CHECK_DAMAGE`               | Testing: `1` draws each partial frame again in full and prints how many pixels the damage missed. Software renderer only. Slow.                                                                                               |
 | `BUI_GPU_WARP`                   | `1` (Windows) creates the Direct3D device (11 or 12) on WARP, the software rasterizer. Handy in VMs and CI.                                                                                                                          |
@@ -2241,7 +2241,7 @@ ship. The tables below have the details.
 - **Rendering.** The CPU rasterizer is the default and works everywhere. The
   optional GPU renderer is Direct3D 11 on Windows (Direct3D 12 opt-in), Metal on
   macOS and OpenGL 3.3 on Linux. Metal doesn't run app effects (`BK_ITEM_EFFECT`)
-  yet: they draw their fallback. Vulkan and WebGPU backends don't exist yet.
+  yet: an effect item draws its fallback image, a pass into a render target draws nothing. Vulkan and WebGPU backends don't exist yet.
 - **Platforms.** Windows and Linux (X11; Wayland is experimental) are the
   supported ones. macOS works too: checked by CI and tried by hand on three
   Macs (two Apple Silicon, one Intel), though JavaScript windows are headless there. The npm
@@ -2294,7 +2294,7 @@ ship. The tables below have the details.
 | Rust components                                        | No async resources (`use_resource`); no generic components                                                                                                                                                                                                |
 | Dear ImGui                                             | Python and safe Rust skip the `va_list`, `void*` and C-callback functions (reachable from C and the Rust FFI); with Blender widgets, window title bars, tooltips, plain popups, tables and the color picker keep ImGui's drawing                          |
 | JavaScript / React packages                            | npm packages are prebuilt for Windows x64, Linux x64 (glibc 2.35+) and macOS (elsewhere, build the addon from source); events reach JavaScript after BUI handled them (no native `preventDefault`), and `event.target` is the deepest _listening_ element |
-| macOS                                                  | The native Cocoa window host works: checked by CI and tried by hand on three Macs (two Apple Silicon, one Intel) ([testing notes](docs/macos-testing.md)); JavaScript is headless there (Node's UI thread isn't the main thread); no GPU renderer yet     |
+| macOS                                                  | The native Cocoa window host works: checked by CI and tried by hand on three Macs (two Apple Silicon, one Intel) ([testing notes](docs/macos-testing.md)); JavaScript is headless there (Node's UI thread isn't the main thread); the GPU renderer (Metal) is opt-in and runs no app effects |
 | Themes                                                 | Dark and Light work; loading other Blender theme files doesn't yet                                                                                                                                                                                        |
 
 **Planned (coming soon)**

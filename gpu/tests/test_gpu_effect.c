@@ -233,12 +233,14 @@ int main(void)
           "Metal draws no effects");
     CHECK(strstr(BUI_effect_error(gradient), "not supported on Metal") != NULL,
           "the log says effects are not supported on Metal: %s", BUI_effect_error(gradient));
-    BUI_raster_fill_rect(gpu, 16, 16, 160, 96, red); /* the fallback */
+    BUI_raster_fill_rect(gpu, 16, 16, 80, 96, red); /* the fallback, over half the effect's rect */
     BUI_raster_end_frame(gpu);
     int got[3];
     const float redf[3] = {1, 0, 0};
     rgb_at(BUI_raster_pixels(gpu), 60, 60, got);
     near3(got, redf, "the fallback", 60, 60);
+    rgb_at(BUI_raster_pixels(gpu), 140, 60, got);
+    near3(got, bg, "the background where the effect would be", 140, 60);
     BUI_raster_free(gpu);
   }
   else {

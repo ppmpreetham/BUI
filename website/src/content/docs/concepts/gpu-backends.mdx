@@ -39,7 +39,7 @@ A device that can't start on Direct3D 12 starts on Direct3D 11, so asking for it
 
 The order BUI follows, first match wins:
 
-1. The `BUI_GPU_API` environment variable (`d3d11`, `d3d12` or `metal`; anything else is ignored).
+1. The `BUI_GPU_API` environment variable (`d3d11`, `d3d12` or `metal`; anything else is ignored). On Windows, `metal` means Direct3D 11.
 2. The app's choice in code.
 3. The default baked into the executable by the `bui` command.
 4. Direct3D 11.
@@ -90,11 +90,11 @@ Under the hood the program carries a fixed-size marker (`BUIGPUAPI=d3d11`) that 
 
 On a Mac, `BUI_GPU=1` (or `.gpu(true)`, `bui.set_gpu(True)`, `BK_window_set_gpu`) draws through **Metal** (`gpu/intern/gpu_metal.m`). It shares the Direct3D backends' core and shader source, and follows Blender's own Metal backend:
 
-- **The same pixels as the CPU renderer.** The frame is 8-bit `BGRA` in sRGB, blended premultiplied, like the CPU raster's picture. Blender's wide-gamut (EDR) format would change the colours.
+- **The CPU renderer's pixels.** In the parity test's scenes, 10 of 211,200 pixels differ by more than 3/255, all on triangle edges (text drawn from outlines, `BUI_SLUG=1`, also differs in its antialiasing). The frame is 8-bit `BGRA` in sRGB, blended premultiplied, like the CPU raster's picture. Blender's wide-gamut (EDR) format would change the colours.
 - **The shader compiles at run time**, from `gpu/shaders/bui_ui.bsl.hh` and its Metal prelude, on the worker thread that also creates the device. Building needs no Xcode, only the Command Line Tools.
 - **Only damage redraws.** The frame lives in a texture of its own, and presenting draws it into the window's next drawable. At most three frames are in flight, fewer while the GPU lags (Blender's frame pacing).
 - **The window gets a `CAMetalLayer`** as its view's layer once the device is ready. Until then, and after a lost device, the CPU renderer draws. Any host can drive it: `BUI_raster_gpu_attach` takes the layer (for example SDL3's `SDL_Metal_GetLayer`).
-- **App effects don't run on Metal yet.** `BUI_effect_error` says "effects are not supported on Metal yet" and the caller draws its fallback.
+- **App effects don't run on Metal yet.** `BUI_effect_error` says "effects are not supported on Metal yet". An effect item draws its fallback image; a pass into a render target draws nothing.
 
 The CPU renderer stays the macOS default until more Macs have tried Metal; the [macOS testing guide](https://github.com/ppmpreetham/BUI/blob/main/docs/macos-testing.md) has a checklist. `BUI_GPU_LOSE_DEVICE=1` makes the first present report a lost device, to check that the window falls back to the CPU.
 
@@ -136,7 +136,7 @@ python my_app.py
 </Tab>
 </LangTabs>
 
-`high-performance` asks DXGI for its high-performance adapter (`EnumAdapterByGpuPreference`); on macOS it takes the first Metal device that is not low-power (the discrete GPU of an Intel Mac with two). `default` is the display's. The variable beats the call in code; other values are ignored, and `BUI_GPU_DEBUG=1` says so.
+`high-performance` asks DXGI for its high-performance adapter (`EnumAdapterByGpuPreference`); on macOS it takes the first Metal device that is not low-power (the discrete GPU of an Intel Mac with two). `default` is the display's adapter on Windows and the system default Metal device on macOS. The variable beats the call in code; other values are ignored, and `BUI_GPU_DEBUG=1` says so.
 
 ## When something doesn't start
 

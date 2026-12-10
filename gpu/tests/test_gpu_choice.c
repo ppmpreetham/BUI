@@ -68,11 +68,12 @@ int main(void)
 #else
   /* the API, the same way (the baked default is Direct3D 11) */
   check("api default", BUI_gpu_api() == BUI_GPU_API_D3D11);
+  BUI_gpu_set_api(BUI_GPU_API_D3D12);
+  check("api set by the app", BUI_gpu_api() == BUI_GPU_API_D3D12);
   set_env("BUI_GPU_API", "metal");
   check("BUI_GPU_API=metal starts on Direct3D 11", BUI_gpu_api() == BUI_GPU_API_D3D11);
   set_env("BUI_GPU_API", NULL);
-  BUI_gpu_set_api(BUI_GPU_API_D3D12);
-  check("api set by the app", BUI_gpu_api() == BUI_GPU_API_D3D12);
+  check("api back to the app's", BUI_gpu_api() == BUI_GPU_API_D3D12);
   set_env("BUI_GPU_API", "d3d11");
   check("BUI_GPU_API overrides the app", BUI_gpu_api() == BUI_GPU_API_D3D11);
   set_env("BUI_GPU_API", "vulkan");

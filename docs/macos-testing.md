@@ -21,7 +21,7 @@ What runs on macOS:
 - **Drawing on the CPU** by default: frames are drawn by the software rasterizer
   and shown with CoreGraphics. **`BUI_GPU=1` draws through Metal**
   (`gpu/intern/gpu_metal.m`, after Blender's Metal backend) into a `CAMetalLayer`,
-  with the same pixels. It is new: section 5 has its own checklist. Metal doesn't
+  matching the CPU's pixels in the parity test. It is new: section 5 has its own checklist. Metal doesn't
   run app effects yet (they draw their fallback).
 - The C kit, Python (`blenderui` / `bui`, the tkinter layer, Dear ImGui), Rust
   (`blenderui`, `blenderui-imgui`) and C/C++ (Dear ImGui on BUI).
@@ -237,7 +237,7 @@ terminal should print `bui gpu: Metal on ...`) and compare with `BUI_GPU=0`:
 - **Frame timings (Rust apps):** `BUI_PROFILE=1 cargo run --release -p blenderui --example showcase`
   prints averaged per-phase frame times to the terminal. (In the C window host
   `BUI_PROFILE` is only implemented on Windows; `BUI_GPU_DEBUG` reports on the GPU
-  renderers of Windows and Linux and prints nothing on macOS, which has none.)
+  renderer, with `BUI_GPU=1`.)
 - **Crashes:** macOS writes a report to `~/Library/Logs/DiagnosticReports/`
   (a `.ips` file named after the program, for example `python3.12-…ips` or
   `bui_kit_hello-…ips`). Attach it.
@@ -249,7 +249,8 @@ terminal should print `bui gpu: Metal on ...`) and compare with `BUI_GPU=0`:
 - **The Metal renderer is opt-in** (`BUI_GPU=1`, `BK_window_set_gpu`,
   `buipy.set_gpu`): the CPU stays the default until more Macs have tried it. It
   runs no app effects or render targets yet (`BUI_effect_error` says "effects are
-  not supported on Metal yet" and the caller draws its fallback).
+  not supported on Metal yet"): an effect item draws its fallback image, a pass into a
+  render target draws nothing.
 - **Node.js and React** (`@blender-ui/native`, `@blender-ui/react`) run headless on
   macOS: BUI runs on its own thread under Node, and AppKit only allows windows on
   the main thread. The QuickJS runtime (`bui-runtime`, apps made with `bui build`)
