@@ -161,10 +161,20 @@ void BK_set_text_shadow(int on);
 int BK_text_shadow(void);
 int BK_unit(void);              /* U.widget_unit in pixels */
 void BK_set_font(const char *family);
+/* The face the text fields draw in -- an editor's code font, where the widgets
+ * around it want the UI font. "" follows `BK_set_font`. Both are process-wide:
+ * the kit has no per-node font, and the field is one widget. Text size is
+ * shared, so the two faces stay on one line. */
+void BK_set_text_font(const char *family);
+const char *BK_text_font(void);
 /* The UI text size in points (Blender's UI_DEFAULT_TEXT_POINTS is 11, the default). Browser-look
  * controls keep their own 13.33 px. */
 void BK_set_font_size(float points);
 float BK_font_size_points(void);
+/* One row of a text field in pixels. It follows the text size, so a host that
+ * draws beside a field (a gutter's line numbers, a minimap) asks for it instead
+ * of copying the formula. */
+int BK_text_line_height(void);
 /* Themes: Blender's two presets, "dark" (Blender_Dark.xml = the built-in
  * default) and "light" (Blender_Light.xml), any case ("Blender Light" works
  * too). Every context relayouts and redraws (its host gets a request).

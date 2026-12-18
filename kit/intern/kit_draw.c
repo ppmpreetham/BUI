@@ -21,10 +21,24 @@ void hsl_to_rgb_v(const float hsl[3], float r_rgb[3]);
 
 float bk_scale_fac = 1.0f;
 static char g_font_family[256] = ""; /* a CSS list: as long as the raster's (BUI_raster_set_font) */
+/* The face a text field draws in: an editor's code font, where the widgets
+ * around it want the UI font. Empty means "the UI font", which is what every
+ * caller that never sets it gets. */
+static char g_text_family[256] = "";
+/* Bumped whenever a face or a size changes. A wrapped text field keeps the
+ * breaks it made, and a wider face at the same width would keep them too --
+ * its last word would hang off the right edge until an edit or a resize. */
+static int g_typography_gen = 0;
+
+int bk_typography_generation(void)
+{
+  return g_typography_gen;
+}
 
 void BK_set_scale(float scale)
 {
   bk_scale_fac = BK_CLAMP(scale, 0.5f, 4.0f);
+  g_typography_gen++;
   bk_measure_reset();
 }
 float BK_scale(void)
@@ -40,8 +54,27 @@ static void measure_cache_clear(void);
 void BK_set_font(const char *family)
 {
   strncpy(g_font_family, family ? family : "", sizeof(g_font_family) - 1);
+  g_font_family[sizeof(g_font_family) - 1] = '\0';
   measure_cache_clear(); /* the cached widths are of the old family */
+  g_typography_gen++;
   bk_measure_reset();
+}
+
+/* The text fields' face. Widgets keep `BK_set_font`; this is for the one
+ * surface that holds code, where a proportional face would break a column.
+ * Both are global: the kit has no per-node font, and the field is one widget. */
+void BK_set_text_font(const char *family)
+{
+  strncpy(g_text_family, family ? family : "", sizeof(g_text_family) - 1);
+  g_text_family[sizeof(g_text_family) - 1] = '\0';
+  measure_cache_clear();
+  g_typography_gen++;
+  bk_measure_reset();
+}
+
+const char *BK_text_font(void)
+{
+  return g_text_family;
 }
 
 /* wm_window.cc WM_window_dpi_set_userdef: U.dpi = int(72 * ui_scale), pixelsize =
@@ -69,6 +102,12 @@ static const char *text_family(void)
   return g_font_family;
 }
 
+/* The face text fields draw in: their own when set, else the UI font. */
+const char *bk_text_family(void)
+{
+  return g_text_family[0] ? g_text_family : g_font_family;
+}
+
 const char *bk_font_family(void)
 {
   return g_font_family;
@@ -79,6 +118,7 @@ static float g_ui_points = 11.0f; /* UI_DEFAULT_TEXT_POINTS; a theme may change 
 void BK_set_font_size(float points)
 {
   g_ui_points = BK_CLAMP(points, 6.0f, 48.0f);
+  g_typography_gen++;
   bk_measure_reset();
 }
 float BK_font_size_points(void)
@@ -1087,7 +1127,7 @@ static uint64_t hash_str(const char *s, int len, bool bold)
   return h | 1;
 }
 
-float bk_text_width(const char *s, int len, bool bold)
+float bk_text_width_fam(const char *fam, const char *s, int len, bool bold)
 {
   if (!s) {
     return 0.0f;
@@ -1098,9 +1138,16 @@ float bk_text_width(const char *s, int len, bool bold)
   if (len == 0) {
     return 0.0f;
   }
+  if (!fam || !fam[0]) {
+    fam = text_family();
+  }
   const float size = bk_font_size();
-  const char *fam = text_family();
-  const uint64_t h = hash_str(s, len, bold) ^ (fam != g_font_family ? 0x9e3779b97f4a7c15ull : 0);
+  /* The family is part of the key: two faces at one size measure differently,
+   * and the same run must not answer for both. Hashed in order, not XORed:
+   * family "sans" + text "mono" and the reverse would otherwise be one key. */
+  uint64_t h = hash_str(fam, (int)strlen(fam), false);
+  h = (h ^ 0xffu) * 1099511628211ull; /* a boundary byte between the two runs */
+  h = (h ^ hash_str(s, len, bold)) * 1099511628211ull;
   MeasureSlot *slot = &g_measure[h & (MEASURE_SLOTS - 1)];
   const unsigned gen = BUI_text_generation();
   if (slot->hash == h && slot->gen == gen && slot->size == size) {
@@ -1115,6 +1162,11 @@ float bk_text_width(const char *s, int len, bool bold)
   slot->size = size;
   slot->width = w;
   return w;
+}
+
+float bk_text_width(const char *s, int len, bool bold)
+{
+  return bk_text_width_fam(text_family(), s, len, bold);
 }
 
 float bk_text_baseline(const BKRect *rect)
@@ -1139,7 +1191,8 @@ int BK_text_shadow(void)
   return g_text_shadow_on;
 }
 
-void bk_text_f(float x, float baseline, const char *s, int len, const float c[4], bool bold)
+void bk_text_fam(const char *fam, float x, float baseline, const char *s, int len, const float c[4],
+                 bool bold)
 {
   if (!s || c[3] <= 0.0f) {
     return;
@@ -1150,7 +1203,10 @@ void bk_text_f(float x, float baseline, const char *s, int len, const float c[4]
   if (len == 0) {
     return;
   }
-  BUI_raster_set_font(bk_draw.r, text_family(), bold ? BUI_FONT_BOLD : 0);
+  if (!fam || !fam[0]) {
+    fam = text_family();
+  }
+  BUI_raster_set_font(bk_draw.r, fam, bold ? BUI_FONT_BOLD : 0);
   const float px = floorf(x + 0.5f), py = floorf(baseline + 0.5f);
   const int shadow = g_text_shadow_on ? bk_text_shadow : 0;
   if (shadow == 1) {
@@ -1168,6 +1224,11 @@ void bk_text_f(float x, float baseline, const char *s, int len, const float c[4]
     }
   }
   BUI_raster_text(bk_draw.r, px, py, s, len, bk_font_size(), c);
+}
+
+void bk_text_f(float x, float baseline, const char *s, int len, const float c[4], bool bold)
+{
+  bk_text_fam(text_family(), x, baseline, s, len, c, bold);
 }
 
 void bk_text(float x, float baseline, const char *s, int len, const uchar color[4], bool bold)
@@ -1203,6 +1264,19 @@ static int fit_with_ellipsis(const char *s, float width, bool bold, bool *r_elli
 float bk_line_height(void)
 {
   return floorf(bk_font_size() * 1.45f + 0.5f);
+}
+
+/* One row of a text field. The Blender text-field line is `0.8 unit`, which is
+ * 1.45x the text at the shipped 11pt -- right there, and wrong for any field
+ * asked for a bigger size: the row did not grow, so an 18pt field drew 18pt
+ * glyphs in 16px rows. The larger of the two keeps the shipped look untouched
+ * and lets a large size breathe. Public because a host that draws beside a
+ * field (a gutter's numbers, a minimap) needs this number, not its formula. */
+int BK_text_line_height(void)
+{
+  const int unit = (int)floorf(0.8f * (float)bk_unit() + 0.5f);
+  const int text = (int)bk_line_height();
+  return BK_MAX(unit, text);
 }
 
 static int g_text_pad = -1; /* bk_text_in_pad: the margin instead of bk_pad() */

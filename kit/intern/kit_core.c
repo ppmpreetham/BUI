@@ -567,10 +567,12 @@ void bk_natural(BKNode *n, int *r_w, int *r_h)
     if (n->cls->measure || BK_HTML(n)) {
       const float saved = bk_text_scale;
       bk_text_scale = n->font_scale > 0.0f ? n->font_scale : 1.0f;
+      bool own_scale = false; /* the measure counted the scaled text itself */
       if (!(BK_HTML(n) && bk_html_measure(n, &w, &h)) && n->cls->measure) {
         n->cls->measure(n, &w, &h);
+        own_scale = (n->cls->flags & CLS_TEXT_SIZED) != 0;
       }
-      if (bk_text_scale > 1.0f) { /* taller text needs a taller widget */
+      if (bk_text_scale > 1.0f && !own_scale) { /* taller text needs a taller widget */
         h = BK_MAX(h, (int)(h * bk_text_scale + 0.5f));
       }
       bk_text_scale = saved;
@@ -3805,7 +3807,7 @@ void bk_te_draw(BKTextEdit *te, const BKRect *rect, const uchar color[4])
   /* an IME composition sits at the caret and the caret moves into it (widget_draw_text) */
   const float comp_w = ime->len ? bk_text_width(ime->text, ime->len, false) : 0.0f;
   const float text_px = bk_masked_width(te->text, te->caret, te->mask, false);
-  const float caret_px = text_px + bk_ime_caret_offset(ime, false);
+  const float caret_px = text_px + bk_ime_caret_offset(ime, false, NULL);
   if (caret_px - te->scroll > inner) {
     te->scroll = caret_px - inner;
   }
@@ -3829,7 +3831,7 @@ void bk_te_draw(BKTextEdit *te, const BKRect *rect, const uchar color[4])
     bk_text(cx, bk_text_baseline(rect), ime->text, ime->len, color, false);
     bk_text(cx + comp_w, bk_text_baseline(rect), te->text + te->caret, te->len - te->caret, color,
             false);
-    bk_ime_draw_underline(ime, cx, (float)rect->ymax, (float)bk_rw(rect), color, false);
+    bk_ime_draw_underline(ime, cx, (float)rect->ymax, (float)bk_rw(rect), color, false, NULL);
   }
   else if (te->mask[0]) {
     char buf[1024];

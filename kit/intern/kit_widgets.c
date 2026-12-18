@@ -3641,7 +3641,7 @@ void bk_html_te_draw(BKTextEdit *te, const BKRect *cr, const uchar color[4])
   const float inner = BK_MAX(1.0f, (float)bk_rw(cr) - 1.0f);
   const BKImeComp *ime = &te->ime;
   const float text_px = bk_masked_width(te->text, te->caret, te->mask, false);
-  const float caret_px = text_px + bk_ime_caret_offset(ime, false);
+  const float caret_px = text_px + bk_ime_caret_offset(ime, false, NULL);
   if (caret_px - te->scroll > inner) {
     te->scroll = caret_px - inner;
   }
@@ -3665,7 +3665,7 @@ void bk_html_te_draw(BKTextEdit *te, const BKRect *cr, const uchar color[4])
     bk_text(cx, base, ime->text, ime->len, color, false);
     bk_text(cx + bk_text_width(ime->text, ime->len, false), base, s + te->caret,
             len - te->caret, color, false);
-    bk_ime_draw_underline(ime, cx, (float)cr->ymax, (float)bk_rw(cr), color, false);
+    bk_ime_draw_underline(ime, cx, (float)cr->ymax, (float)bk_rw(cr), color, false, NULL);
   }
   else {
     bk_text(tx, base, s, len, color, false);

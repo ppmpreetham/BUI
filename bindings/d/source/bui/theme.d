@@ -37,6 +37,18 @@ void setFont(string family) {
     BK_set_font(family.length ? cstr(family) : null);
 }
 
+/// The face the text fields draw in (an editor's code font); `""` follows the
+/// UI font. One process-wide family, shared text size, so the two faces stay on
+/// one line.
+void setTextFont(string family) {
+    BK_set_text_font(family.length ? cstr(family) : null);
+}
+
+/// The text fields' face; empty when they follow the UI font.
+string textFont() {
+    return cslice(BK_text_font()).idup;
+}
+
 /// The UI text size in points (Blender's 11 is the default).
 void setFontSize(float points) {
     BK_set_font_size(points);
