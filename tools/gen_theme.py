@@ -191,6 +191,13 @@ def emit(name: str, t: dict, const: bool) -> str:
         cols = ", ".join("RGBA(0x%08xu)" % w[k] for k in WCOL_COLORS)
         out.append("    /* %s */ {%s, %d, %d, %d, %s}," % (
             wname, cols, w["shaded"], w["shadetop"], w["shadedown"], c_float(w["roundness"])))
+        if wname == "menu_item":
+            # A color set BUI adds, in struct order after menu_item: all zero is
+            # the blended hover it derives when a theme does not name one.
+            out.append("    /* menu_item_hover: what BUI adds, so all zero is the blended row */ "
+                       "{RGBA(0x00000000u), RGBA(0x00000000u), RGBA(0x00000000u), "
+                       "RGBA(0x00000000u), RGBA(0x00000000u), RGBA(0x00000000u), "
+                       "RGBA(0x00000000u), 0, 0, 0, 0.0f},")
     for field, *_ in COLORS:
         out.append("    RGBA(0x%08xu), /* %s */" % (t[field], field))
     out.append("    %s, /* menu_shadow_fac */" % c_float(t["menu_shadow_fac"]))

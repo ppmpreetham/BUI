@@ -1557,6 +1557,18 @@
               "$ref": "#/$defs/Rgba",
               "description": "Used by BUI."
             },
+            "menu_item.border.hover": {
+              "$ref": "#/$defs/Rgba",
+              "description": "Used by BUI."
+            },
+            "menu_item.background.hover": {
+              "$ref": "#/$defs/Rgba",
+              "description": "Used by BUI."
+            },
+            "menu_item.text.hover": {
+              "$ref": "#/$defs/Rgba",
+              "description": "Used by BUI."
+            },
             "nla_editor.active_action": {
               "$ref": "#/$defs/Rgba",
               "description": "Blender's key; BUI has no use for it yet and ignores it."

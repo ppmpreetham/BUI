@@ -390,7 +390,7 @@ void bk_widget_state(BKWCol *wcol, const BKWCol *theme, int state)
   }
 }
 
-void bk_widget_state_menu_item(BKWCol *wcol, const BKWCol *theme, int state)
+void bk_widget_state_menu_item(BKWCol *wcol, const BKWCol *theme, const BKWCol *hover, int state)
 {
   *wcol = *theme;
   if ((state & ST_DISABLED) && (state & ST_HOVER)) {
@@ -402,17 +402,81 @@ void bk_widget_state_menu_item(BKWCol *wcol, const BKWCol *theme, int state)
     wcol->text[3] = 128;
   }
   else if (state & (ST_ACTIVE_DEFAULT | ST_SELECT)) {
+    /* The selected style wins over the hover one: a row that already says "this
+     * is the current value" keeps saying it under the pointer, so the three
+     * optional hover colours do not apply to it (docs/theme-keys.md). */
     memcpy(wcol->inner, wcol->inner_sel, 4);
     memcpy(wcol->outline, wcol->outline_sel, 4);
     memcpy(wcol->text, wcol->text_sel, 4);
   }
   else if (state & ST_HOVER) {
-    color_blend_v3_v3(wcol->inner, wcol->text, 0.2f);
-    color_blend_v3_v3(wcol->outline, wcol->outline_sel, 0.5f);
-    memcpy(wcol->text, wcol->text_sel, 3);
-    wcol->inner[3] = 255;
-    wcol->text[3] = 255;
+    /* Blender derives a hover from the row's own ink: a fifth of the label
+     * blended into the row's background. That is a grey on every theme, which
+     * cannot say "this is the row under the pointer" the way a filled accent
+     * does; a theme that names the hover gets that fill and ink instead.
+     *
+     * Each of the three keys stands on its own: a theme may name the fill, the
+     * outline, the ink, or any one of them, and the parts it leaves unnamed keep
+     * the derivation. "Named" comes from the theme loader, not the alpha: a fill
+     * may be transparent on purpose. */
+    const uchar named = hover ? bk_theme.menu_item_hover_set : 0;
+    if (named & BK_HOVER_BACKGROUND) {
+      memcpy(wcol->inner, hover->inner, 4);
+    }
+    else {
+      color_blend_v3_v3(wcol->inner, wcol->text, 0.2f);
+      wcol->inner[3] = 255;
+    }
+    if (named & BK_HOVER_BORDER) {
+      memcpy(wcol->outline, hover->outline, 4);
+    }
+    else if (!(named & BK_HOVER_BACKGROUND)) {
+      color_blend_v3_v3(wcol->outline, wcol->outline_sel, 0.5f); /* the derivation */
+    }
+    /* else: a painted row keeps the theme's own outline */
+    if (named & BK_HOVER_TEXT) {
+      memcpy(wcol->text, hover->text, 4);
+    }
+    else if (named & BK_HOVER_BACKGROUND) {
+      /* a painted row is the theme's: its ink is the selected colour as the theme
+       * wrote it, alpha included. The opaque label belongs to the derived grey
+       * below, which Blender forces so its blend can never read as anything else. */
+      memcpy(wcol->text, wcol->text_sel, 4);
+    }
+    else {
+      memcpy(wcol->text, wcol->text_sel, 3);
+      wcol->text[3] = 255;
+    }
   }
+}
+
+bool bk_menu_row_hover_filled(int state, bool enabled)
+{
+  return enabled && (state & ST_HOVER) && !(state & (ST_ACTIVE_DEFAULT | ST_SELECT)) &&
+         (bk_theme.menu_item_hover_set & BK_HOVER_BACKGROUND) != 0;
+}
+
+/* A menu row's check mark, the one place it is drawn: the live menu
+ * (kit_menus.c) and the immediate-mode menu item both call this.
+ *
+ * `ink` is the row's text colour when the theme painted the row's background
+ * (bk_menu_row_hover_filled): then the option button's own box would be a
+ * white square in the middle of the fill, and a checked row keeps only the
+ * tick in the row's ink. Everywhere else - no fill named, a disabled row, the
+ * menu's current value - the option button stays, as it always was. */
+void bk_menu_check_icon(float cx, float cy, bool on, const uchar *ink)
+{
+  if (ink) {
+    if (on) {
+      bk_icon(bk_icons_lookup("CHECKMARK"), cx, cy, ink, 1.0f, 0);
+    }
+    return;
+  }
+  const int s = bk_iround(0.6f * bk_unit());
+  BKRect r = bk_rect((int)(cx - s * 0.5f), (int)(cy - s * 0.5f), s, s);
+  BKWCol w;
+  bk_widget_state(&w, &bk_theme.option, on ? ST_SELECT : 0);
+  bk_widget_optionbut(&w, &r, on ? ST_SELECT : 0);
 }
 
 float bk_widget_radius(const BKWCol *wcol)
@@ -1934,18 +1998,19 @@ static void wd_draw(const BKWidgetDraw *w)
       if (ws & (BK_WS_SELECTED | BK_WS_PRESSED)) {
         mst |= ST_ACTIVE_DEFAULT;
       }
-      bk_widget_state_menu_item(&wc, mi, mst);
+      bk_widget_state_menu_item(&wc, mi, &bk_theme.menu_item_hover, mst);
       BKRect wr = r;
       if (mst & (ST_HOVER | ST_ACTIVE_DEFAULT)) {
         bk_widget_menu_itembut(&wc, &wr);
       }
       const int check = (int)w->value;
       if (check == 1 || check == 2) { /* menu_check_icon */
-        const int s = bk_iround(0.6f * bk_unit());
-        BKRect cr = bk_rect((int)(w->aux[0] - s * 0.5f), (int)(w->aux[1] - s * 0.5f), s, s);
-        BKWCol oc;
-        bk_widget_state(&oc, &bk_theme.option, check == 2 ? ST_SELECT : 0);
-        bk_widget_optionbut(&oc, &cr, check == 2 ? ST_SELECT : 0);
+        /* Only a row the theme actually fills drops its option button: on the
+         * blended row Blender draws, the button is what the row always had. A
+         * disabled row keeps the derived fill, and the menu's current value keeps
+         * its selected colours, so both keep their button too. */
+        const bool filled = bk_menu_row_hover_filled(mst, enabled);
+        bk_menu_check_icon(w->aux[0], w->aux[1], check == 2, filled ? wc.text : NULL);
       }
       bk_clip_push(r.xmin, r.ymin, bk_rw(&r), bk_rh(&r));
       wd_text_at(w, &r, w->text, wc.text, BK_ALIGN_LEFT);

@@ -63,7 +63,19 @@ Anything else in a theme (gpui-kit's `highlight`, `chart.*`, ...) is ignored, so
 `tool_button`, `toolbar_button`, `toggle_button`, `radio_button`, `checkbox`, `text_field`, `number_field`,
 `slider`, `menu`, `dropdown`, `popup`, `menu_item`, `list_item`, `box`, `scrollbar`, `progress_bar`, `tooltip`,
 `tab` and `pie_menu`; each has `border`, `border.selected`, `background`, `background.selected`, `fill`,
-`text` and `text.selected`. Others name the surroundings: `region.background`, `panel.background`,
+`text` and `text.selected`. A menu row also takes `border.hover`, `background.hover` and `text.hover`, each
+standing on its own: name the fill and the row fills with it; name the ink and the label, shortcut and tick
+take it; name any one of them and the parts left unnamed keep what Blender derives — a fifth of the row's
+own text colour blended into its background, which is a grey. A theme that names none of the three gets
+exactly the row Blender draws. A row that named the fill but not `text.hover` takes `text.selected` for its
+ink as written, alpha and all — it is the derived grey that forces the label opaque. A colour named as fully
+transparent stays transparent: the theme file says which keys it sets, not their alpha.
+
+Two consequences: a row the theme *fills* drops the option button behind a checked item (its own background
+would be a white square in the middle of the accent) and keeps only the tick, in the row's ink; and a row that
+is the menu's current value keeps its selected colour under the pointer, so the three hover keys do not apply
+to it, and it keeps its button with them. A disabled row is drawn with the derived fill rather than the
+theme's, so it keeps its button too. Others name the surroundings: `region.background`, `panel.background`,
 `caret`, `selection.background`, `node_editor.grid`, `file_browser.row_alternate` ...
 
 **Blender's own keys** are the path of the property in Blender's theme XML: `user_interface.wcol_regular.inner`

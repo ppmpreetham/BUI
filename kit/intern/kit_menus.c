@@ -642,15 +642,6 @@ static int menu_key(BKNode *n, BKEvent *e)
   return menu_search_key(menu_root(n), e);
 }
 
-static void menu_check_icon(float cx, float cy, bool on)
-{
-  const int s = bk_iround(0.6f * u());
-  BKRect r = bk_rect((int)(cx - s * 0.5f), (int)(cy - s * 0.5f), s, s);
-  BKWCol w;
-  bk_widget_state(&w, &bk_theme.option, on ? ST_SELECT : 0);
-  bk_widget_optionbut(&w, &r, on ? ST_SELECT : 0);
-}
-
 static void menu_draw(BKNode *n)
 {
   if (BK_HTML(n)) {
@@ -709,7 +700,7 @@ static void menu_draw(BKNode *n)
       st |= ST_ACTIVE_DEFAULT; /* the current enum value */
     }
     BKWCol w;
-    bk_widget_state_menu_item(&w, mi, st);
+    bk_widget_state_menu_item(&w, mi, &bk_theme.menu_item_hover, st);
     BKRect wr = row;
     if (st & (ST_HOVER | ST_ACTIVE_DEFAULT)) {
       bk_widget_menu_itembut(&w, &wr);
@@ -718,7 +709,10 @@ static void menu_draw(BKNode *n)
     if (icons) {
       const float cx = tx + bk_icon_size() * 0.5f - 0.1f * uu;
       if (it->checked >= 0) {
-        menu_check_icon(cx, ry + rh * 0.5f, it->checked > 0);
+        /* The tick in the row's ink only on a row the theme fills; everywhere
+         * else the option button stays, as it was before the hover keys. */
+        const bool hot = bk_menu_row_hover_filled(st, it->enabled);
+        bk_menu_check_icon(cx, ry + rh * 0.5f, it->checked > 0, hot ? w.text : NULL);
       }
       else if (it->icon) {
         bk_icon(it->icon, cx, ry + rh * 0.5f, NULL, it->enabled ? 1.0f : 0.5f, 0);
