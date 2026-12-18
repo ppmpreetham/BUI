@@ -82,6 +82,8 @@ enum BK_EV_A11Y_TREE = 24;   /* a screen reader reads this window now (on the ro
 enum BK_EV_A11Y_ACTION = 25; /* a screen reader's request on a subtree node: ref = BKA11yRequest* */
 /* a pinch or turn over an "events" node: ref = "mods kind x y" (kind BK_GESTURE_*), a = amount */
 enum BK_EV_GESTURE = 26;
+/* a tab's close box was pressed: a = the tab's index, the page as the event's ref */
+enum BK_EV_CLOSE = 27;
 enum BK_GESTURE_MAGNIFY = 1;
 enum BK_GESTURE_ROTATE = 2;
 
@@ -681,6 +683,27 @@ void BK_ramp_set_active_color(BKNode* ramp, const(float)* rgba);
 void BK_histogram_set(BKNode* hist, const(float)* bins, int n, int channels);
 void BK_gridview_set_colors(BKNode* grid, const(float)* colors, int n);
 
+/* -- tabs ------------------------------------------------------------------ */
+enum BK_TAB_MARK_ICON = 0;
+enum BK_TAB_MARK_CLOSE = 1;
+
+struct BKTabMark {
+    BKNode* tabs;
+    int index;
+    void* page;
+    BuiRaster* raster;
+    int part;
+    float x, y, w, h;
+    int active;
+    int hot;
+}
+
+alias BKTabMarkFn = extern(C) void function(void* user, const(BKTabMark)* mark);
+
+void BK_tabs_set_tab_icon(BKNode* tabs, int size, BKTabMarkFn draw, void* user);
+void BK_tabs_set_tab_close(BKNode* tabs, int size, BKTabMarkFn draw, void* user);
+void BK_node_clear_marks(BKNode* node);
+
 /* -- trees ----------------------------------------------------------------- */
 BKTreeItem* BK_tree_item_new(const(char)* label, int icon);
 void BK_tree_item_free(BKTreeItem* item);
@@ -721,7 +744,6 @@ struct BKRowIcon {
 alias BKRowIconFn = extern(C) void function(void* user, const(BKRowIcon)* mark);
 
 void BK_tree_set_row_icon(BKNode* tree, BKRowIconFn draw, void* user);
-void BK_node_clear_marks(BKNode* node);
 
 /* -- menus ----------------------------------------------------------------- */
 void BK_menubutton_set_items(BKNode* button, const(BKMenuSpec)* items, int n);

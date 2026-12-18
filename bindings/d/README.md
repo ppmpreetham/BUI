@@ -358,6 +358,41 @@ default for either coordinate). `Node.setMenu` fills a menu button.
 are there for tests and automation. `Context.hitAt(x, y)` returns the
 interactive node under a point.
 
+## Tabs
+
+A `"tabs"` node is a strip of labels with a page under it. The kit lays the
+strip out and keeps each tab's label; the host draws the marks:
+
+```d
+tabs.setTabIcon((TabMark at) {
+    /* at.part: the icon or the close box; at.index: the tab, whose page is
+       the child at that index; at.x/at.y/at.w/at.h: the box to draw in;
+       at.active: the current tab; at.hot: the pointer is over it;
+       at.raster: the frame's target, valid only during the call */
+    at.raster.fillRect(at.x + 2, at.y + 2, at.w - 4, at.h - 4,
+                       [0.35f, 0.55f, 1.0f, 1.0f]);
+}, 16);
+tabs.setTabClose((TabMark at) {
+    const float[4] ink = [0.8f, 0.25f, 0.25f, 1.0f];
+    at.raster.line(at.x + 3, at.y + 3, at.x + at.w - 3, at.y + at.h - 3, 1.5f, ink);
+    at.raster.line(at.x + at.w - 3, at.y + 3, at.x + 3, at.y + at.h - 3, 1.5f, ink);
+}, 16);
+```
+
+Both marks are optional and independent: an icon without a close box, or the
+other way round, is a tab with one mark. The box is `size` pixels square; the
+kit places the icon at the tab's left and the close box at its right, and
+keeps the label's own ellipsis. A press in the close box sends `BK_EV_CLOSE`
+(the tab's index, and its page as the event's reference) instead of selecting
+the tab, so the host closes the page and takes the tab away - the kit keeps
+neither. The reference is a `void*` and is null when the tab has no child page,
+so check it before using it. Passing `null` gives the room back: the tab is a
+label again.
+
+A strip that fits is laid out as before; when its tabs outgrow the strip, the
+kit reserves scroll arrows at the ends and scrolls the tabs between them, with
+or without mark callbacks.
+
 ## Images, video and canvas
 
 ```d
