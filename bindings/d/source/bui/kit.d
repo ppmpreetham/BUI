@@ -920,6 +920,8 @@ BKNode* BK_popup_owner(BKContext* ctx, int i);
 int BK_menu_row_count(BKNode* menu);
 const(char)* BK_menu_row_text(BKNode* menu, int i);
 void BK_menu_row_rect(BKNode* menu, int i, int* r_rect);
+void BK_set_menu_wheel_rows(int rows);
+int BK_menu_wheel_rows();
 BKNode* BK_picker_part(BKNode* picker, const(char)* name);
 
 /* -- accessibility --------------------------------------------------------- */

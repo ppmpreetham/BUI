@@ -415,6 +415,12 @@ BKNode *BK_hit_at(BKContext *ctx, int x, int y);
 /* The pie centre is (at_x, at_y) in window pixels, or the pointer when either is -100000. */
 void BK_open_pie(
     BKContext *ctx, const BKMenuSpec *items, int n, const char *title, int at_x, int at_y);
+/* How many rows a wheel notch walks a scrolling menu: 1 by default, one row
+ * (UI_UNIT_Y) per notch, as Blender's popup scrolling steps. Call with any
+ * whole number >= 1 to change it; precise scroll distances (BK_scroll_px)
+ * are pixels and stay as they are. */
+void BK_set_menu_wheel_rows(int rows);
+int BK_menu_wheel_rows(void);
 
 /* -- geometry managers (children of a "frame") ------------------------------------
  * Tk's pack / grid / place, also used for Qt layouts. Keys (numbers):
