@@ -895,6 +895,9 @@ int BK_textarea_index_at(BKNode *n, int x, int y); /* window coordinates -> byte
 /* The window position (device pixels) of the top-left of the glyph at `offset`, and the line height. */
 void BK_textarea_pos(BKNode *n, int offset, float *r_x, float *r_y, float *r_h);
 void BK_textarea_see(BKNode *n, int offset);
+/* Columns one '\t' occupies when measured, drawn and hit-tested (default 4, clamped to 1..16). */
+void BK_textarea_set_tab_size(BKNode *n, int size);
+int BK_textarea_tab_size(BKNode *n);
 
 /* -- tree columns ------------------------------------------------------------------------ */
 void BK_tree_item_set_values(BKTreeItem *item, const char *const *values, int n);

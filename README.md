@@ -1176,6 +1176,9 @@ Blender-widgets build, and every C kit widget.
 - **Undo everywhere.** Ctrl+Z and Ctrl+Shift+Z work on every UI edit, and
   inside a text field while you type. A burst of typing or a multi-field drag
   is one step.
+- **Text area tabs.** A `\t` can occupy a configurable number of columns
+  (default 4, clamped to 1..16) for layout, drawing and hit-testing through
+  `BK_textarea_set_tab_size` / `BK_textarea_tab_size` (D: `setTabSize` / `tabSize`).
 - **Float precision** follows Blender: small values show the decimals they
   need.
 - **Tooltips** appear after Blender's half-second delay.

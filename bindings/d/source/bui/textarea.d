@@ -126,3 +126,16 @@ int indexAt(Node textarea, int x, int y) {
 void see(Node textarea, int offset) {
     BK_textarea_see(requireHandle(textarea, "Textarea.see", "no textarea node"), offset);
 }
+
+/// Columns one tab character occupies when measured, drawn and hit-tested
+/// (clamped to 1..16). The default is 4.
+void setTabSize(Node textarea, int size) {
+    BK_textarea_set_tab_size(requireHandle(textarea, "Textarea.setTabSize",
+                                           "no textarea node"), size);
+}
+
+/// Columns one tab character occupies. See `setTabSize`.
+int tabSize(Node textarea) {
+    return BK_textarea_tab_size(requireHandle(textarea, "Textarea.tabSize",
+                                             "no textarea node"));
+}

@@ -851,6 +851,8 @@ void BK_textarea_set_selection(BKNode* n, int start, int end);
 void BK_textarea_set_spans(BKNode* n, const(BKTextSpan)* spans, int count);
 int BK_textarea_index_at(BKNode* n, int x, int y);
 void BK_textarea_see(BKNode* n, int offset);
+void BK_textarea_set_tab_size(BKNode* n, int size);
+int BK_textarea_tab_size(BKNode* n);
 
 /* -- tree columns ---------------------------------------------------------- */
 void BK_tree_item_set_values(BKTreeItem* item, const(char*)* values, int n);
