@@ -7,56 +7,41 @@
  * ONE, ONE_MINUS_SRC_ALPHA); layers inside one primitive (emboss, fill, outline) are composited
  * here, in the order the software raster blends them.
  *
- * Written in Blender's shared shader syntax (its gpu/shaders .bsl.hh files): float4 types, GLSL
- * built-in names (mix, texelFetch, floatBitsToUint, atan(y, x)) and float literals with an `f`. A
- * per-language prelude (compat/bui_compat_*) maps them, as Blender's compat/gpu_shader_compat_*
- * files do, and an entry file (compat/bui_entry_*) wraps the stage functions below. HLSL has no
- * C++ attributes, so the interface qualifiers Blender writes as [[flat]], [[position]] and
- * [[attribute(n)]] are the BUI_FLAT, BUI_POSITION and BUI_ATTR macros here. Rules that keep it
- * valid in every language: no function prototypes and no global variables (MSL wraps the
- * functions in a struct, as Blender's gpu_shader_msl_wrapper.msl does), no references (functions
- * return what they change) and no scalar-to-vector constructors (HLSL rejects float4(0.0f)).
- *
- * Built into: gpu_d3d11_shaders.h (Direct3D 11 and 12, gpu/shaders/build.sh) and gpu_metal.m
- * (Metal, compiled at run time from the source CMake embeds).
+ * Written in Blender's shader syntax (the .bsl.hh files of its gpu/shaders) and translated by
+ * gpu/shader_tool: to MSL at build time (Metal compiles it at run time) and to HLSL by
+ * gpu/shaders/build.sh (the Direct3D bytecode in gpu_d3d11_shaders.h). Vertex attributes are bound
+ * by [[attribute(n)]] (Metal) and by their member name, upper-cased, as the semantic (gpu_dx.c's
+ * input layouts). Textures are fragment-stage resources.
  *
  * SPDX-License-Identifier: GPL-2.0-or-later */
 
+#pragma once
+
+namespace bui::ui {
+
 /* instance kinds: keep in sync with BG_* in gpu/intern/gpu_d3d11.h */
-#define K_RECT 0
-#define K_WIDGET 1
-#define K_ELLIPSE 2
-#define K_LINE 3
-#define K_MASK 4
-#define K_IMAGE 5
-#define K_SHADOW 6
-#define K_GRADIENT 7
-#define K_HSV 8
-#define K_SPHERE 9
-#define K_SLUG 10
-#define K_DOTGRID 11
+static constexpr int K_RECT = 0;
+static constexpr int K_WIDGET = 1;
+static constexpr int K_ELLIPSE = 2;
+static constexpr int K_LINE = 3;
+static constexpr int K_MASK = 4;
+static constexpr int K_IMAGE = 5;
+static constexpr int K_SHADOW = 6;
+static constexpr int K_GRADIENT = 7;
+static constexpr int K_HSV = 8;
+static constexpr int K_SPHERE = 9;
+static constexpr int K_SLUG = 10;
+static constexpr int K_DOTGRID = 11;
 
-#define W_SHADE_H 1
-#define W_CHECKER 2
-#define W_LEGACY 4
-#define W_INNER 8
+static constexpr uint W_SHADE_H = 1u;
+static constexpr uint W_CHECKER = 2u;
+static constexpr uint W_LEGACY = 4u;
+static constexpr uint W_INNER = 8u;
 
-struct Frame {
+struct [[host_shared]] Frame {
   float2 to_ndc; /* 2 / target size */
-  float2 pad_;
+  float2 _pad;
 };
-
-/* What the shaders read, by slot (UNIFORM: a constant buffer; TEXTURE: element type, name, t#;
- * SAMPLER: s#). Each language declares them from this list. */
-#define BUI_RESOURCES(UNIFORM, TEXTURE, SAMPLER) \
-  UNIFORM(Frame, frame, 0) \
-  TEXTURE(float, mask_tex, 0)  /* text masks (R8) */ \
-  TEXTURE(float, rgba_tex, 1)  /* the image atlas or a big image (BGRA8); NV12 luma (R8) */ \
-  TEXTURE(float, curve_tex, 2) /* Slug: (p1, p2), (p3, -) per curve (RGBA32F) */ \
-  TEXTURE(uint, band_tex, 3)   /* Slug: band headers (count, at), entries (curve) (RG32UI) */ \
-  TEXTURE(float, mesh_tex, 4)  /* a mesh's texture (RGBA8) */ \
-  TEXTURE(float, uv_tex, 5)    /* NV12 chroma (RG8) */ \
-  SAMPLER(mesh_smp, 0)
 
 /* -------------------------------------------------------------------- */
 /** \name Stage interfaces
@@ -64,61 +49,55 @@ struct Frame {
 
 /* BuiGpuInst: per instance */
 struct Inst {
-  BUI_ATTR(float4, rect, RECT, 0)
-  BUI_ATTR(float4, bounds, BOUNDS, 1) /* pixel box x0, y0, x1, y1, already clipped */
-  BUI_ATTR(float4, c0, COLOR0, 2)
-  BUI_ATTR(float4, c1, COLOR1, 3)
-  BUI_ATTR(float4, c2, COLOR2, 4)
-  BUI_ATTR(float4, c3, COLOR3, 5)
-  BUI_ATTR(float4, p, PARAMS, 6) /* x = kind */
-  BUI_ATTR(float4, uv, EXTRA, 7)
+  [[attribute(0)]] float4 rect;
+  [[attribute(1)]] float4 bounds; /* pixel box x0, y0, x1, y1, already clipped */
+  [[attribute(2)]] float4 color0;
+  [[attribute(3)]] float4 color1;
+  [[attribute(4)]] float4 color2;
+  [[attribute(5)]] float4 color3;
+  [[attribute(6)]] float4 params; /* x = kind */
+  [[attribute(7)]] float4 extra;
 };
 
 struct QuadOut {
-  BUI_POSITION(pos)
-  BUI_FLAT(float4, rect, RECT)
-  BUI_FLAT(float4, c0, COLOR0)
-  BUI_FLAT(float4, c1, COLOR1)
-  BUI_FLAT(float4, c2, COLOR2)
-  BUI_FLAT(float4, c3, COLOR3)
-  BUI_FLAT(float4, p, PARAMS)
-  BUI_FLAT(float4, uv, EXTRA)
+  [[flat]] float4 rect;
+  [[flat]] float4 c0;
+  [[flat]] float4 c1;
+  [[flat]] float4 c2;
+  [[flat]] float4 c3;
+  [[flat]] float4 p;
+  [[flat]] float4 uv;
 };
 
 /* BuiGpuTriV: per-vertex colored triangles (the BuiGpuSink seam), clipped per vertex */
 struct TriIn {
-  BUI_ATTR(float2, pos, POSITION, 0)
-  BUI_ATTR(float4, color, COLOR0, 1)
-  BUI_ATTR(float4, clip, CLIP, 2)
+  [[attribute(0)]] float2 position;
+  [[attribute(1)]] float4 color;
+  [[attribute(2)]] float4 clip;
 };
 
 struct TriOut {
-  BUI_POSITION(pos)
-  BUI_SMOOTH(float4, color, COLOR0)
-  BUI_FLAT(float4, clip, CLIP)
+  [[smooth]] float4 color;
+  [[flat]] float4 clip;
 };
 
 /* BuiMeshVertex (= ImDrawVert): position, texture coordinates, RGBA8 color (straight alpha) */
 struct MeshIn {
-  BUI_ATTR(float2, pos, POSITION, 0)
-  BUI_ATTR(float2, uv, TEXCOORD0, 1)
-  BUI_ATTR(float4, color, COLOR0, 2)
+  [[attribute(0)]] float2 position;
+  [[attribute(1)]] float2 texcoord;
+  [[attribute(2)]] float4 color;
 };
 
 struct MeshOut {
-  BUI_POSITION(pos)
-  BUI_SMOOTH(float2, uv, TEXCOORD0)
-  BUI_SMOOTH(float4, color, COLOR0)
+  [[smooth]] float2 uv;
+  [[smooth]] float4 color;
+};
+
+struct FragOut {
+  [[frag_color(0)]] float4 color;
 };
 
 /** \} */
-
-BUI_SHADER_BEGIN
-
-float4 to_clip(float2 xy)
-{
-  return float4(xy.x * frame.to_ndc.x - 1.0f, 1.0f - xy.y * frame.to_ndc.y, 0.0f, 1.0f);
-}
 
 /* Rounded box with a per-corner radius mask (gpu_raster.c sd_widget_box). */
 float sd_box(float2 s, float2 c, float2 hb, float rad, uint corners)
@@ -233,85 +212,11 @@ float2 slug_solve_v(float4 p12, float2 p3)
   return float2((a.y * t1 - b.y * 2.0f) * t1 + p12.y, (a.y * t2 - b.y * 2.0f) * t2 + p12.y);
 }
 
-/* rc: sample position (font units); ppu: pixels per font unit;
- * bt: band transform (y scale, y offset, x scale, x offset);
- * at: first band header; nh, nv: band counts. */
-float slug_coverage(float2 rc, float ppu, float4 bt, uint at, int nh, int nv)
-{
-  const int2 bi = clamp(int2(int(rc.y * bt.x + bt.y), int(rc.x * bt.z + bt.w)),
-                        int2(0, 0),
-                        int2(nh - 1, nv - 1));
-
-  float xcov = 0.0f, xwgt = 0.0f;
-  const uint2 hb = texelFetch(band_tex, slug_loc(at + uint(bi.x)), 0).xy;
-  for (uint i = 0u; i < hb.x; i++) {
-    const int2 cl = slug_loc(texelFetch(band_tex, slug_loc(hb.y + i), 0).x);
-    const float4 p12 = texelFetch(curve_tex, cl, 0) - rc.xyxy;
-    const float2 p3 = texelFetch(curve_tex, int2(cl.x + 1, cl.y), 0).xy - rc;
-    if (max(max(p12.x, p12.z), p3.x) * ppu < -0.5f) {
-      break;
-    }
-    const uint code = slug_root_code(p12.y, p12.w, p3.y);
-    if (code != 0u) {
-      const float2 r = slug_solve_h(p12, p3) * ppu;
-      if ((code & 1u) != 0u) {
-        xcov += saturate(r.x + 0.5f);
-        xwgt = max(xwgt, saturate(1.0f - abs(r.x) * 2.0f));
-      }
-      if (code > 1u) {
-        xcov -= saturate(r.y + 0.5f);
-        xwgt = max(xwgt, saturate(1.0f - abs(r.y) * 2.0f));
-      }
-    }
-  }
-
-  float ycov = 0.0f, ywgt = 0.0f;
-  const uint2 vb = texelFetch(band_tex, slug_loc(at + uint(nh) + uint(bi.y)), 0).xy;
-  for (uint j = 0u; j < vb.x; j++) {
-    const int2 cl = slug_loc(texelFetch(band_tex, slug_loc(vb.y + j), 0).x);
-    const float4 p12 = texelFetch(curve_tex, cl, 0) - rc.xyxy;
-    const float2 p3 = texelFetch(curve_tex, int2(cl.x + 1, cl.y), 0).xy - rc;
-    if (max(max(p12.y, p12.w), p3.y) * ppu < -0.5f) {
-      break;
-    }
-    const uint code = slug_root_code(p12.x, p12.z, p3.x);
-    if (code != 0u) {
-      const float2 r = slug_solve_v(p12, p3) * ppu;
-      if ((code & 1u) != 0u) {
-        ycov -= saturate(r.x + 0.5f);
-        ywgt = max(ywgt, saturate(1.0f - abs(r.x) * 2.0f));
-      }
-      if (code > 1u) {
-        ycov += saturate(r.y + 0.5f);
-        ywgt = max(ywgt, saturate(1.0f - abs(r.y) * 2.0f));
-      }
-    }
-  }
-  const float cov = max(abs(xcov * xwgt + ycov * ywgt) / max(xwgt + ywgt, 1.0f / 65536.0f),
-                        min(abs(xcov), abs(ycov)));
-  return saturate(cov);
-}
-
 /** \} */
 
 /* -------------------------------------------------------------------- */
-/** \name Instanced quads
+/** \name Instance shapes
  * \{ */
-
-QuadOut vs_quad(uint vid, Inst inst)
-{
-  QuadOut o;
-  const float2 t = float2(float(vid & 1u), float(vid >> 1u));
-  o.pos = to_clip(mix(inst.bounds.xy, inst.bounds.zw, t));
-  o.rect = inst.rect;
-  o.c0 = inst.c0;
-  o.c1 = inst.c1;
-  o.c2 = inst.c2;
-  o.c3 = inst.c3;
-  o.p = inst.p;
-  o.uv = inst.uv;
-  return o;
-}
 
 /* Same coverage as gpu_raster.c's widget base (sd_widget_box), which interface_widgets.cc's
  * GPU_SHADER_2D_WIDGET_BASE_INST (gpu_shader_widget_base.bsl.hh) draws in Blender: emboss under
@@ -361,65 +266,6 @@ float4 widget(QuadOut v, float2 s)
     }
   }
   return acc;
-}
-
-/* uv: the source rect in texels (x, y, w, h) of a premultiplied image; p.y alpha, p.z 1 =
- * nearest. Bilinear like gpu_raster.c (texel centers at .5), clamped to the source rect so
- * neighbours never bleed. */
-float4 image(QuadOut v, float2 s)
-{
-  const float4 R = v.rect;
-  const float2 k = v.uv.zw / R.zw;
-  const float2 lo = floor(v.uv.xy), hi = max(lo, ceil(v.uv.xy + v.uv.zw) - 1.0f);
-  if (v.p.w > 0.5f) {
-    /* NV12 video frame (p.w: 1 BT.601, 2 BT.709), as gpu_raster.c raster_nv12: luma bilinear
-     * (or nearest), chroma bilinear at half resolution. */
-    const float2 u = v.uv.xy + (s - R.xy) * k;
-    float y;
-    if (v.p.z > 0.5f) {
-      y = texelFetch(rgba_tex, int2(clamp(floor(u), lo, hi)), 0).r;
-    }
-    else {
-      const float2 t = u - 0.5f, t0 = floor(t), f = t - t0;
-      const int2 a = int2(clamp(t0, lo, hi)), b = int2(clamp(t0 + 1.0f, lo, hi));
-      y = mix(mix(texelFetch(rgba_tex, int2(a.x, a.y), 0).r,
-                  texelFetch(rgba_tex, int2(b.x, a.y), 0).r,
-                  f.x),
-              mix(texelFetch(rgba_tex, int2(a.x, b.y), 0).r,
-                  texelFetch(rgba_tex, int2(b.x, b.y), 0).r,
-                  f.x),
-              f.y);
-    }
-    const float2 tc = u * 0.5f - 0.5f, c0 = floor(tc), fc = tc - c0;
-    const float2 clo = floor(lo * 0.5f), chi = floor(hi * 0.5f);
-    const int2 ca = int2(clamp(c0, clo, chi)), cb = int2(clamp(c0 + 1.0f, clo, chi));
-    const float2 cbcr = mix(mix(texelFetch(uv_tex, int2(ca.x, ca.y), 0).xy,
-                                texelFetch(uv_tex, int2(cb.x, ca.y), 0).xy,
-                                fc.x),
-                            mix(texelFetch(uv_tex, int2(ca.x, cb.y), 0).xy,
-                                texelFetch(uv_tex, int2(cb.x, cb.y), 0).xy,
-                                fc.x),
-                            fc.y) -
-                        128.0f / 255.0f;
-    const float l = 1.164383f * (y - 16.0f / 255.0f);
-    const float4 m = v.p.w > 1.5f ? float4(1.792741f, 0.213249f, 0.532909f, 2.112402f) :
-                                    float4(1.596027f, 0.391762f, 0.812968f, 2.017232f);
-    const float3 rgb = saturate(float3(
-        l + m.x * cbcr.y, l - m.y * cbcr.x - m.z * cbcr.y, l + m.w * cbcr.x));
-    return float4(rgb, 1.0f) * v.p.y;
-  }
-  if (v.p.z > 0.5f) {
-    const int2 t = int2(clamp(floor(v.uv.xy + (s - R.xy) * k), lo, hi));
-    return texelFetch(rgba_tex, t, 0) * v.p.y;
-  }
-  const float2 t = v.uv.xy + (s - R.xy) * k - 0.5f;
-  const float2 t0 = floor(t), f = t - t0;
-  const int2 a = int2(clamp(t0, lo, hi)), b = int2(clamp(t0 + 1.0f, lo, hi));
-  const float4 top = mix(
-      texelFetch(rgba_tex, int2(a.x, a.y), 0), texelFetch(rgba_tex, int2(b.x, a.y), 0), f.x);
-  const float4 bot = mix(
-      texelFetch(rgba_tex, int2(a.x, b.y), 0), texelFetch(rgba_tex, int2(b.x, b.y), 0), f.x);
-  return mix(top, bot, f.y) * v.p.y;
 }
 
 /* gpu_raster.c shadow_keep: the shape R (corner p.y) faded out (uv.y 0: a menu's smoothstep
@@ -474,89 +320,259 @@ float4 dot_grid(QuadOut v, float2 s)
   return float4(v.c0.rgb * (1.0f - keep), 1.0f - keep);
 }
 
-float4 ps_quad(QuadOut v)
-{
-  const float2 s = v.pos.xy; /* pixel center */
-  const int kind = int(v.p.x);
-  const float4 R = v.rect;
+/** \} */
 
-  if (kind == K_RECT) {
-    const float2 px = s - 0.5f;
-    const float2 lo = max(R.xy, px), hi = min(R.xy + R.zw, px + 1.0f);
-    const float2 cv = saturate(hi - lo);
-    return premul(v.c0, cv.x * cv.y);
+/* -------------------------------------------------------------------- */
+/** \name Resources
+ * \{ */
+
+struct Resources {
+  [[uniform(0)]] const Frame frame;
+  [[sampler(0)]] sampler2D mask_tex;   /* text masks (R8) */
+  [[sampler(1)]] sampler2D rgba_tex;   /* the image atlas or a big image (BGRA8); NV12 luma (R8) */
+  [[sampler(2)]] sampler2D curve_tex;  /* Slug: (p1, p2), (p3, -) per curve (RGBA32F) */
+  [[sampler(3)]] usampler2D band_tex;  /* Slug: band headers (count, at), entries (RG32UI) */
+  [[sampler(4)]] sampler2D mesh_tex;   /* a mesh's texture (RGBA8) */
+  [[sampler(5)]] sampler2D uv_tex;     /* NV12 chroma (RG8) */
+
+  float4 to_clip(float2 xy) const
+  {
+    return float4(xy.x * frame.to_ndc.x - 1.0f, 1.0f - xy.y * frame.to_ndc.y, 0.0f, 1.0f);
   }
-  if (kind == K_WIDGET) {
-    return widget(v, s);
-  }
-  if (kind == K_DOTGRID) {
-    return dot_grid(v, s);
-  }
-  if (kind == K_ELLIPSE) {
-    const float lw = v.p.y;
-    const float2 dd = s - R.xy;
-    float dist;
-    if (abs(R.z - R.w) < 1e-3f) {
-      dist = length(dd) - R.z;
+
+  /* rc: sample position (font units); ppu: pixels per font unit;
+   * bt: band transform (y scale, y offset, x scale, x offset);
+   * at: first band header; nh, nv: band counts. */
+  float slug_coverage(float2 rc, float ppu, float4 bt, uint at, int nh, int nv) const
+  {
+    const int2 bi = clamp(int2(int(rc.y * bt.x + bt.y), int(rc.x * bt.z + bt.w)),
+                          int2(0, 0),
+                          int2(nh - 1, nv - 1));
+
+    float xcov = 0.0f, xwgt = 0.0f;
+    const uint2 hb = texelFetch(band_tex, slug_loc(at + uint(bi.x)), 0).xy;
+    for (uint i = 0u; i < hb.x; i++) {
+      const int2 cl = slug_loc(texelFetch(band_tex, slug_loc(hb.y + i), 0).x);
+      const float4 p12 = texelFetch(curve_tex, cl, 0) - rc.xyxy;
+      const float2 p3 = texelFetch(curve_tex, int2(cl.x + 1, cl.y), 0).xy - rc;
+      if (max(max(p12.x, p12.z), p3.x) * ppu < -0.5f) {
+        break;
+      }
+      const uint code = slug_root_code(p12.y, p12.w, p3.y);
+      if (code != 0u) {
+        const float2 r = slug_solve_h(p12, p3) * ppu;
+        if ((code & 1u) != 0u) {
+          xcov += saturate(r.x + 0.5f);
+          xwgt = max(xwgt, saturate(1.0f - abs(r.x) * 2.0f));
+        }
+        if (code > 1u) {
+          xcov -= saturate(r.y + 0.5f);
+          xwgt = max(xwgt, saturate(1.0f - abs(r.y) * 2.0f));
+        }
+      }
     }
-    else {
-      const float2 n = dd / R.zw;
-      const float k = length(n);
-      const float g = length(n / R.zw);
-      dist = g > 0.0f ? (k - 1.0f) * k / g : -min(R.z, R.w);
+
+    float ycov = 0.0f, ywgt = 0.0f;
+    const uint2 vb = texelFetch(band_tex, slug_loc(at + uint(nh) + uint(bi.y)), 0).xy;
+    for (uint j = 0u; j < vb.x; j++) {
+      const int2 cl = slug_loc(texelFetch(band_tex, slug_loc(vb.y + j), 0).x);
+      const float4 p12 = texelFetch(curve_tex, cl, 0) - rc.xyxy;
+      const float2 p3 = texelFetch(curve_tex, int2(cl.x + 1, cl.y), 0).xy - rc;
+      if (max(max(p12.y, p12.w), p3.y) * ppu < -0.5f) {
+        break;
+      }
+      const uint code = slug_root_code(p12.x, p12.z, p3.x);
+      if (code != 0u) {
+        const float2 r = slug_solve_v(p12, p3) * ppu;
+        if ((code & 1u) != 0u) {
+          ycov -= saturate(r.x + 0.5f);
+          ywgt = max(ywgt, saturate(1.0f - abs(r.x) * 2.0f));
+        }
+        if (code > 1u) {
+          ycov += saturate(r.y + 0.5f);
+          ywgt = max(ywgt, saturate(1.0f - abs(r.y) * 2.0f));
+        }
+      }
     }
-    const float cov = lw > 0.0f ? saturate(lw * 0.5f - abs(dist) + 0.5f) : saturate(0.5f - dist);
-    return premul(v.c0, cov);
+    const float cov = max(abs(xcov * xwgt + ycov * ywgt) / max(xwgt + ywgt, 1.0f / 65536.0f),
+                          min(abs(xcov), abs(ycov)));
+    return saturate(cov);
   }
-  if (kind == K_LINE) {
-    const float2 a = R.xy, vv = R.zw - R.xy;
-    const float2 wv = s - a;
-    const float t = saturate(dot(wv, vv) / dot(vv, vv));
-    const float d = length(wv - vv * t) - v.p.y;
-    return premul(v.c0, saturate(0.5f - d));
+
+  /* uv: the source rect in texels (x, y, w, h) of a premultiplied image; p.y alpha, p.z 1 =
+   * nearest. Bilinear like gpu_raster.c (texel centers at .5), clamped to the source rect so
+   * neighbours never bleed. */
+  float4 image(QuadOut v, float2 s) const
+  {
+    const float4 R = v.rect;
+    const float2 k = v.uv.zw / R.zw;
+    const float2 lo = floor(v.uv.xy), hi = max(lo, ceil(v.uv.xy + v.uv.zw) - 1.0f);
+    if (v.p.w > 0.5f) {
+      /* NV12 video frame (p.w: 1 BT.601, 2 BT.709), as gpu_raster.c raster_nv12: luma bilinear
+       * (or nearest), chroma bilinear at half resolution. */
+      const float2 u = v.uv.xy + (s - R.xy) * k;
+      float y;
+      if (v.p.z > 0.5f) {
+        y = texelFetch(rgba_tex, int2(clamp(floor(u), lo, hi)), 0).r;
+      }
+      else {
+        const float2 t = u - 0.5f, t0 = floor(t), f = t - t0;
+        const int2 a = int2(clamp(t0, lo, hi)), b = int2(clamp(t0 + 1.0f, lo, hi));
+        y = mix(mix(texelFetch(rgba_tex, int2(a.x, a.y), 0).r,
+                    texelFetch(rgba_tex, int2(b.x, a.y), 0).r,
+                    f.x),
+                mix(texelFetch(rgba_tex, int2(a.x, b.y), 0).r,
+                    texelFetch(rgba_tex, int2(b.x, b.y), 0).r,
+                    f.x),
+                f.y);
+      }
+      const float2 tc = u * 0.5f - 0.5f, c0 = floor(tc), fc = tc - c0;
+      const float2 clo = floor(lo * 0.5f), chi = floor(hi * 0.5f);
+      const int2 ca = int2(clamp(c0, clo, chi)), cb = int2(clamp(c0 + 1.0f, clo, chi));
+      const float2 cbcr = mix(mix(texelFetch(uv_tex, int2(ca.x, ca.y), 0).xy,
+                                  texelFetch(uv_tex, int2(cb.x, ca.y), 0).xy,
+                                  fc.x),
+                              mix(texelFetch(uv_tex, int2(ca.x, cb.y), 0).xy,
+                                  texelFetch(uv_tex, int2(cb.x, cb.y), 0).xy,
+                                  fc.x),
+                              fc.y) -
+                          128.0f / 255.0f;
+      const float l = 1.164383f * (y - 16.0f / 255.0f);
+      const float4 m = v.p.w > 1.5f ? float4(1.792741f, 0.213249f, 0.532909f, 2.112402f) :
+                                      float4(1.596027f, 0.391762f, 0.812968f, 2.017232f);
+      const float3 rgb = saturate(float3(
+          l + m.x * cbcr.y, l - m.y * cbcr.x - m.z * cbcr.y, l + m.w * cbcr.x));
+      return float4(rgb, 1.0f) * v.p.y;
+    }
+    if (v.p.z > 0.5f) {
+      const int2 t = int2(clamp(floor(v.uv.xy + (s - R.xy) * k), lo, hi));
+      return texelFetch(rgba_tex, t, 0) * v.p.y;
+    }
+    const float2 t = v.uv.xy + (s - R.xy) * k - 0.5f;
+    const float2 t0 = floor(t), f = t - t0;
+    const int2 a = int2(clamp(t0, lo, hi)), b = int2(clamp(t0 + 1.0f, lo, hi));
+    const float4 top = mix(
+        texelFetch(rgba_tex, int2(a.x, a.y), 0), texelFetch(rgba_tex, int2(b.x, a.y), 0), f.x);
+    const float4 bot = mix(
+        texelFetch(rgba_tex, int2(a.x, b.y), 0), texelFetch(rgba_tex, int2(b.x, b.y), 0), f.x);
+    return mix(top, bot, f.y) * v.p.y;
   }
-  if (kind == K_MASK) {
-    const int2 texel = int2(v.uv.xy) + int2(floor(s) - R.xy);
-    return premul(v.c0, texelFetch(mask_tex, texel, 0).r);
+
+  /* The premultiplied color of an instance at pixel center s. */
+  float4 quad_color(QuadOut v, float2 s) const
+  {
+    const int kind = int(v.p.x);
+    const float4 R = v.rect;
+
+    if (kind == K_RECT) {
+      const float2 px = s - 0.5f;
+      const float2 lo = max(R.xy, px), hi = min(R.xy + R.zw, px + 1.0f);
+      const float2 cv = saturate(hi - lo);
+      return premul(v.c0, cv.x * cv.y);
+    }
+    if (kind == K_WIDGET) {
+      return widget(v, s);
+    }
+    if (kind == K_DOTGRID) {
+      return dot_grid(v, s);
+    }
+    if (kind == K_ELLIPSE) {
+      const float lw = v.p.y;
+      const float2 dd = s - R.xy;
+      float dist;
+      if (abs(R.z - R.w) < 1e-3f) {
+        dist = length(dd) - R.z;
+      }
+      else {
+        const float2 n = dd / R.zw;
+        const float k = length(n);
+        const float g = length(n / R.zw);
+        dist = g > 0.0f ? (k - 1.0f) * k / g : -min(R.z, R.w);
+      }
+      const float cov = lw > 0.0f ? saturate(lw * 0.5f - abs(dist) + 0.5f) : saturate(0.5f - dist);
+      return premul(v.c0, cov);
+    }
+    if (kind == K_LINE) {
+      const float2 a = R.xy, vv = R.zw - R.xy;
+      const float2 wv = s - a;
+      const float t = saturate(dot(wv, vv) / dot(vv, vv));
+      const float d = length(wv - vv * t) - v.p.y;
+      return premul(v.c0, saturate(0.5f - d));
+    }
+    if (kind == K_MASK) {
+      const int2 texel = int2(v.uv.xy) + int2(floor(s) - R.xy);
+      return premul(v.c0, texelFetch(mask_tex, texel, 0).r);
+    }
+    if (kind == K_SLUG) {
+      /* rect: pen x, baseline y, pixels per font unit, italic shear */
+      const float ey = (R.y - s.y) / R.z;
+      const float ex = (s.x - R.x) / R.z - R.w * ey;
+      const float cov = slug_coverage(
+          float2(ex, ey), R.z, v.c1, uint(v.uv.x), int(v.uv.y), int(v.uv.z));
+      /* same lift as the CPU glyph cache (gamma 1/1.45, like GDI's grayscale AA) */
+      return premul(v.c0, pow(cov, 1.0f / 1.45f));
+    }
+    if (kind == K_IMAGE) {
+      return image(v, s);
+    }
+    if (kind == K_SHADOW) {
+      return shadow(v, s);
+    }
+    if (kind == K_GRADIENT) {
+      const float2 uv = saturate((s - R.xy) / R.zw);
+      const float4 left = mix(v.c0, v.c3, uv.y), right = mix(v.c1, v.c2, uv.y);
+      return premul(mix(left, right, uv.x), 1.0f);
+    }
+    if (kind == K_HSV) {
+      const float2 dd = s - R.xy;
+      const float dist = length(dd);
+      const float cov = saturate(R.z - dist + 0.5f);
+      const float hue = atan(dd.x, -dd.y) * 0.15915494309189535f + 0.5f;
+      return premul(float4(hsv_to_rgb(hue, min(dist / R.z, 1.0f), R.w), 1.0f), cov);
+    }
+    if (kind == K_SPHERE) {
+      const float2 n2 = float2(s.x - R.x, -(s.y - R.y)) / R.z;
+      const float d2 = dot(n2, n2);
+      const float cov = saturate((1.0f - sqrt(d2)) * R.z + 0.5f);
+      const float3 n = float3(n2, sqrt(max(0.0f, 1.0f - d2)));
+      const float diff = max(0.0f, dot(n, v.c1.xyz));
+      float spec = max(0.0f, dot(n, v.c2.xyz));
+      spec = pow(spec, 16.0f); /* the software raster squares 2x then takes ^4: ^16 */
+      return premul(float4(v.c0.rgb * (0.12f + 0.88f * diff) + 0.6f * spec, v.c0.a), cov);
+    }
+    return float4(0.0f, 0.0f, 0.0f, 0.0f);
   }
-  if (kind == K_SLUG) {
-    /* rect: pen x, baseline y, pixels per font unit, italic shear */
-    const float ey = (R.y - s.y) / R.z;
-    const float ex = (s.x - R.x) / R.z - R.w * ey;
-    const float cov = slug_coverage(
-        float2(ex, ey), R.z, v.c1, uint(v.uv.x), int(v.uv.y), int(v.uv.z));
-    /* same lift as the CPU glyph cache (gamma 1/1.45, like GDI's grayscale AA) */
-    return premul(v.c0, pow(cov, 1.0f / 1.45f));
-  }
-  if (kind == K_IMAGE) {
-    return image(v, s);
-  }
-  if (kind == K_SHADOW) {
-    return shadow(v, s);
-  }
-  if (kind == K_GRADIENT) {
-    const float2 uv = saturate((s - R.xy) / R.zw);
-    const float4 left = mix(v.c0, v.c3, uv.y), right = mix(v.c1, v.c2, uv.y);
-    return premul(mix(left, right, uv.x), 1.0f);
-  }
-  if (kind == K_HSV) {
-    const float2 dd = s - R.xy;
-    const float dist = length(dd);
-    const float cov = saturate(R.z - dist + 0.5f);
-    const float hue = atan(dd.x, -dd.y) * 0.15915494309189535f + 0.5f;
-    return premul(float4(hsv_to_rgb(hue, min(dist / R.z, 1.0f), R.w), 1.0f), cov);
-  }
-  if (kind == K_SPHERE) {
-    const float2 n2 = float2(s.x - R.x, -(s.y - R.y)) / R.z;
-    const float d2 = dot(n2, n2);
-    const float cov = saturate((1.0f - sqrt(d2)) * R.z + 0.5f);
-    const float3 n = float3(n2, sqrt(max(0.0f, 1.0f - d2)));
-    const float diff = max(0.0f, dot(n, v.c1.xyz));
-    float spec = max(0.0f, dot(n, v.c2.xyz));
-    spec = pow(spec, 16.0f); /* the software raster squares 2x then takes ^4: ^16 */
-    return premul(float4(v.c0.rgb * (0.12f + 0.88f * diff) + 0.6f * spec, v.c0.a), cov);
-  }
-  return float4(0.0f, 0.0f, 0.0f, 0.0f);
+};
+
+/** \} */
+
+/* -------------------------------------------------------------------- */
+/** \name Instanced quads
+ * \{ */
+
+[[vertex]] void quad_vert([[resource_table]] const Resources &srt,
+                          [[vertex_id]] const int vid,
+                          [[in]] const Inst &inst,
+                          [[out]] QuadOut &v_out,
+                          [[position]] float4 &out_pos)
+{
+  const float2 t = float2(float(vid & 1), float(vid >> 1));
+  out_pos = srt.to_clip(mix(inst.bounds.xy, inst.bounds.zw, t));
+  v_out.rect = inst.rect;
+  v_out.c0 = inst.color0;
+  v_out.c1 = inst.color1;
+  v_out.c2 = inst.color2;
+  v_out.c3 = inst.color3;
+  v_out.p = inst.params;
+  v_out.uv = inst.extra;
+}
+
+[[fragment]] void quad_frag([[resource_table]] const Resources &srt,
+                            [[in]] const QuadOut &v,
+                            [[frag_coord]] const float4 frag_co,
+                            [[out]] FragOut &frag_out)
+{
+  frag_out.color = srt.quad_color(v, frag_co.xy);
 }
 
 /** \} */
@@ -565,40 +581,51 @@ float4 ps_quad(QuadOut v)
 /** \name Triangles and meshes
  * \{ */
 
-TriOut vs_tri(TriIn i)
+[[vertex]] void tri_vert([[resource_table]] const Resources &srt,
+                         [[in]] const TriIn &v_in,
+                         [[out]] TriOut &v_out,
+                         [[position]] float4 &out_pos)
 {
-  TriOut o;
-  o.pos = to_clip(i.pos);
-  o.color = i.color;
-  o.clip = i.clip;
-  return o;
+  out_pos = srt.to_clip(v_in.position);
+  v_out.color = v_in.color;
+  v_out.clip = v_in.clip;
 }
 
-float4 ps_tri(TriOut i)
+[[fragment]] void tri_frag([[in]] const TriOut &v_out,
+                           [[frag_coord]] const float4 frag_co,
+                           [[out]] FragOut &frag_out)
 {
-  if (i.pos.x < i.clip.x || i.pos.y < i.clip.y || i.pos.x >= i.clip.z || i.pos.y >= i.clip.w) {
+  const float4 clip = v_out.clip;
+  if (frag_co.x < clip.x || frag_co.y < clip.y || frag_co.x >= clip.z || frag_co.y >= clip.w) {
     gpu_discard_fragment();
   }
-  return premul(i.color, 1.0f);
+  frag_out.color = premul(v_out.color, 1.0f);
 }
 
 /* Textured triangle meshes (BUI_raster_mesh: Dear ImGui's ImDrawList), clipped by the scissor.
  * Output premultiplied, so the shared blend state (ONE, ONE_MINUS_SRC_ALPHA) gives ImGui's
  * SRC_ALPHA, ONE_MINUS_SRC_ALPHA result. */
-MeshOut vs_mesh(MeshIn i)
+[[vertex]] void mesh_vert([[resource_table]] const Resources &srt,
+                          [[in]] const MeshIn &v_in,
+                          [[out]] MeshOut &v_out,
+                          [[position]] float4 &out_pos)
 {
-  MeshOut o;
-  o.pos = to_clip(i.pos);
-  o.uv = i.uv;
-  o.color = i.color;
-  return o;
+  out_pos = srt.to_clip(v_in.position);
+  v_out.uv = v_in.texcoord;
+  v_out.color = v_in.color;
 }
 
-float4 ps_mesh(MeshOut i)
+[[fragment]] void mesh_frag([[resource_table]] const Resources &srt,
+                            [[in]] const MeshOut &v_out,
+                            [[out]] FragOut &frag_out)
 {
-  return premul(i.color * texture(mesh_tex, mesh_smp, i.uv), 1.0f);
+  frag_out.color = premul(v_out.color * texture(srt.mesh_tex, v_out.uv), 1.0f);
 }
 
 /** \} */
 
-BUI_SHADER_END
+}  // namespace bui::ui
+
+PipelineGraphic bui_quad(bui::ui::quad_vert, bui::ui::quad_frag);
+PipelineGraphic bui_tri(bui::ui::tri_vert, bui::ui::tri_frag);
+PipelineGraphic bui_mesh(bui::ui::mesh_vert, bui::ui::mesh_frag);

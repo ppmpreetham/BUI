@@ -1264,7 +1264,8 @@ them (its results are below).
   on macOS** (`gpu/intern/gpu_metal.m`, after Blender's Metal backend) and
   **OpenGL 3.3 core on Linux** (`gpu/intern/gpu_gl.c`). It's modeled on
   Blender's instanced widget drawing: each primitive is one 128-byte instance of a single uber-shader, so a frame
-  is a few instanced draw calls. Text and images are cached in atlases.
+  is a few instanced draw calls. The shader (`gpu/shaders/bui_ui.bsl.hh`) is written in Blender's shader
+  syntax and translated to MSL and HLSL by `gpu/shader_tool`. Text and images are cached in atlases.
   Frames render into a persistent target, so only damaged regions redraw; on
   Windows, a flip-model swap chain presents dirty rectangles. On Linux,
   `libGL`, `libEGL` and `libX11` are loaded at run time (GLX for windows, EGL

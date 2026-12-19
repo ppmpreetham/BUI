@@ -75,19 +75,18 @@ if(WIN32)
   # gpu_raster.c: GDI glyph-run text engine + native window present.
   target_link_libraries(bui_gpu PUBLIC gdi32 user32)
 elseif(APPLE AND BUI_GPU)
-  # GPU renderer: Metal (gpu_metal.m). The uber-shader is compiled at run time from
-  # bui_ui.bsl.hh and its MSL prelude and entry points, embedded here: no Metal compiler (Xcode)
-  # is needed to build.
-  set(_msl_sources
-    ${CMAKE_CURRENT_SOURCE_DIR}/shaders/compat/bui_compat_msl.msl
-    ${CMAKE_CURRENT_SOURCE_DIR}/shaders/bui_ui.bsl.hh
-    ${CMAKE_CURRENT_SOURCE_DIR}/shaders/compat/bui_entry_msl.msl)
+  # GPU renderer: Metal (gpu_metal.m). The uber-shader is translated to MSL by shader_tool at
+  # build time and compiled at run time: no Metal compiler (Xcode) is needed to build.
+  add_executable(bui_shader_tool shader_tool/shader_tool.cc)
+  set(_msl_prelude ${CMAKE_CURRENT_SOURCE_DIR}/shaders/compat/bui_compat_msl.msl)
+  set(_msl_source ${CMAKE_CURRENT_SOURCE_DIR}/shaders/bui_ui.bsl.hh)
   set(_msl_header ${CMAKE_CURRENT_BINARY_DIR}/shaders/bui_ui_msl.h)
   add_custom_command(OUTPUT ${_msl_header}
-    COMMAND ${CMAKE_COMMAND} "-DSOURCES=${_msl_sources}" -DNAME=bui_ui_msl -DOUT=${_msl_header}
-            -P ${CMAKE_CURRENT_SOURCE_DIR}/shaders/embed.cmake
-    DEPENDS ${_msl_sources} ${CMAKE_CURRENT_SOURCE_DIR}/shaders/embed.cmake
-    COMMENT "Embedding the Metal shaders"
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_BINARY_DIR}/shaders
+    COMMAND bui_shader_tool --msl --prelude ${_msl_prelude} --embed bui_ui_msl
+            -o ${_msl_header} ${_msl_source}
+    DEPENDS bui_shader_tool ${_msl_prelude} ${_msl_source}
+    COMMENT "Translating the Metal shaders"
     VERBATIM)
   target_sources(bui_gpu PRIVATE intern/gpu_metal.m ${_msl_header})
   set_source_files_properties(intern/gpu_metal.m PROPERTIES COMPILE_OPTIONS "-fno-objc-arc")

@@ -109,8 +109,8 @@ The kit itself draws through `GPU_raster.h`:
   Direct3D 12 opt-in, `gpu_d3d12.c`) and Metal on macOS (`gpu/intern/gpu_metal.m`,
   after Blender's Metal backend), all three on the shared core in
   `gpu_device.c` and one shader source, `gpu/shaders/bui_ui.bsl.hh` (Blender's
-  shared shader syntax, with an HLSL and an MSL prelude in `gpu/shaders/compat/`;
-  Metal compiles it at run time); and OpenGL 3.3 core on Linux
+  shader syntax, translated to MSL and HLSL by `gpu/shader_tool`; Metal
+  compiles it at run time); and OpenGL 3.3 core on Linux
   (`gpu/intern/gpu_gl.c`: the same instances, atlases and Slug textures, the
   uber-shader translated to GLSL, GLX on the X11 window or EGL offscreen,
   libGL loaded at run time). Opt-in with `BUI_GPU=1`, `BUI_gpu_set_default`,
@@ -147,7 +147,7 @@ Textured triangle meshes (`BUI_raster_mesh`, what Dear ImGui emits) are the
 one non-analytic primitive: indexed vertices with UV and color sampling a
 `BUI_texture_*` texture. The software raster fills them with a fixed-point
 top-left rule and bilinear sampling; the GPU paths draw them indexed with a
-scissor (`vs_mesh`/`ps_mesh` in `bui_ui.bsl.hh`, the GLSL twin in `gpu_gl.c`),
+scissor (`mesh_vert`/`mesh_frag` in `bui_ui.bsl.hh`, the GLSL twin in `gpu_gl.c`),
 uploading each texture once and then only its logged update rectangles.
 
 In GPU mode the same `BUI_raster_*` calls record one 128-byte instance per

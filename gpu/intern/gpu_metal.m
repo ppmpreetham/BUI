@@ -52,7 +52,7 @@
 #  define SCRATCH_INITIAL ((size_t)1 << 20)
 #  define SCRATCH_ALIGN 256 /* mtl_memory.mm allocate_range_aligned */
 
-/* bui_entry_msl.msl: vertex data in buffer 0, uniform slot n in buffer 1 + n */
+/* shader_tool's MSL entry points: vertex data in buffer 0, uniform n in buffer 1 + n */
 #  define VERTEX_BUFFER 0
 #  define FRAME_BUFFER 1
 
@@ -259,7 +259,7 @@ static id<MTLRenderPipelineState> pipeline(id<MTLDevice> dev, id<MTLLibrary> lib
   return pso;
 }
 
-/* Vertex layouts by batch kind in buffer VERTEX_BUFFER (the BUI_ATTR locations of
+/* Vertex layouts by batch kind in buffer VERTEX_BUFFER (the [[attribute(n)]] locations of
  * bui_ui.bsl.hh), as gpu_dx.c's input layouts. */
 typedef struct VertexAttr {
   MTLVertexFormat format;
@@ -351,9 +351,9 @@ static int mtl_init(BuiGpu *g)
       [blit release];
       return bui_gpu_fail("Metal shaders", 0);
     }
-    static const char *const stages[3][2] = {{"bui_vs_quad", "bui_ps_quad"},
-                                             {"bui_vs_tri", "bui_ps_tri"},
-                                             {"bui_vs_mesh", "bui_ps_mesh"}};
+    static const char *const stages[3][2] = {{"bui_quad_vert", "bui_quad_frag"},
+                                             {"bui_tri_vert", "bui_tri_frag"},
+                                             {"bui_mesh_vert", "bui_mesh_frag"}};
     for (int k = 0; k < 3; k++) {
       m->pso[k] = pipeline(m->dev, lib, stages[k][0], stages[k][1],
                            vertex_layout((BuiGpuBatchKind)k), 1);

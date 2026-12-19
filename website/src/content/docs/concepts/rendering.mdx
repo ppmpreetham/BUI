@@ -92,7 +92,7 @@ The **GPU renderer** uses Direct3D 11 on Windows (`gpu_d3d11.c`), or Direct3D 12
 - **Damage still counts.** Frames render into a persistent target, so only damaged regions are redrawn. On Windows, presentation uses a flip-model swap chain with dirty rectangles, so the system compositor only recomposes what changed.
 - **No waiting at startup.** The device is created on a worker thread, on every backend. The first frames are drawn on the CPU and the switch happens a few frames in. A lost device falls back to the CPU.
 - **No GL needed to build.** On Linux, `libGL`, `libEGL` and `libX11` are loaded when first used, never linked. Windows get a GLX context on the same X11 connection as the window; offscreen rendering (tests, screenshots) uses EGL, then a GLX pbuffer.
-- **No shader compiler needed.** The shader is one source, `gpu/shaders/bui_ui.bsl.hh`, in Blender's shared shader syntax. Direct3D gets it as precompiled bytecode, Metal compiles it at run time (no Xcode needed to build), and the OpenGL side carries its GLSL translation in the source.
+- **No shader compiler needed.** The shader is one source, `gpu/shaders/bui_ui.bsl.hh`, in Blender's shader syntax, which `gpu/shader_tool` translates to MSL and HLSL. Direct3D gets it as precompiled bytecode, Metal compiles it at run time (no Xcode needed to build), and the OpenGL side carries its GLSL translation in the source.
 
 **Textured meshes** are the one primitive that isn't a shape: indexed triangles with texture coordinates and colors. Dear ImGui draws everything this way. Both renderers support them, so ImGui runs on either.
 

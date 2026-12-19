@@ -850,7 +850,7 @@ static const char *const k_fs_tri =
 
 /* textured meshes (BUI_raster_mesh: Dear ImGui's ImDrawList): position,
  * texture coordinates, RGBA8 color; clipped by the scissor; premultiplied
- * output for the shared ONE, ONE_MINUS_SRC_ALPHA blend (bui_ui.bsl.hh ps_mesh) */
+ * output for the shared ONE, ONE_MINUS_SRC_ALPHA blend (bui_ui.bsl.hh mesh_frag) */
 static const char *const k_vs_mesh =
     "#version 330 core\n"
     "uniform vec2 to_ndc;\n"
