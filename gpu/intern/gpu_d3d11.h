@@ -57,8 +57,8 @@ void bui_gpu_free(BuiGpu *g);
 /* The API the (ready) device runs on. */
 BuiGpuApi bui_gpu_api_of(const BuiGpu *g);
 /* 1 once the device is ready, -1 when creation failed, 0 while pending (never 0 with `wait`).
- * A ready device that only reports failures later (Metal) goes to 0 while presented frames run on
- * it and to -1 when one failed. */
+ * A ready device that only reports failures later (Metal) is 2 while submitted work runs on it
+ * (the setup's included) and -1 once some failed. */
 int bui_gpu_state(BuiGpu *g, int wait);
 
 void bui_gpu_begin(BuiGpu *g, int w, int h);

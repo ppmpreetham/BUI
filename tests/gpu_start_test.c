@@ -59,7 +59,31 @@ static void quit_on_timer(void *data, BKWindow *win, int id)
   BK_window_quit();
 }
 
-static int idle_window_switch(void)
+typedef struct IdleRun {
+  int seen_gpu; /* the window drew on the GPU during this run */
+  int quit;     /* the timer that ends the run */
+} IdleRun;
+
+/* Samples the renderer every loop turn until the GPU shows up: timers run before the turn's GPU
+ * poll, which is where a lost device is dropped, so a GPU frame is never missed. */
+static void watch_gpu(void *data, BKWindow *win, int id)
+{
+  IdleRun *run = (IdleRun *)data;
+  if (id == run->quit) {
+    BK_window_quit();
+  }
+  else if (BK_window_gpu(win)) {
+    run->seen_gpu = 1;
+    run->quit = BK_window_timer(win, 500); /* time for a failure to come back */
+  }
+  else {
+    BK_window_timer(win, 0);
+  }
+}
+
+/* An idle window (no input, no animation) asking for the GPU. Returns -1 when it could not be
+ * made, else whether it still draws on the GPU at the end; *r_seen: whether it ever did. */
+static int idle_window_run(int *r_seen)
 {
   BKNode *root = BK_node_new("column");
   BKContext *ctx = BK_context_new(root);
@@ -67,29 +91,42 @@ static int idle_window_switch(void)
   if (!win) {
     BK_context_free(ctx);
     BK_node_free(root);
-    return FAIL;
+    return -1;
   }
-  BKWindowCallbacks cb = {NULL, quit_on_timer, NULL, NULL};
+  IdleRun run = {0, 0};
+  BKWindowCallbacks cb = {&run, watch_gpu, NULL, NULL};
   BK_window_set_callbacks(win, &cb);
   BK_window_set_gpu(win, 1);
   BK_window_show(win);
-  BK_window_timer(win, 2000); /* no input and no animation until then */
+  run.quit = BK_window_timer(win, 2000); /* the GPU never came */
+  BK_window_timer(win, 0);
   BK_window_run();
   const int gpu = BK_window_gpu(win);
-  printf("idle window: gpu %d\n", gpu);
   BK_window_free(win);
   BK_context_free(ctx);
   BK_node_free(root);
-  return gpu ? PASS : FAIL;
+  *r_seen = run.seen_gpu;
+  return gpu;
+}
+
+static int idle_window_switch(void)
+{
+  int seen;
+  const int gpu = idle_window_run(&seen);
+  printf("idle window: gpu %d, seen %d\n", gpu, seen);
+  return gpu == 1 && seen ? PASS : FAIL;
 }
 
 #ifdef __APPLE__
+/* Passes only when this run reached the GPU and then fell back to the CPU raster. */
 static int idle_window_lost(void)
 {
   setenv("BUI_GPU_LOSE_DEVICE", "2", 1);
-  const int on_gpu = idle_window_switch() == PASS;
+  int seen;
+  const int gpu = idle_window_run(&seen);
   unsetenv("BUI_GPU_LOSE_DEVICE");
-  return on_gpu ? FAIL : PASS;
+  printf("idle window, lost GPU: gpu %d, seen %d\n", gpu, seen);
+  return gpu == 0 && seen ? PASS : FAIL;
 }
 #endif
 

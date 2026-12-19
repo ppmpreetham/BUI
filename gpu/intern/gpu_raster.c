@@ -441,8 +441,7 @@ static void gpu_drop(BuiRaster *r)
 {
   bui_gpu_free(r->gpu);
   r->gpu = NULL;
-  r->pix = r->prev = NULL;
-  raster_alloc(r, r->w, r->h);
+  raster_alloc(r, r->w, r->h); /* frees a readback buffer (BUI_raster_pixels) */
   r->gpu_switched = 1;
 }
 

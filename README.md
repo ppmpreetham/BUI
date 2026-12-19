@@ -1274,9 +1274,10 @@ them (its results are below).
   platform the device starts on a worker thread, and the first frames draw on
   the CPU.
 
-The shaders evaluate the software raster's formulas: the parity test finds 10
-of 172,800 pixels that differ by more than 3/255, on both backends (Metal: 10 of
-211,200, pixels whose centre lies exactly on a triangle's edge).
+The shaders evaluate the software raster's formulas: in the parity test's
+480x440 frame, 10 of 211,200 pixels differ by more than 3/255 on Metal (pixels
+whose centre lies exactly on a triangle's edge). Direct3D was last measured
+before the frame grew a mesh band: 10 of 172,800.
 
 Turn the GPU on:
 
@@ -1804,8 +1805,8 @@ The GPU renderer is off by default. Turn it on with
 - Frames render into a persistent target, so only damaged regions redraw.
 - On Windows, presentation uses a flip-model swap chain with dirty rects.
 
-Its shaders evaluate the software raster's formulas: the parity test finds 10
-of 172,800 pixels that differ by more than 3/255, on both backends.
+Its shaders evaluate the software raster's formulas: in the parity test's
+480x440 frame, 10 of 211,200 pixels differ by more than 3/255 (Metal).
 
 gpui-fast's heavy-scene frame rate varies between sessions on this laptop
 (30–60 fps), so compare within one session. Method, raw data and how to rerun:
@@ -2280,7 +2281,7 @@ ship. The tables below have the details.
 | Go                 | `bindings/go`: the kit over cgo (nodes, contexts, windows, menus, canvas, trees, themes) and MyGo-style views (`ui.Column(c).Children(...)`, controls bound to pointers, `Clicked` / `Changed`, keys, rows and columns, a headless `Tester`) |
 | Ruby               | `bindings/ruby`: the `blenderui` gem, a C extension over the kit (nodes, properties, events, menus, trees, canvas, images, themes, native windows and the loop, with other threads running while it waits), `BUI::Builder` blocks, headless tests, checked with AddressSanitizer |
 | C#                 | `bindings/csharp`: the `Bui` assembly over every `BK_*` function (generated from `BUI_kit.h`), with `Node`, `Frame`, `Button`, `Label`, `Panel`, `Canvas`, `Context`, `Window` and `Raster`; headless tests on Windows, Linux and macOS. Partial: components cover the common widgets |
-| Rendering          | Software raster (parallel, damage-tracked), GPU renderer (Direct3D 11 or 12 on Windows, OpenGL 3.3 on Linux), textured meshes, portable text engine (FreeType, as in Blender)                                                                                                                                                                                                                                                                                                                                                         |
+| Rendering          | Software raster (parallel, damage-tracked), GPU renderer (Direct3D 11 or 12 on Windows, Metal on macOS, OpenGL 3.3 on Linux), textured meshes, portable text engine (FreeType, as in Blender)                                                                                                                                                                                                                                                                                                                                         |
 | JavaScript / React | `@blender-ui/native`: a DOM-like API over napi-rs, with its own UI thread, only changes crossing the boundary, vsync-paced `requestAnimationFrame` and signals. `@blender-ui/react`: a React 19.3 renderer whose hooks (`useState`, `useMemo`, `useEffect` ...) hold signals that update nodes without re-renders. Both on Node.js and Bun, with headless testing. `bui build` makes standalone executables: about 7 MB with the embedded QuickJS runtime, or Bun's with `--bun` ([guide](docs/javascript.md))                  |
 | Packaging          | [`blenderui` on PyPI](https://pypi.org/project/blenderui/), with a CI workflow for wheels on all platforms (Linux wheels with the native X11 host); [`blenderui` on crates.io](https://crates.io/crates/blenderui); [`@blender-ui/react`](https://www.npmjs.com/package/@blender-ui/react) and [`@blender-ui/native`](https://www.npmjs.com/package/@blender-ui/native) on npm                                                                                                                                                  |
 | Docs               | The website, [bui.preetham.top](https://bui.preetham.top)                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |

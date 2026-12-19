@@ -61,8 +61,8 @@ struct BuiGpuTex {
   int bpp; /* bytes per texel */
 };
 
-/* One frame's upload memory: reused MTL_NUM_SAFE_FRAMES frames later, once the command buffer
- * that read it has completed. */
+/* One frame's upload memory: reused MTL_NUM_SAFE_FRAMES frames later if the command buffer that
+ * read it has completed, else left to that command buffer and replaced. */
 typedef struct Scratch {
   id<MTLBuffer> buf; /* shared storage */
   size_t used;
@@ -478,7 +478,9 @@ static void commit(Mtl *m, id<MTLCommandBuffer> cmd, int drawable, int fail)
   [cmd commit];
 }
 
-/* This frame's command buffer, begun on first use. */
+/* This frame's command buffer, begun on first use. It retains what is encoded into it until it
+ * completes, so resources are released at once. Blender's MTLSafeFreeList guards its reuse pools;
+ * only the scratch ring is pooled here. */
 static id<MTLCommandBuffer> frame_cmd(Mtl *m)
 {
   if (!m->cmd) {
@@ -488,8 +490,8 @@ static id<MTLCommandBuffer> frame_cmd(Mtl *m)
 }
 
 /* Ends this frame's command buffer: committed, and its scratch buffer kept until it completes.
- * The next frame takes the next scratch buffer, waiting for the frame that last used it (only
- * when more than MTL_NUM_SAFE_FRAMES are still on the GPU). */
+ * The next frame takes the next scratch buffer, or a new one if that is still on the GPU: Blender
+ * relies on present's drawable limit there, which unpresented frames (offscreen, readback) lack. */
 static id<MTLCommandBuffer> frame_commit(Mtl *m)
 {
   end_encoders(m);
@@ -504,10 +506,10 @@ static id<MTLCommandBuffer> frame_commit(Mtl *m)
   s->reader = cmd; /* takes the reference */
   m->cur = (m->cur + 1) % MTL_NUM_SAFE_FRAMES;
   s = &m->ring[m->cur];
-  if (s->reader) {
-    [s->reader waitUntilCompleted];
-    RELEASE(s->reader);
+  if (s->reader && s->reader.status < MTLCommandBufferStatusCompleted) {
+    RELEASE(s->buf);
   }
+  RELEASE(s->reader);
   s->used = 0;
   return cmd;
 }
@@ -593,6 +595,7 @@ static int mtl_tex_update(BuiGpu *g, BuiGpuTex *t, int x, int y, int w, int h, c
     const Span sp = scratch(m, row * h);
     id<MTLBlitCommandEncoder> blit = sp.ptr ? blit_encoder(m) : nil;
     if (!blit) {
+      device_lose(m); /* other rects of this texture may already be updated */
       return 0;
     }
     for (int r = 0; r < h; r++) {
@@ -1015,7 +1018,7 @@ static int mtl_state(BuiGpu *g)
   }
   /* read before `lost`: a handler sets that first */
   const int running = __atomic_load_n(&m->running, __ATOMIC_ACQUIRE);
-  return __atomic_load_n(&m->lost, __ATOMIC_ACQUIRE) ? -1 : running == 0;
+  return __atomic_load_n(&m->lost, __ATOMIC_ACQUIRE) ? -1 : running == 0 ? 1 : 2;
 }
 
 /** \} */
