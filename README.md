@@ -1175,7 +1175,8 @@ Blender-widgets build, and every C kit widget.
   ranks your recent picks first.
 - **Undo everywhere.** Ctrl+Z and Ctrl+Shift+Z work on every UI edit, and
   inside a text field while you type. A burst of typing or a multi-field drag
-  is one step.
+  is one step. Setting a text area's `value` from code while handling input
+  records one step only when the text changes; setting the same text adds none.
 - **Float precision** follows Blender: small values show the decimals they
   need.
 - **Tooltips** appear after Blender's half-second delay.

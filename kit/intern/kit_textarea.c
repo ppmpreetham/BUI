@@ -85,14 +85,43 @@ static float ta_font_begin(const BKNode *n)
   return saved;
 }
 
+/* Grow the line index without losing the old blocks if either allocation fails. */
+static bool ta_lines_reserve(TAData *t, int need)
+{
+  if (need <= t->caplines) {
+    return true;
+  }
+  int cap = t->caplines ? t->caplines : 64;
+  while (cap < need) {
+    if (cap > 0x3fffffff) {
+      return false;
+    }
+    cap *= 2;
+  }
+  int *lines = (int *)realloc(t->lines, sizeof(int) * (size_t)cap);
+  if (!lines) {
+    return false; /* keep the old blocks */
+  }
+  t->lines = lines; /* old contents are preserved by realloc; caplines still covers them */
+  uchar *soft = (uchar *)realloc(t->soft, (size_t)cap);
+  if (!soft) {
+    return false; /* keep the old soft block and caplines */
+  }
+  t->soft = soft;
+  t->caplines = cap;
+  return true;
+}
+
 /* The text as visual lines: one per '\n'-separated line, and for wrap_px > 0 each of those broken
  * where it passes wrap_px (after the last space that fits, else inside the word). With store, the
- * line starts (and whether each continues the line before) are kept. Returns the line count. */
-static int ta_split(BKNode *n, TAData *t, int wrap_px, bool store)
+ * line starts (and whether each continues the line before) are kept. Returns false if the line index
+ * could not grow; *r_count is otherwise the line count. */
+static bool ta_split(BKNode *n, TAData *t, int wrap_px, bool store, int *r_count)
 {
   const float saved = ta_font_begin(n);
   int count = 0;
   int a = 0;
+  bool ok = true;
   for (;;) {
     int b = a;
     while (b < t->len && t->text[b] != '\n') {
@@ -117,10 +146,9 @@ static int ta_split(BKNode *n, TAData *t, int wrap_px, bool store)
         end = (i < b && after_space > start) ? after_space : i;
       }
       if (store) {
-        if (count == t->caplines) {
-          t->caplines = t->caplines ? t->caplines * 2 : 64;
-          t->lines = (int *)realloc(t->lines, sizeof(int) * (size_t)t->caplines);
-          t->soft = (uchar *)realloc(t->soft, (size_t)t->caplines);
+        if (!ta_lines_reserve(t, count + 1)) {
+          ok = false;
+          goto done;
         }
         t->lines[count] = start;
         t->soft[count] = start != a;
@@ -136,8 +164,12 @@ static int ta_split(BKNode *n, TAData *t, int wrap_px, bool store)
     }
     a = b + 1;
   }
+done:
   bk_text_scale = saved;
-  return count;
+  if (r_count) {
+    *r_count = count;
+  }
+  return ok;
 }
 
 /* Whether long lines break at the width: a growing field's do, and the browser look's do unless
@@ -167,17 +199,38 @@ static int ta_bar_pad(void)
   return BK_MAX(1, bk_iround(bk_hpx(2.0f)));
 }
 
-static void ta_reindex(BKNode *n)
+static bool ta_reindex(BKNode *n)
 {
   TAData *t = TAR(n);
   const int wrap = ta_wrap_px(n, n->w);
+  int count = 0;
+  if (!ta_split(n, t, wrap, true, &count)) {
+    goto failed;
+  }
+  if (wrap > 0 && n->h > 0 && count > visible_lines(n)) {
+    /* the scroller takes its width from the text */
+    if (!ta_split(n, t, BK_MAX(1, wrap - ta_bar_w() - ta_bar_pad()), true, &count)) {
+      goto failed;
+    }
+  }
   t->wrapped_px = wrap;
   t->wrapped_h = n->h;
-  t->nlines = ta_split(n, t, wrap, true);
-  if (wrap > 0 && n->h > 0 && t->nlines > visible_lines(n)) {
-    /* the scroller takes its width from the text */
-    t->nlines = ta_split(n, t, BK_MAX(1, wrap - ta_bar_w() - ta_bar_pad()), true);
+  t->nlines = count;
+  return true;
+
+failed:
+  /* Keep drawing/input safe without the full line index; wrapped_px = -1 asks ta_sync to retry. */
+  t->wrapped_px = -1;
+  t->wrapped_h = -1;
+  if (t->lines && t->soft && t->caplines > 0) {
+    t->lines[0] = 0;
+    t->soft[0] = 0;
+    t->nlines = 1;
   }
+  else {
+    t->nlines = 0;
+  }
+  return false;
 }
 
 /* The data, with the lines wrapped for the node's current width (and look: "html" can come later). */
@@ -252,12 +305,26 @@ static void ta_changed(BKNode *n)
   bk_emit(n, BK_EV_CHANGE, NULL, TA(n)->caret, 0);
 }
 
-static void ta_insert_raw(TAData *t, int off, const char *s)
+static bool ta_reserve(TAData *t, int need)
+{
+  if (need <= t->cap) {
+    return true;
+  }
+  const int cap = need + 64;
+  char *p = (char *)realloc(t->text, (size_t)cap);
+  if (!p) {
+    return false; /* keep the old buffer and length intact */
+  }
+  t->text = p;
+  t->cap = cap;
+  return true;
+}
+
+static bool ta_insert_raw(TAData *t, int off, const char *s)
 {
   const int n = (int)strlen(s);
-  if (t->len + n + 1 > t->cap) {
-    t->cap = t->len + n + 64;
-    t->text = (char *)realloc(t->text, (size_t)t->cap);
+  if (!ta_reserve(t, t->len + n + 1)) {
+    return false;
   }
   off = BK_CLAMP(off, 0, t->len);
   memmove(t->text + off + n, t->text + off, (size_t)(t->len - off + 1));
@@ -272,6 +339,7 @@ static void ta_insert_raw(TAData *t, int off, const char *s)
       t->spans[i].end += n;
     }
   }
+  return true;
 }
 
 static void ta_delete_raw(TAData *t, int a, int b)
@@ -290,9 +358,12 @@ static void ta_delete_raw(TAData *t, int a, int b)
 void BK_textarea_insert(BKNode *n, int off, const char *text)
 {
   TAData *t = TA(n);
-  ta_insert_raw(t, off, text ? text : "");
+  const char *s = text ? text : "";
+  if (!ta_insert_raw(t, off, s)) {
+    return;
+  }
   if (t->caret >= off) {
-    t->caret += (int)strlen(text ? text : "");
+    t->caret += (int)strlen(s);
   }
   t->anchor = -1;
   ta_reindex(n);
@@ -386,13 +457,51 @@ void BK_textarea_see(BKNode *n, int off)
   bk_invalidate(n);
 }
 
+/* How many visual-line slots a prospective value needs at the node's current size. */
+static int ta_line_need(BKNode *n, TAData *t, const char *next, int next_len)
+{
+  const int wrap = ta_wrap_px(n, n->w);
+  char *old_text = t->text;
+  const int old_len = t->len;
+  t->text = (char *)next;
+  t->len = next_len;
+  int count = 0;
+  ta_split(n, t, wrap, false, &count);
+  if (wrap > 0 && n->h > 0 && count > visible_lines(n)) {
+    ta_split(n, t, BK_MAX(1, wrap - ta_bar_w() - ta_bar_pad()), false, &count);
+  }
+  t->text = old_text;
+  t->len = old_len;
+  return count;
+}
+
 /* Set/get the whole text through the generic "value" property. */
 int bk_textarea_set_text(BKNode *n, const char *s)
 {
   TAData *t = TA(n);
+  const char *src = s ? s : "";
+  const int next_len = (int)strlen(src);
+  /* "s" may alias t->text (e.g. BK_get_str); copy before the old buffer is cleared. */
+  char *next = (char *)malloc((size_t)next_len + 1);
+  if (!next) {
+    return 0; /* keep the old text and cursor intact */
+  }
+  memcpy(next, src, (size_t)next_len + 1);
+  const int need_lines = ta_line_need(n, t, next, next_len);
+  if (!ta_reserve(t, next_len + 1) || !ta_lines_reserve(t, need_lines)) {
+    free(next);
+    return 0; /* keep the old text, line index and cursor intact */
+  }
+  if (t->len != next_len || memcmp(t->text ? t->text : "", next, t->len) != 0) {
+    bk_undo_record(n, 3);
+  }
   ta_delete_raw(t, 0, t->len);
   t->nspans = 0;
-  ta_insert_raw(t, 0, s ? s : "");
+  const bool inserted = ta_insert_raw(t, 0, next);
+  free(next);
+  if (!inserted) {
+    return 0; /* capacity was reserved above; defensive */
+  }
   t->caret = BK_MIN(t->caret, t->len);
   t->anchor = -1;
   ta_reindex(n);
@@ -628,12 +737,24 @@ static int ta_key(BKNode *n, BKEvent *e)
   else if (ctrl && bk_keysym_is(ks, "v")) {
     char *clip = bk_clipboard_get(ctx);
     if (clip) {
+      const int add = (int)strlen(clip);
+      const int removed = sel ? b - a : 0;
+      if (!ta_reserve(t, t->len - removed + add + 1)) {
+        free(clip);
+        return 1; /* out of memory: leave text, selection, history and scroll unchanged */
+      }
       bk_undo_record(n, 1);
-      delete_selection(n);
-      ta_insert_raw(t, t->caret, clip);
-      t->caret += (int)strlen(clip);
-      free(clip);
+      if (sel) {
+        ta_delete_raw(t, a, b);
+        t->caret = a;
+        t->anchor = -1;
+      }
+      if (ta_insert_raw(t, t->caret, clip)) {
+        t->caret += add;
+      }
+      t->anchor = -1;
       edited = true;
+      free(clip);
     }
   }
   else if (bk_keysym_is(ks, "Left") || bk_keysym_is(ks, "Right")) {
@@ -688,10 +809,19 @@ static int ta_key(BKNode *n, BKEvent *e)
     const char *ins = bk_keysym_is(ks, "Tab") ? "    " :
                       (bk_keysym_is(ks, "Return") || bk_keysym_is(ks, "KP_Enter")) ? "\n" :
                                                                                      e->text;
+    const int add = (int)strlen(ins);
+    const int removed = sel ? b - a : 0;
+    if (!ta_reserve(t, t->len - removed + add + 1)) {
+      return 1; /* out of memory: leave text, selection and undo history unchanged */
+    }
     bk_undo_record(n, 1);
-    delete_selection(n);
-    ta_insert_raw(t, t->caret, ins);
-    t->caret += (int)strlen(ins);
+    if (sel) {
+      ta_delete_raw(t, a, b);
+      t->caret = a;
+    }
+    if (ta_insert_raw(t, t->caret, ins)) {
+      t->caret += add;
+    }
     t->anchor = -1;
     edited = true;
   }
@@ -799,7 +929,9 @@ bool bk_textarea_html_measure(BKNode *n, int *rw, int *rh)
   TAData *t = TAR(n);
   int rows = t->rows_set ? BK_MAX(1, n->rows) : 2;
   if (t->grow && t->measure_w > 0) { /* field-sizing: content, for the width the layout asks about */
-    rows = BK_MAX(rows, ta_split(n, t, ta_wrap_px(n, t->measure_w), false));
+    int count = 0;
+    ta_split(n, t, ta_wrap_px(n, t->measure_w), false, &count);
+    rows = BK_MAX(rows, count);
   }
   *rw = bk_iround(bk_hpx(182.0f));
   const int ins = ta_ins(n, 0) + ta_ins(n, 2), lh = ta_line_h(n);
