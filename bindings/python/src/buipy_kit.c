@@ -2990,7 +2990,12 @@ static PyObject *kitwin_pixel(KitWindowObject *self, PyObject *args)
     PyErr_SetString(PyExc_IndexError, "pixel out of range");
     return NULL;
   }
-  const uint32_t p = BUI_raster_pixels(r)[(size_t)y * w + x];
+  const uint32_t *pixels = BUI_raster_pixels(r);
+  if (!pixels) {
+    PyErr_SetString(PyExc_RuntimeError, "the frame could not be read back from the GPU");
+    return NULL;
+  }
+  const uint32_t p = pixels[(size_t)y * w + x];
   return Py_BuildValue("(iii)", (int)((p >> 16) & 255), (int)((p >> 8) & 255), (int)(p & 255));
 }
 

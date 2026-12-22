@@ -74,6 +74,7 @@ static void watch_gpu(void *data, BKWindow *win, int id)
   }
   else if (BK_window_gpu(win)) {
     run->seen_gpu = 1;
+    BK_window_cancel_timer(win, run->quit);
     run->quit = BK_window_timer(win, 500); /* time for a failure to come back */
   }
   else {
@@ -85,6 +86,7 @@ static void watch_gpu(void *data, BKWindow *win, int id)
  * made, else whether it still draws on the GPU at the end; *r_seen: whether it ever did. */
 static int idle_window_run(int *r_seen)
 {
+  *r_seen = 0;
   BKNode *root = BK_node_new("column");
   BKContext *ctx = BK_context_new(root);
   BKWindow *win = BK_window_new(ctx, "BUI GPU idle switch", 320, 200);

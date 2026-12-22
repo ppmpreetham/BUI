@@ -51,6 +51,7 @@ void BUI_raster_end_frame(BuiRaster *r);
 
 int BUI_raster_width(const BuiRaster *r);
 int BUI_raster_height(const BuiRaster *r);
+/* The frame, row by row. NULL when a GPU frame could not be read back (a lost device). */
 const uint32_t *BUI_raster_pixels(const BuiRaster *r);
 
 /* Damage from the last end_frame as {x, y, w, h} rects; returns the count. */

@@ -1,10 +1,16 @@
 #!/bin/sh
 # Translates bui_ui.bsl.hh to HLSL (gpu/shader_tool) and compiles it with fxc into
 # ../intern/gpu_d3d11_shaders.h (checked in, so builds need no shader compiler).
-# FXC: path to fxc.exe (Windows SDK). SHADER_TOOL: a built shader_tool (the CMake target
-# bui_shader_tool); without it, it is built with $CXX. Metal translates the same source at build
-# time and compiles it at run time.
+# FXC: path to fxc.exe (Windows SDK). SHADER_TOOL: a built shader_tool, relative to the current
+# directory or found in PATH; without it, $CXX (default c++) builds one. CMake has the tool as a
+# target (bui_shader_tool) on macOS only; on Windows, leave SHADER_TOOL unset or build it first:
+#   c++ -std=c++20 -o shader_tool gpu/shader_tool/shader_tool.cc
+# Metal translates the same source at build time and compiles it at run time.
 set -e
+case $SHADER_TOOL in
+  /* | ?:*) ;;
+  */*) SHADER_TOOL=$PWD/$SHADER_TOOL ;;
+esac
 cd "$(dirname "$0")"
 FXC=${FXC:-"C:/Program Files (x86)/Windows Kits/10/bin/10.0.19041.0/x64/fxc.exe"}
 OUT=../intern/gpu_d3d11_shaders.h

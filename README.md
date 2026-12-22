@@ -1292,7 +1292,8 @@ Turn the GPU on:
 
 `BUI_GPU=1` overrides the app-wide setting in code; `BUI_GPU=0` turns the
 app-wide defaults off, but a window that asks for the GPU itself still gets
-it. Where no device can start, BUI quietly stays on the CPU
+it, except on Linux's Wayland host, which is CPU only
+(`BUI_WINDOW_BACKEND=x11` avoids it). Where no device can start, BUI quietly stays on the CPU
 (`BUI_GPU_DEBUG=1` says why).
 
 **Which one?** A tool window, form or settings panel: the CPU (lightest on

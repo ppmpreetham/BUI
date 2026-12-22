@@ -1000,7 +1000,10 @@ static int mtl_read(BuiGpu *g, uint32_t *dst, int w, int h)
       destinationBytesPerImage:row * h];
     id<MTLCommandBuffer> cmd = frame_commit(m);
     [cmd waitUntilCompleted];
-    if (cmd.status == MTLCommandBufferStatusCompleted) {
+    /* `lost`: the copy may be fine, but the frame lacks work that failed before it */
+    if (cmd.status == MTLCommandBufferStatusCompleted &&
+        !__atomic_load_n(&m->lost, __ATOMIC_ACQUIRE))
+    {
       memcpy(dst, buf.contents, row * h); /* BGRA8 bytes: 0xAARRGGBB little-endian words */
       ok = 1;
     }

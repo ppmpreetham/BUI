@@ -127,7 +127,9 @@ static int l_win_pixel(lua_State *L) {
   if (x < 0 || y < 0 || x >= rw || y >= rh) {
     return luaL_error(L, "pixel (%d, %d) out of bounds (%dx%d)", x, y, rw, rh);
   }
-  const uint32_t p = BUI_raster_pixels(r)[(size_t)y * rw + x];
+  const uint32_t *pixels = BUI_raster_pixels(r);
+  if (!pixels) return luaL_error(L, "the frame could not be read back from the GPU");
+  const uint32_t p = pixels[(size_t)y * rw + x];
   lua_pushinteger(L, (p >> 16) & 255);
   lua_pushinteger(L, (p >> 8) & 255);
   lua_pushinteger(L, p & 255);

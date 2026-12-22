@@ -158,7 +158,7 @@ cx.open_window(WindowOptions { gpu: Some(true), ..Default::default() }, build);
 ```
 
 - The GPU renderer is **Direct3D 11 on Windows, Metal on macOS and OpenGL 3.3 on Linux**; `Application::gpu_api(GpuApi::D3d12)` opts into Direct3D 12. Elsewhere, or without a device, windows stay on the software raster.
-- `BUI_GPU=1` or `BUI_GPU=0` overrides the app-wide setting (`Application::gpu`). A window that asks itself (`WindowOptions { gpu: Some(true), .. }`, through `BK_window_set_gpu`) still gets the GPU, also under `BUI_GPU=0`.
+- `BUI_GPU=1` or `BUI_GPU=0` overrides the app-wide setting (`Application::gpu`). A window that asks itself (`WindowOptions { gpu: Some(true), .. }`, through `BK_window_set_gpu`) still gets the GPU, also under `BUI_GPU=0`. The exception is Linux's Wayland host, which draws on the CPU only: a Wayland session uses it unless the app-wide setting is on, so set `BUI_WINDOW_BACKEND=x11` there for a per-window GPU.
 - `window.is_gpu()` turns `true` a few frames in, once the device is ready.
 - Both renderers produce the same pixels; the `gpu_parity` test checks it.
 - `BUI_PROFILE=1` prints per-phase frame times for either renderer.

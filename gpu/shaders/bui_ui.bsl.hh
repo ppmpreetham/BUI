@@ -409,7 +409,7 @@ struct Resources {
     const float2 lo = floor(v.uv.xy), hi = max(lo, ceil(v.uv.xy + v.uv.zw) - 1.0f);
     if (v.p.w > 0.5f) {
       /* NV12 video frame (p.w: 1 BT.601, 2 BT.709), as gpu_raster.c raster_nv12: luma bilinear
-       * (or nearest), chroma bilinear at half resolution. */
+       * (or nearest), chroma bilinear at half resolution, or each pixel's own pair at 1:1. */
       const float2 u = v.uv.xy + (s - R.xy) * k;
       float y;
       if (v.p.z > 0.5f) {
@@ -426,7 +426,10 @@ struct Resources {
                     f.x),
                 f.y);
       }
-      const float2 tc = u * 0.5f - 0.5f, c0 = floor(tc), fc = tc - c0;
+      const bool unscaled = all(abs(k - 1.0f) < 1e-4f) && all(R.xy == floor(R.xy)) &&
+                            all(v.uv.xy == floor(v.uv.xy));
+      const float2 tc = unscaled ? floor(u * 0.5f) : u * 0.5f - 0.5f;
+      const float2 c0 = floor(tc), fc = tc - c0;
       const float2 clo = floor(lo * 0.5f), chi = floor(hi * 0.5f);
       const int2 ca = int2(clamp(c0, clo, chi)), cb = int2(clamp(c0 + 1.0f, clo, chi));
       const float2 cbcr = mix(mix(texelFetch(uv_tex, int2(ca.x, ca.y), 0).xy,

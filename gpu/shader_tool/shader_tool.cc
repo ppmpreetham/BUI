@@ -30,10 +30,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <fstream>
+#include <initializer_list>
 #include <map>
 #include <set>
-#include <sstream>
 #include <string>
 #include <vector>
 
@@ -91,14 +90,40 @@ std::string g_path;
 
 std::string read_file(const std::string &path)
 {
-  std::ifstream f(path, std::ios::binary);
-  if (!f) {
+  std::string s;
+  FILE *f = fopen(path.c_str(), "rb");
+  if (f) {
+    char buf[4096];
+    size_t n;
+    while ((n = fread(buf, 1, sizeof(buf), f)) > 0) {
+      s.append(buf, n);
+    }
+  }
+  if (!f || ferror(f)) { /* a directory opens, then fails to read */
     fprintf(stderr, "shader_tool: cannot read %s\n", path.c_str());
     exit(1);
   }
-  std::stringstream ss;
-  ss << f.rdbuf();
-  return ss.str();
+  fclose(f);
+  return s;
+}
+
+/* Replaces `path` with `text`; on failure the old file stays. */
+bool write_file(const std::string &path, const std::string &text)
+{
+  const std::string tmp = path + ".tmp";
+  FILE *f = fopen(tmp.c_str(), "wb");
+  bool ok = f && fwrite(text.data(), 1, text.size(), f) == text.size();
+  if (f) {
+    ok &= fclose(f) == 0; /* buffered bytes can fail here */
+    ok = ok && rename(tmp.c_str(), path.c_str()) == 0;
+    if (!ok) {
+      remove(tmp.c_str());
+    }
+  }
+  if (!ok) {
+    fprintf(stderr, "shader_tool: cannot write %s\n", path.c_str());
+  }
+  return ok;
 }
 
 /* -------------------------------------------------------------------- */
@@ -221,6 +246,33 @@ struct Parser {
            std::string("expected '") + s + "'" +
                (i < (int)t.size() ? ", got '" + t[i].s + "'" : ""));
     }
+  }
+  /* The first token from i on, before `end`, that is one of `stops`. */
+  int until(int i, int end, std::initializer_list<const char *> stops) const
+  {
+    for (int j = skip(i); j < end; j = next(j)) {
+      for (const char *s : stops) {
+        if (is(j, s)) {
+          return j;
+        }
+      }
+    }
+    std::string msg;
+    for (const char *s : stops) {
+      msg += std::string(msg.empty() ? "expected '" : " or '") + s + "'";
+    }
+    fail(i < (int)t.size() ? t[i].line : t.back().line, msg);
+  }
+  int until(int i, std::initializer_list<const char *> stops) const
+  {
+    return until(i, (int)t.size(), stops);
+  }
+  const std::string &ident(int i) const
+  {
+    if (i >= (int)t.size() || t[i].kind != Kind::Ident) {
+      fail(i < (int)t.size() ? t[i].line : t.back().line, "expected a name");
+    }
+    return t[i].s;
   }
   /* The token closing the bracket at i. */
   int close(int i) const
@@ -348,24 +400,26 @@ struct Translator {
         if (p.is(p.next(j), ".") || p.is(p.next(j), "->")) {
           j = p.next(p.next(j));
         }
-        read_by_texture.insert(t[j].s);
+        read_by_texture.insert(p.ident(j));
       }
       if (t[i].s == "resource_table") {
         /* [[resource_table]] const T &name */
-        int j = p.next(i), name = j;
-        while (!p.is(j, ",") && !p.is(j, ")")) {
-          if (t[j].kind == Kind::Ident) {
-            name = j;
-          }
-          j = p.next(j);
+        int name = p.until(i, {",", ")"}) - 1;
+        while (trivia(t[name])) {
+          name--;
         }
-        srt_names.insert(t[name].s);
+        srt_names.insert(p.ident(name));
       }
     }
+    std::multimap<int, std::string> by_slot;
     for (const Field &f : res) {
-      if (read_by_texture.count(f.name)) {
-        sampled.push_back(f.name);
+      const Attr *s = find(f.attrs, "sampler");
+      if (s && read_by_texture.count(f.name)) {
+        by_slot.emplace(atoi(s->arg.c_str()), f.name);
       }
+    }
+    for (const auto &[slot, name] : by_slot) {
+      sampled.push_back(name);
     }
   }
 
@@ -379,7 +433,7 @@ struct Translator {
       }
       std::vector<Attr> sattrs;
       int j = p.attrs(p.next(i), sattrs);
-      StructInfo info{t[j].s, {}};
+      StructInfo info{p.ident(j), {}};
       j = p.next(j);
       p.expect(j, "{");
       const int end = p.close(j);
@@ -387,15 +441,9 @@ struct Translator {
       for (j = p.next(j); j < end;) {
         Field f;
         j = p.attrs(j, f.attrs);
-        int k = j, paren = -1;
-        while (!p.is(k, ";") && !p.is(k, "{")) {
-          if (p.is(k, "(") && paren < 0) {
-            paren = k;
-          }
-          k = p.next(k);
-        }
-        if (paren >= 0) { /* a member function */
-          int body = p.next(p.close(paren));
+        const int k = p.until(j, end, {"(", ";"});
+        if (p.is(k, "(")) { /* a member function */
+          int body = p.next(p.close(k));
           if (p.is(body, "const")) {
             body = p.next(body);
           }
@@ -608,10 +656,7 @@ struct Translator {
   {
     Func f;
     f.stage = stage;
-    int paren = i;
-    while (!p.is(paren, "(")) {
-      paren = p.next(paren);
-    }
+    const int paren = p.until(i, {"("});
     int name = paren - 1;
     while (trivia(p.t[name])) {
       name--;
@@ -683,14 +728,8 @@ struct Translator {
       }
       Field f;
       const int decl = p.attrs(j, f.attrs);
-      int k = decl, paren = -1;
-      while (!p.is(k, ";") && !p.is(k, "{")) {
-        if (p.is(k, "(") && paren < 0) {
-          paren = k;
-        }
-        k = p.next(k);
-      }
-      if (paren >= 0) {
+      const int k = p.until(decl, end, {"(", ";"});
+      if (p.is(k, "(")) {
         if (flatten) {
           std::string saved;
           saved.swap(out);
@@ -777,10 +816,7 @@ struct Translator {
     while (p.is(j, "static") || p.is(j, "constexpr") || p.is(j, "const")) {
       j = p.next(j);
     }
-    int semi = j;
-    while (!p.is(semi, ";")) {
-      semi = p.next(semi);
-    }
+    const int semi = p.until(j, {";"});
     out += (hlsl() ? "static const " : "constant ") + trim(rw(j, semi)) + ";";
     return semi + 1;
   }
@@ -811,7 +847,8 @@ struct Translator {
         ns_close.pop_back();
         i++;
         /* and its "// namespace x" */
-        const bool same_line = t[i].kind == Kind::Space && t[i].s.find('\n') == std::string::npos;
+        const bool same_line = i < (int)t.size() && t[i].kind == Kind::Space &&
+                               t[i].s.find('\n') == std::string::npos;
         const int c = same_line ? i + 1 : i;
         if (c < (int)t.size() && t[c].kind == Kind::Comment) {
           i = c + 1;
@@ -819,10 +856,7 @@ struct Translator {
         continue;
       }
       if (k.s == "namespace") {
-        int j = p.next(i);
-        while (!p.is(j, "{")) {
-          j = p.next(j);
-        }
+        const int j = p.until(i, {"{"});
         ns_close.push_back(p.close(j));
         i = j + 1;
         continue;
@@ -830,7 +864,8 @@ struct Translator {
       if (k.s == "PipelineGraphic") {
         Pipeline pl;
         int j = p.next(i);
-        pl.name = t[j].s;
+        pl.name = p.ident(j);
+        p.expect(p.next(j), "(");
         int c;
         const auto a = args(p.next(j), c);
         if (a.size() != 2) {
@@ -1135,14 +1170,5 @@ int main(int argc, char **argv)
   if (!embed_name.empty()) {
     text = embed(embed_name, text);
   }
-  const std::string tmp = out_path + ".tmp";
-  {
-    std::ofstream f(tmp, std::ios::binary);
-    f << text;
-    if (!f) {
-      fprintf(stderr, "shader_tool: cannot write %s\n", tmp.c_str());
-      return 1;
-    }
-  }
-  return rename(tmp.c_str(), out_path.c_str()) == 0 ? 0 : 1;
+  return write_file(out_path, text) ? 0 : 1;
 }

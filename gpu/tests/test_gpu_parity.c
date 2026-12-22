@@ -200,6 +200,17 @@ static void ppm(const char *dir, const char *name, const uint32_t *px)
   fclose(f);
 }
 
+/* The largest difference of a color channel. */
+static int pixel_diff(uint32_t a, uint32_t b)
+{
+  int d = 0;
+  for (int s = 0; s < 24; s += 8) {
+    const int da = abs((int)((a >> s) & 0xFF) - (int)((b >> s) & 0xFF));
+    d = da > d ? da : d;
+  }
+  return d;
+}
+
 /* Compares one GPU frame against the CPU frame. `text_tol`: Slug computes
  * glyph coverage analytically instead of from stb's bitmaps, so text edges
  * may differ by a few levels of AA; only gross differences count there. */
@@ -208,11 +219,7 @@ static int compare(const uint32_t *a, const uint32_t *b, const char *label, int 
   int bad = 0, gross = 0, maxd = 0, mesh_bad = 0, mesh_max = 0;
   static uint32_t diff[W * H];
   for (int i = 0; i < W * H; i++) {
-    int d = 0;
-    for (int s = 0; s < 24; s += 8) {
-      const int da = abs((int)((a[i] >> s) & 0xFF) - (int)((b[i] >> s) & 0xFF));
-      d = da > d ? da : d;
-    }
+    const int d = pixel_diff(a[i], b[i]);
     maxd = d > maxd ? d : maxd;
     bad += d > 3;
     gross += d > 64;
@@ -402,11 +409,7 @@ static int big_image(int max_texture)
     const uint32_t *a = BUI_raster_pixels(rs[0]), *b = BUI_raster_pixels(rs[1]);
     int bad = 0, maxd = 0;
     for (int i = 0; i < 640 * 200; i++) {
-      int d = 0;
-      for (int s = 0; s < 24; s += 8) {
-        const int da = abs((int)((a[i] >> s) & 0xFF) - (int)((b[i] >> s) & 0xFF));
-        d = da > d ? da : d;
-      }
+      const int d = pixel_diff(a[i], b[i]);
       maxd = d > maxd ? d : maxd;
       bad += d > 3;
     }
@@ -438,6 +441,46 @@ static void nv12_frame(uint8_t *f, int t)
       uv[y * VW + x * 2 + 1] = (uint8_t)(16 + ((y * 2 + t * 30) % 224));
     }
   }
+}
+
+/* Unscaled video whose chroma changes at every pair: no blending between pairs, as on the CPU. */
+static int video_chroma_edges(void)
+{
+  enum { N = 32 };
+  static uint8_t f[N * N * 3 / 2];
+  memset(f, 128, N * N);
+  for (int y = 0; y < N / 2; y++) {
+    for (int x = 0; x < N / 2; x++) {
+      memset(f + N * N + y * N + x * 2, (x + y) & 1 ? 192 : 64, 2);
+    }
+  }
+  const BuiPixmap pm = {(const uint32_t *)f, N, N, 980, BUI_PIXMAP_NV12_BT709, 4545};
+  const float part[4] = {3, 5, 20, 20}; /* odd: starts inside a pair */
+  BuiRaster *rs[2] = {BUI_raster_create(2 * N, N), BUI_raster_create(2 * N, N)};
+  int bad = 0, maxd = 0;
+  if (!test_gpu_attach(rs[1])) {
+    printf("video chroma edges: no GPU device, skipped\n");
+  }
+  else {
+    for (int k = 0; k < 2; k++) {
+      BUI_raster_begin_frame(rs[k], 2 * N, N);
+      BUI_raster_image(rs[k], 0, 0, N, N, &pm, NULL, 1.0f, 0);
+      BUI_raster_image(rs[k], N + 1, 2, 20, 20, &pm, part, 1.0f, 0);
+      BUI_raster_end_frame(rs[k]);
+    }
+    const uint32_t *a = BUI_raster_pixels(rs[0]), *b = BUI_raster_pixels(rs[1]);
+    for (int i = 0; i < 2 * N * N; i++) {
+      const int d = pixel_diff(a[i], b[i]);
+      maxd = d > maxd ? d : maxd;
+      bad += d > 3;
+    }
+    printf("video chroma edges: %d of %d pixels differ by more than 3 (max %d)\n", bad, 2 * N * N,
+           maxd);
+  }
+  BUI_image_forget(4545);
+  BUI_raster_free(rs[0]);
+  BUI_raster_free(rs[1]);
+  return bad == 0;
 }
 
 /* Two frames of one stream in one frame: each draw must show its own. */
@@ -522,11 +565,7 @@ static int video_frames(void)
       const uint32_t *a = BUI_raster_pixels(rs[0]), *b = BUI_raster_pixels(rs[1]);
       int bad = 0, maxd = 0;
       for (int i = 0; i < 640 * 200; i++) {
-        int d = 0;
-        for (int s = 0; s < 24; s += 8) {
-          const int da = abs((int)((a[i] >> s) & 0xFF) - (int)((b[i] >> s) & 0xFF));
-          d = da > d ? da : d;
-        }
+        const int d = pixel_diff(a[i], b[i]);
         maxd = d > maxd ? d : maxd;
         bad += d > 3;
       }
@@ -610,6 +649,7 @@ int main(void)
   ok &= image_after_clear();
   ok &= big_image(0);
   ok &= video_frames();
+  ok &= video_chroma_edges();
   ok &= video_two_frames();
 #ifdef __APPLE__
   ok &= idle_rasters(); /* hangs where one fails */
