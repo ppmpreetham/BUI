@@ -98,7 +98,7 @@ BKImeComp *bk_ime_comp(BKNode *n)
     return &n->edit->ime;
   }
   if (n->cls == &bk_cls_textarea) {
-    return bk_textarea_ime(n);
+    return bk_textarea_ime_allowed(n) ? bk_textarea_ime(n) : NULL;
   }
   return NULL;
 }

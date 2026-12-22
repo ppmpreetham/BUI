@@ -215,6 +215,81 @@ private void testTextarea() {
     see(textarea, 0);
 
     textarea.free();
+
+    // Soft wrap: a long logical line becomes several visual rows, while line
+    // numbers, Home/End and the caret still speak of logical lines.
+    {
+        auto root = new Node("frame");
+        auto area = new Node("textarea");
+        string longLine;
+        foreach (i; 0 .. 40) {
+            longLine ~= "word ";
+        }
+        const original = longLine ~ "tail\nsecond";
+        area.set("value", original);
+        root.add(area);
+        area.pack("fill", 1);
+        auto context = new Context(root);
+        auto raster = new Raster(200, 160);
+        context.render(raster, true);
+
+        check(!wrap(area), "textarea starts unwrapped");
+        check(lineCount(area) == 2 && cast(int) area.num("ytotal") == 2,
+              "two logical lines and two rows before wrapping");
+        check(lineNumber(area, 0) == 1 && lineNumber(area, 1) == 2,
+              "unwrapped rows are numbered by line");
+        setWrap(area, true);
+        check(wrap(area), "setWrap turns soft wrap on");
+        context.render(raster, true);
+        const int rows = cast(int) area.num("ytotal");
+        check(rows > 2, "a long logical line wraps into several rows");
+        check(lineCount(area) == 2, "soft wrap keeps the logical line count");
+        check(lineNumber(area, 0) == 1 && lineNumber(area, 1) == 0,
+              "the row after a break is a continuation with no number");
+        bool sawSecond;
+        foreach (i; 0 .. rows) {
+            if (i > 0 && lineNumber(area, i) == 2) {
+                sawSecond = true;
+            }
+        }
+        check(sawSecond, "the second logical line is numbered where it starts");
+
+        setCaret(area, cast(int) original.length - 1);
+        check(caretLine(area) == 1, "caretLine stays a logical line under wrap");
+
+        const rect = area.rect();
+        context.press(rect[0] + 10, rect[1] + 10, 0);
+        context.release(rect[0] + 10, rect[1] + 10, 0);
+        setCaret(area, 0);
+        context.key("", "End");
+        const int breakAt = caret(area);
+        check(breakAt > 0 && breakAt < cast(int) original.length,
+              "End stops at the soft break, not the logical line end");
+        check(caretLine(area) == 0, "a caret on a soft break belongs to the row above");
+        context.key("", "Down");
+        check(caretLine(area) == 0 && caret(area) > 0,
+              "Down steps onto the continuation row of the same logical line");
+        context.key("", "Up");
+        context.key("", "Home");
+        check(caret(area) == 0, "Home returns to the start of the wrapped row");
+
+        insertText(area, 0, "hi ");
+        check(area.str("value")[0 .. 3] == "hi " && lineCount(area) == 2,
+              "editing a wrapped line keeps the line index");
+        context.render(raster, true);
+        check(cast(int) area.num("ytotal") > 2, "the edited line is still wrapped");
+        setCaret(area, cast(int) area.str("value").length - 1);
+        check(caretLine(area) == 1, "the last logical line is still line 2");
+
+        setWrap(area, false);
+        context.render(raster, true);
+        check(!wrap(area) && lineCount(area) == 2 && cast(int) area.num("ytotal") == 2,
+              "turning wrap off returns to one row per logical line");
+
+        raster.free();
+        context.free();
+        root.free();
+    }
 }
 
 private void testCanvas() {

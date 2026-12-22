@@ -275,6 +275,12 @@ void bk_ctx_arm_timer(BKContext *ctx)
       due = t;
     }
   }
+  if (editing && editing->cls == &bk_cls_textarea) { /* a block caret blinks too */
+    const double t = bk_textarea_next_blink(editing);
+    if (t > 0.0 && (due == 0.0 || t < due)) {
+      due = t;
+    }
+  }
   for (BKCustom *c = g_customs; c; c = c->next) {
     if (c->wake_at > 0.0 && bk_ctx(c->node) == ctx && (due == 0.0 || c->wake_at < due)) {
       due = c->wake_at;
@@ -313,6 +319,11 @@ void bk_custom_timer(BKContext *ctx)
     }
   }
   if (ctx->focus && ctx->focus->edit) { /* the caret blinks: redraw the field being edited */
+    bk_invalidate(ctx->focus);
+    any = true;
+  }
+  if (ctx->focus && ctx->focus->cls == &bk_cls_textarea &&
+      bk_textarea_blink_due(ctx->focus, now)) { /* the caret's blink phase turned over */
     bk_invalidate(ctx->focus);
     any = true;
   }

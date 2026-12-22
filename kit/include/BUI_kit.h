@@ -879,8 +879,35 @@ BKContext *BK_node_context(const BKNode *node);
  * Text via BK_set_str/get_str("value"); edits are byte offsets. */
 void BK_textarea_insert(BKNode *n, int offset, const char *text);
 void BK_textarea_delete(BKNode *n, int start, int end);
+/* Replace [start, end) with `len` bytes of `text` as one undo step (a delta,
+ * not a whole-text snapshot) and report the change. Returns 1 if it changed.
+ * `text` may borrow the textarea's buffer; embedded NUL bytes are refused (0). */
+int BK_textarea_replace(BKNode *n, int start, int end, const char *text, int len);
+/* The text buffer and its byte length without copying. The pointer stays
+ * valid until the next edit; the text is UTF-8 and NUL-terminated. */
+const char *BK_textarea_text(BKNode *n);
+int BK_textarea_length(BKNode *n);
+/* Zero-based logical (hard) line the caret is on, unaffected by soft wrap. */
+int BK_textarea_caret_line(BKNode *n);
+/* 1-based logical line number when `visual` begins a logical line, 0 when it
+ * is a wrapped continuation. */
+int BK_textarea_line_number(BKNode *n, int visual);
+/* How many logical lines the text has. */
+int BK_textarea_line_count(BKNode *n);
+/* Break long lines at the node's width (1) or keep one visual line per
+ * logical line (0). The default follows the look: the browser textarea wraps
+ * until "wrap" 0, the Blender text box does not until 1. */
+void BK_textarea_set_wrap(BKNode *n, int on);
+int BK_textarea_wrap(BKNode *n);
 int BK_textarea_caret(BKNode *n);
 void BK_textarea_set_caret(BKNode *n, int offset);
+/* 0: the usual thin bar; 1: a solid block over the character under the caret. */
+void BK_textarea_set_caret_style(BKNode *n, int style);
+int BK_textarea_caret_style(BKNode *n);
+/* Turn the platform input method on or off for this textarea. Off is what a
+ * modal editor's Normal mode wants: keys stay plain until Insert mode. */
+void BK_textarea_set_ime_enabled(BKNode *n, int enabled);
+int BK_textarea_ime_enabled(BKNode *n);
 int BK_textarea_selection(BKNode *n, int *r_start, int *r_end);
 void BK_textarea_set_selection(BKNode *n, int start, int end);
 /* Colored spans (Text tags / syntax highlight): start/end offsets + RGBA. */
@@ -895,6 +922,9 @@ int BK_textarea_index_at(BKNode *n, int x, int y); /* window coordinates -> byte
 /* The window position (device pixels) of the top-left of the glyph at `offset`, and the line height. */
 void BK_textarea_pos(BKNode *n, int offset, float *r_x, float *r_y, float *r_h);
 void BK_textarea_see(BKNode *n, int offset);
+/* Columns one '\t' occupies when measured, drawn and hit-tested (default 4, clamped to 1..16). */
+void BK_textarea_set_tab_size(BKNode *n, int size);
+int BK_textarea_tab_size(BKNode *n);
 
 /* -- tree columns ------------------------------------------------------------------------ */
 void BK_tree_item_set_values(BKTreeItem *item, const char *const *values, int n);
