@@ -272,6 +272,11 @@ bool bk_te_delete_selection(BKTextEdit *te);
  * the next change while a field is edited (bk_ctx_arm_timer). */
 bool bk_te_caret_visible(BKTextEdit *te);
 double bk_te_next_toggle(BKTextEdit *te); /* in bk_time() seconds */
+/* Block caret in a textarea blinks like the single-line caret. */
+bool bk_textarea_caret_visible(BKNode *n);
+double bk_textarea_next_blink(BKNode *n); /* 0 when the textarea is not block-caret */
+bool bk_textarea_blink_due(BKNode *n, double now); /* the painted blink phase moved */
+bool bk_textarea_ime_allowed(BKNode *n);
 
 /* -------------------------------------------------------------------- */
 /* Input methods (kit_ime.c). Blender: GHOST_ImeWin32 + the wm/ui IME handlers. */

@@ -166,6 +166,31 @@ int main(void)
   ime(BK_IME_COMPOSITION_START, "", "", -1, -1, -1); /* ignored */
   CHECK(BK_ime_composing(g_ctx) == 0);
 
+  /* -- turning the IME off commits the preedit and leaves no stale composition ------------ */
+  BK_textarea_set_ime_enabled(area, 1); /* make sure it starts enabled */
+  BK_set_str(area, "value", "base");
+  click(area, 95); /* focus with the caret after the text (one click: not a double-click) */
+  ime(BK_IME_COMPOSITION_START, "", "", -1, -1, -1);
+  ime(BK_IME_COMPOSITION, "", "\xE3\x81\x8B", 3, -1, -1); /* "か" */
+  CHECK(BK_ime_composing(g_ctx) == 1);
+  BK_textarea_set_ime_enabled(area, 0);
+  CHECK(BK_ime_composing(g_ctx) == 0);
+  BK_ime_state(g_ctx, &s);
+  CHECK(!s.enabled);
+  CHECK(strcmp(BK_get_str(area, "value"), "base\xE3\x81\x8B") == 0); /* typed in, not dropped */
+  BK_textarea_set_ime_enabled(area, 1);
+  BK_ime_state(g_ctx, &s);
+  CHECK(s.enabled && !BK_ime_composing(g_ctx));
+  BK_key(g_ctx, "x", "x", 0); /* plain keys reach the field again */
+  CHECK(strcmp(BK_get_str(area, "value"), "base\xE3\x81\x8Bx") == 0);
+  /* an empty composition must not leave the composing flag behind either */
+  ime(BK_IME_COMPOSITION_START, "", "", -1, -1, -1);
+  BK_textarea_set_ime_enabled(area, 0);
+  BK_textarea_set_ime_enabled(area, 1);
+  CHECK(!BK_ime_composing(g_ctx));
+  BK_key(g_ctx, "", "Escape", 0); /* Escape belongs to the editor, not a stale IME composition */
+  CHECK(strcmp(BK_get_str(area, "value"), "base\xE3\x81\x8Bx") == 0);
+
   BUI_raster_free(g_raster);
   BK_context_free(g_ctx);
   BK_node_free(col);

@@ -61,6 +61,28 @@ void setCaret(Node textarea, int offset) {
                           offset);
 }
 
+/// 0: the usual thin bar; 1: a solid block over the character at the caret.
+void setCaretStyle(Node textarea, int style) {
+    BK_textarea_set_caret_style(requireHandle(textarea, "Textarea.setCaretStyle",
+                                             "no textarea node"), style);
+}
+
+int caretStyle(Node textarea) {
+    return BK_textarea_caret_style(requireHandle(textarea, "Textarea.caretStyle",
+                                                "no textarea node"));
+}
+
+/// Enable or disable the platform input method for this textarea.
+void setImeEnabled(Node textarea, bool enabled) {
+    BK_textarea_set_ime_enabled(requireHandle(textarea, "Textarea.setImeEnabled",
+                                             "no textarea node"), enabled ? 1 : 0);
+}
+
+bool imeEnabled(Node textarea) {
+    return BK_textarea_ime_enabled(requireHandle(textarea, "Textarea.imeEnabled",
+                                               "no textarea node")) != 0;
+}
+
 /// Selection start and end byte offsets.
 int[2] selection(Node textarea) {
     int start, end;
@@ -125,4 +147,17 @@ int indexAt(Node textarea, int x, int y) {
 /// Scroll so byte offset `offset` is visible.
 void see(Node textarea, int offset) {
     BK_textarea_see(requireHandle(textarea, "Textarea.see", "no textarea node"), offset);
+}
+
+/// Columns one tab character occupies when measured, drawn and hit-tested
+/// (clamped to 1..16). The default is 4.
+void setTabSize(Node textarea, int size) {
+    BK_textarea_set_tab_size(requireHandle(textarea, "Textarea.setTabSize",
+                                           "no textarea node"), size);
+}
+
+/// Columns one tab character occupies. See `setTabSize`.
+int tabSize(Node textarea) {
+    return BK_textarea_tab_size(requireHandle(textarea, "Textarea.tabSize",
+                                             "no textarea node"));
 }

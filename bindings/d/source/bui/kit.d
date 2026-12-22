@@ -846,11 +846,17 @@ void BK_textarea_insert(BKNode* n, int offset, const(char)* text);
 void BK_textarea_delete(BKNode* n, int start, int end);
 int BK_textarea_caret(BKNode* n);
 void BK_textarea_set_caret(BKNode* n, int offset);
+void BK_textarea_set_caret_style(BKNode* n, int style);
+int BK_textarea_caret_style(BKNode* n);
+void BK_textarea_set_ime_enabled(BKNode* n, int enabled);
+int BK_textarea_ime_enabled(BKNode* n);
 int BK_textarea_selection(BKNode* n, int* r_start, int* r_end);
 void BK_textarea_set_selection(BKNode* n, int start, int end);
 void BK_textarea_set_spans(BKNode* n, const(BKTextSpan)* spans, int count);
 int BK_textarea_index_at(BKNode* n, int x, int y);
 void BK_textarea_see(BKNode* n, int offset);
+void BK_textarea_set_tab_size(BKNode* n, int size);
+int BK_textarea_tab_size(BKNode* n);
 
 /* -- tree columns ---------------------------------------------------------- */
 void BK_tree_item_set_values(BKTreeItem* item, const(char*)* values, int n);

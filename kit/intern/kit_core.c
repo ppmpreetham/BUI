@@ -2658,6 +2658,7 @@ static int render_frame(BKContext *ctx, BuiRaster *r, int w, int h, int full)
     layout(ctx);
   }
   if (!ctx->full_dirty && ctx->ndirty == 0) {
+    bk_ctx_arm_timer(ctx);
     return 0;
   }
   bk_image_frame_begin(); /* a drawn frame: the image cache ages one generation */
@@ -2688,6 +2689,7 @@ static int render_frame(BKContext *ctx, BuiRaster *r, int w, int h, int full)
   }
   ctx->full_dirty = false;
   ctx->ndirty = 0;
+  bk_ctx_arm_timer(ctx);
   return regions;
 }
 
