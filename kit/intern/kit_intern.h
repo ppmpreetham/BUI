@@ -272,6 +272,11 @@ bool bk_te_delete_selection(BKTextEdit *te);
  * the next change while a field is edited (bk_ctx_arm_timer). */
 bool bk_te_caret_visible(BKTextEdit *te);
 double bk_te_next_toggle(BKTextEdit *te); /* in bk_time() seconds */
+/* Block caret in a textarea blinks like the single-line caret. */
+bool bk_textarea_caret_visible(BKNode *n);
+double bk_textarea_next_blink(BKNode *n); /* 0 when the textarea is not block-caret */
+bool bk_textarea_blink_due(BKNode *n, double now); /* the painted blink phase moved */
+bool bk_textarea_ime_allowed(BKNode *n);
 
 /* -------------------------------------------------------------------- */
 /* Input methods (kit_ime.c). Blender: GHOST_ImeWin32 + the wm/ui IME handlers. */
@@ -640,10 +645,11 @@ wchar_t *bk_utf8_to_wide(const char *s);
 /* Undo entries (BK_undo). */
 typedef struct BKUndo {
   BKNode *node;
-  int kind; /* 0 number, 1 text, 2 color */
+  int kind; /* 0 number, 1 text, 2 color, 3 whole text, 4 text delta */
   double v[2];
-  char *t[2];
+  char *t[2]; /* kind 4: t[0] was replaced by t[1] at byte `off` */
   float c[2][4];
+  int off;
   int interaction;
 } BKUndo;
 
@@ -749,6 +755,20 @@ bool bk_animations_enabled(void); /* BK_set_animations: off = reduced motion */
 void bk_update_cursor(BKContext *ctx);
 
 void bk_undo_record(BKNode *n, int kind);
+/* Record a textarea edit as a delta (t[0] removed, t[1] inserted at `off`).
+ * Consecutive edits inside the text the last burst inserted fold into that
+ * burst's entry, so a word typed and backspaced is still one undo step while
+ * a large file never keeps whole-text snapshots on the stack. */
+bool bk_undo_record_text(BKNode *n, int off, const char *oldText, int oldLen,
+                         const char *newText, int newLen);
+/* The same for a host-driven edit (BK_textarea_replace): records even outside
+ * input dispatch, as its own undo step. Returns false when history refuses it
+ * (undo replay, popup, detached). */
+bool bk_undo_record_text_force(BKNode *n, int off, const char *oldText, int oldLen,
+                               const char *newText, int newLen);
+/* A text change that recorded no delta moved the offsets stored deltas refer
+ * to: drop this node's delta entries (kind 4) so they are never replayed. */
+void bk_undo_forget_text_deltas(BKNode *n);
 void bk_anim_start(BKNode *n);
 BKNode *bk_next_editable(BKNode *from, int dir);
 void bk_event(BKNode *n, int kind, int mods, const BKEvent *e);
@@ -756,6 +776,10 @@ bool bk_anim_running(const BKNode *n);
 void bk_edit_next(BKNode *from, int dir);
 int bk_textarea_set_text(BKNode *n, const char *s);
 const char *bk_textarea_text(BKNode *n);
+int bk_textarea_length(BKNode *n);
+/* Replace [off, off+strlen(from)) with `to` without recording undo: what
+ * BK_undo/BK_redo call to put a delta entry back. */
+void bk_textarea_replace_raw(BKNode *n, int off, const char *from, const char *to);
 /* The value text a number field / slider draws (static buffer; NULL for others). */
 const char *bk_number_display(BKNode *n);
 

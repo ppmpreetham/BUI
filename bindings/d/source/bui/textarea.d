@@ -50,15 +50,69 @@ void deleteText(Node textarea, int start, int end) {
                        start, end);
 }
 
+/// Replace bytes [`start`, `end`) with `text` as one undo step and report the
+/// change to the host. Unlike rewriting the whole value, only that range is
+/// touched, which is what keeps Enter/Tab/pairing a keystroke on a large file.
+/// Returns true when the text changed.
+bool replaceRange(Node textarea, int start, int end, const(char)[] text) {
+    return BK_textarea_replace(requireHandle(textarea, "Textarea.replaceRange",
+                                             "no textarea node"),
+                               start, end, text.length ? text.ptr : null,
+                               cast(int) text.length) != 0;
+}
+
+/// A zero-copy view of the text. It stays valid until the next edit to this
+/// textarea; copy it (`idup`) if it must outlive one.
+const(char)[] contents(Node textarea) {
+    auto handle = requireHandle(textarea, "Textarea.contents", "no textarea node");
+    const len = BK_textarea_length(handle);
+    const ptr = cast(const(char)*) BK_textarea_text(handle);
+    return ptr is null || len <= 0 ? null : ptr[0 .. len];
+}
+
+/// The byte length of the text, without scanning or copying it.
+int contentsLength(Node textarea) {
+    return BK_textarea_length(requireHandle(textarea, "Textarea.contentsLength",
+                                            "no textarea node"));
+}
+
 /// The caret byte offset.
 int caret(Node textarea) {
     return BK_textarea_caret(requireHandle(textarea, "Textarea.caret", "no textarea node"));
+}
+
+/// Zero-based visual line the caret is on.
+int caretLine(Node textarea) {
+    return BK_textarea_caret_line(requireHandle(textarea, "Textarea.caretLine",
+                                                "no textarea node"));
 }
 
 /// Move the caret to byte offset `offset`.
 void setCaret(Node textarea, int offset) {
     BK_textarea_set_caret(requireHandle(textarea, "Textarea.setCaret", "no textarea node"),
                           offset);
+}
+
+/// 0: the usual thin bar; 1: a solid block over the character at the caret.
+void setCaretStyle(Node textarea, int style) {
+    BK_textarea_set_caret_style(requireHandle(textarea, "Textarea.setCaretStyle",
+                                             "no textarea node"), style);
+}
+
+int caretStyle(Node textarea) {
+    return BK_textarea_caret_style(requireHandle(textarea, "Textarea.caretStyle",
+                                                "no textarea node"));
+}
+
+/// Enable or disable the platform input method for this textarea.
+void setImeEnabled(Node textarea, bool enabled) {
+    BK_textarea_set_ime_enabled(requireHandle(textarea, "Textarea.setImeEnabled",
+                                             "no textarea node"), enabled ? 1 : 0);
+}
+
+bool imeEnabled(Node textarea) {
+    return BK_textarea_ime_enabled(requireHandle(textarea, "Textarea.imeEnabled",
+                                               "no textarea node")) != 0;
 }
 
 /// Selection start and end byte offsets.
@@ -125,4 +179,17 @@ int indexAt(Node textarea, int x, int y) {
 /// Scroll so byte offset `offset` is visible.
 void see(Node textarea, int offset) {
     BK_textarea_see(requireHandle(textarea, "Textarea.see", "no textarea node"), offset);
+}
+
+/// Columns one tab character occupies when measured, drawn and hit-tested
+/// (clamped to 1..16). The default is 4.
+void setTabSize(Node textarea, int size) {
+    BK_textarea_set_tab_size(requireHandle(textarea, "Textarea.setTabSize",
+                                           "no textarea node"), size);
+}
+
+/// Columns one tab character occupies. See `setTabSize`.
+int tabSize(Node textarea) {
+    return BK_textarea_tab_size(requireHandle(textarea, "Textarea.tabSize",
+                                             "no textarea node"));
 }
