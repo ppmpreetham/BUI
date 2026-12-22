@@ -1033,8 +1033,30 @@ static int tabs_leave(BKNode *n)
   return 1;
 }
 
+/* Whether the pointer is over an open popup: a popup covering a tab strip or
+ * column owns the wheel there, even when the bubble reaches tabs underneath. */
+static bool wheel_over_popup(const BKNode *n, const BKEvent *e)
+{
+  BKContext *ctx = bk_ctx(n);
+  if (!ctx) {
+    return false;
+  }
+  for (int i = 0; i < BK_popup_count(ctx); i++) {
+    if (bk_contains(BK_popup(ctx, i), e->x, e->y)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 static int tabs_wheel(BKNode *n, BKEvent *e)
 {
+  /* The wheel is offered to every ancestor of what is under the pointer: a
+   * page below the strip must not scroll the strip (or, with Ctrl, switch
+   * tabs) just because the page had nothing left to consume. */
+  if (e->y >= n->y + tab_h() || wheel_over_popup(n, e)) {
+    return 0;
+  }
   if (EV_CTRL(e)) {
     tabs_select(n, n->current - (e->delta > 0 ? 1 : -1));
     return 1;
@@ -1229,11 +1251,16 @@ static int sidetabs_move(BKNode *n, BKEvent *e)
 
 static int sidetabs_wheel(BKNode *n, BKEvent *e)
 {
-  if (EV_CTRL(e) || e->x < n->x + side_bar_w()) {
-    tabs_select(n, n->current - (e->delta > 0 ? 1 : -1));
-    return 1;
+  /* Only over the tab column: the page to its right owns its own wheel, and
+   * a popup covering the column keeps it. */
+  if (e->x >= n->x + side_bar_w()) {
+    return 0;
   }
-  return 0;
+  if (wheel_over_popup(n, e)) {
+    return 1; /* the open popup owns the wheel over the column: no tab change, no bubbling */
+  }
+  tabs_select(n, n->current - (e->delta > 0 ? 1 : -1));
+  return 1;
 }
 
 static void sidetabs_draw(BKNode *n)
@@ -1348,6 +1375,10 @@ static void scroll_set(BKNode *n, int v)
   if (v != n->scroll) {
     n->scroll = v;
     bk_relayout(n);
+    /* The viewport itself draws the scrollbar thumb; relaying out the child
+     * does not damage this node's strip, so an incremental frame would keep
+     * the old thumb until something else repainted it. */
+    bk_invalidate(n);
   }
 }
 
