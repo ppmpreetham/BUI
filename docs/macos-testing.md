@@ -18,10 +18,11 @@ What runs on macOS:
 - **Native windows** through AppKit (`kit/intern/kit_window_cocoa.m`, ported
   from Blender's GHOST Cocoa backend): Retina scaling, trackpad scrolling,
   cursor warping for drag-to-scrub, the clipboard, cursors, full screen.
-- **Drawing on the CPU.** The GPU renderer is Direct3D 11 (or 12) on Windows and
-  OpenGL on Linux. There is no Metal renderer yet, so `BUI_GPU=1` is ignored
-  and frames are drawn by the software rasterizer and shown with
-  CoreGraphics.
+- **Drawing on the CPU** by default: frames are drawn by the software rasterizer
+  and shown with CoreGraphics. **`BUI_GPU=1` draws through Metal**
+  (`gpu/intern/gpu_metal.m`, after Blender's Metal backend) into a `CAMetalLayer`,
+  matching the CPU's pixels in the parity test. It is new: section 5 has its own checklist. Metal doesn't
+  run app effects yet (they draw their fallback).
 - The C kit, Python (`blenderui` / `bui`, the tkinter layer, Dear ImGui), Rust
   (`blenderui`, `blenderui-imgui`) and C/C++ (Dear ImGui on BUI).
 
@@ -83,7 +84,9 @@ All tests should pass. What they cover:
 | --- | --- |
 | `bui_window_smoke` | Opens a real Cocoa window with a node editor, renders, runs timers, sends input and quits on its own. A window appears for about a second. Exit 77 (shown as skipped) means no GUI session, for example over plain `ssh`. |
 | `bui_theme_test` | Blender's Dark and Light themes |
-| `core`, `gpu_parity` | the C core, and the rasterizer (the GPU half is skipped on macOS) |
+| `core`, `gpu_parity` | the C core, and the rasterizer: every primitive drawn by the CPU and by Metal (offscreen) must give the same pixels. `BUI_PARITY_PPM=dir` writes both frames and their difference |
+| `gpu_effect`, `gpu_choice`, `raster_alpha` | Metal draws no app effects yet (the fallback shows and the log says why), `BUI_GPU_API=metal` picks Metal, transparent frames |
+| `bui_gpu_start_test` | the Metal device starts on a worker thread, and a window switches to it with `BK_window_set_gpu` while idle |
 | `imgui_backend`, `imgui_c_api` | Dear ImGui on BUI, headless, from C++ and C |
 | `buipy*` | the Python bindings: kit, Qt and tkinter syntax, components, nodes, themes, the file browser, ImGui |
 
@@ -92,7 +95,12 @@ Run the window smoke test on its own to see what it printed:
 ```sh
 ./build/bui_window_smoke
 # frames 7 ticks 5 size 960x640 gpu 0   (size is in pixels: twice the points on Retina)
+BUI_GPU=1 BUI_GPU_DEBUG=1 ./build/bui_window_smoke
+# bui gpu: Metal on Apple M1
+# frames 6 ticks 5 size 960x640 gpu 1
 ```
+
+`BUI_GPU=1 ctest --test-dir build` runs every window test on Metal.
 
 ## 4. Try the apps
 
@@ -197,6 +205,26 @@ Blender's Ctrl** (Cmd+C, Cmd+V, Cmd+Z, Cmd+wheel) and **Option is Alt**.
       the other one take the keyboard.
 - [ ] **Quit:** Cmd+Q closes the app cleanly (no crash report).
 
+**The Metal renderer.** Run the same apps with `BUI_GPU=1 BUI_GPU_DEBUG=1` (the
+terminal should print `bui gpu: Metal on ...`) and compare with `BUI_GPU=0`:
+
+- [ ] **Same picture:** no visible difference between the two, on a Retina and on
+      a 1x screen, and after dragging the window from one to the other.
+- [ ] **Live resize:** the contents redraw while you drag an edge, never
+      stretched, with no black frames.
+- [ ] **Transparent windows** (`BK_window_wm(win, "transparent", 1, 0)`, Tk's
+      `-transparent`): the desktop shows through where nothing is drawn.
+- [ ] **Text:** `BUI_SLUG=1` (glyph outlines) and `BUI_SLUG=0` (glyph atlas)
+      both look like the CPU's text.
+- [ ] **Images and video** (`python3.12 examples/video_audio_demo.py`).
+- [ ] **Minimize and hide** (Cmd+M, Cmd+H, another Space): no beach ball, and the
+      window is complete when it comes back.
+- [ ] **Device loss:** `BUI_GPU=1 BUI_GPU_LOSE_DEVICE=1` makes the first present
+      report a lost device: the window must keep drawing, on the CPU. So must it
+      with `BUI_GPU_LOSE_DEVICE=2` (the GPU fails after that present).
+- [ ] **Intel Macs with two GPUs:** `BUI_GPU_ADAPTER=high-performance` should
+      print the discrete GPU's name.
+
 ## 6. Collect logs and screenshots
 
 - **Terminal output:** run the app with its output saved:
@@ -210,7 +238,7 @@ Blender's Ctrl** (Cmd+C, Cmd+V, Cmd+Z, Cmd+wheel) and **Option is Alt**.
 - **Frame timings (Rust apps):** `BUI_PROFILE=1 cargo run --release -p blenderui --example showcase`
   prints averaged per-phase frame times to the terminal. (In the C window host
   `BUI_PROFILE` is only implemented on Windows; `BUI_GPU_DEBUG` reports on the GPU
-  renderers of Windows and Linux and prints nothing on macOS, which has none.)
+  renderer, with `BUI_GPU=1`.)
 - **Crashes:** macOS writes a report to `~/Library/Logs/DiagnosticReports/`
   (a `.ips` file named after the program, for example `python3.12-…ips` or
   `bui_kit_hello-…ips`). Attach it.
@@ -219,9 +247,11 @@ Blender's Ctrl** (Cmd+C, Cmd+V, Cmd+Z, Cmd+wheel) and **Option is Alt**.
 
 ## 7. Known limitations
 
-- **No GPU renderer on macOS** (no Metal backend). `BUI_GPU=1`,
-  `BK_window_set_gpu` and `buipy.set_gpu` are ignored; everything draws on the CPU.
-  Big windows on 5K displays may feel slower than on Windows.
+- **The Metal renderer is opt-in** (`BUI_GPU=1`, `BK_window_set_gpu`,
+  `buipy.set_gpu`): the CPU stays the default until more Macs have tried it. It
+  runs no app effects or render targets yet (`BUI_effect_error` says "effects are
+  not supported on Metal yet"): an effect item draws its fallback image, a pass into a
+  render target draws nothing.
 - **Node.js and React** (`@blender-ui/native`, `@blender-ui/react`) run headless on
   macOS: BUI runs on its own thread under Node, and AppKit only allows windows on
   the main thread. The QuickJS runtime (`bui-runtime`, apps made with `bui build`)
@@ -242,7 +272,7 @@ Blender's Ctrl** (Cmd+C, Cmd+V, Cmd+Z, Cmd+wheel) and **Option is Alt**.
   `buipy` and that nothing is registered twice. Confirmed on [DanNoby](https://github.com/DanNoby)'s
   Mac from `main` (issue #6, log of 2026-11-07): all 21 tests in `buipy_imgui` pass, including
   `test_cocoa_classes_come_from_buipy`, and the log has no `objc:` warning. Still expected in that log:
-  `gpu_parity: no GPU device, skipped` (there is no Metal renderer) and
+  `gpu_parity: no GPU device, skipped` (there was no Metal renderer then) and
   `[imgui-error] Missing End()` (a test of error reporting).
 - Python: when tkinter is importable, BUI starts a hidden Tk first (Tk insists on
   creating the application object). `BUI_MAC_TK=0` skips that; `BUI_HOST=tk`

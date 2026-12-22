@@ -144,7 +144,7 @@ const tablesBase = {
       ["RAM, 1000 / 100 cells", "35 / 28 MB", "<strong>24 / 21 MB</strong>", "45 / 47 MB", "47 / 40 MB"],
       ["GPU memory", "19–22 MB", "<strong>none</strong>", "19–24 MB", "16–21 MB"],
     ],
-    note: "The GPU renderer is off by default: Application::new().gpu(true), tk.Tk(gpu=True), bui.set_gpu(True) or BUI_GPU=1. Its shaders evaluate the software raster's formulas: 10 of 172,800 pixels differ by more than 3/255.",
+    note: "The GPU renderer is off by default: Application::new().gpu(true), tk.Tk(gpu=True), bui.set_gpu(True) or BUI_GPU=1. Its shaders evaluate the software raster's formulas: 10 of 211,200 pixels differ by more than 3/255 (Metal).",
   },
   frameTimes: {
     caption: "Python and C, the full component demo (520×900)",

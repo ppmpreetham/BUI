@@ -341,7 +341,9 @@ elseif(APPLE)
   target_sources(bui_kit PRIVATE intern/kit_window_cocoa.m)
   set_source_files_properties(intern/kit_window_cocoa.m PROPERTIES COMPILE_OPTIONS "-fno-objc-arc")
   target_compile_definitions(bui_kit PRIVATE BUI_WINDOW_COCOA)
-  target_link_libraries(bui_kit PUBLIC "-framework Cocoa" "-framework CoreGraphics" objc)
+  # QuartzCore: the CAMetalLayer the GPU renderer (gpu_metal.m) draws into
+  target_link_libraries(bui_kit PUBLIC "-framework Cocoa" "-framework CoreGraphics"
+                                       "-framework QuartzCore" objc)
 elseif(ANDROID)
   # Native window on Android: the activity's surface (android_native_app_glue), software raster.
   target_sources(bui_kit PRIVATE intern/kit_window_android.c)

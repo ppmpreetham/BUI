@@ -15,13 +15,19 @@
  *
  * SPDX-License-Identifier: GPL-2.0-or-later */
 
-#if defined(_WIN32) && defined(BUI_GPU) /* BUI_GPU: features.json */
+#if (defined(_WIN32) || defined(__APPLE__)) && defined(BUI_GPU) /* BUI_GPU: features.json */
 
 #  include "gpu_device.h"
 
 #  include <stdio.h>
 #  include <stdlib.h>
 #  include <string.h>
+#  ifdef _WIN32
+#    ifndef WIN32_LEAN_AND_MEAN
+#      define WIN32_LEAN_AND_MEAN
+#    endif
+#    include <windows.h>
+#  endif
 
 #  define MASK_MAP 16384 /* power of two */
 #  define MASK_MAP_FILL 12000
@@ -136,6 +142,9 @@ static int device_init(BuiGpu *g)
   if (!atlas_create(g, &g->mask, 2048, 1)) {
     return bui_gpu_fail("atlas", 0);
   }
+  if (g->ops->submit) {
+    g->ops->submit(g); /* a raster that never draws must not hold a command buffer */
+  }
   return 1;
 }
 
@@ -167,33 +176,98 @@ static void device_exit(BuiGpu *g)
   g->dev = NULL;
 }
 
-static DWORD WINAPI device_thread(void *arg)
+static void device_state_set(BuiGpu *g, long s)
 {
-  BuiGpu *g = (BuiGpu *)arg;
+#  ifdef _WIN32
+  InterlockedExchange(&g->state, s);
+#  else
+  __atomic_store_n(&g->state, s, __ATOMIC_RELEASE);
+#  endif
+}
+
+static long device_state_get(BuiGpu *g)
+{
+#  ifdef _WIN32
+  return InterlockedCompareExchange(&g->state, 0, 0);
+#  else
+  return __atomic_load_n(&g->state, __ATOMIC_ACQUIRE);
+#  endif
+}
+
+static void device_run(BuiGpu *g)
+{
   int ok = device_init(g);
+#  ifdef _WIN32
   if (!ok && g->ops->api == BUI_GPU_API_D3D12) {
     device_exit(g);
     bui_gpu_fail("Direct3D 12 (falling back to Direct3D 11)", 0);
     g->ops = &bui_gpu_d3d11_ops;
     ok = device_init(g);
   }
-  InterlockedExchange(&g->state, ok ? 1 : -1);
+#  endif
+  device_state_set(g, ok ? 1 : -1);
+}
+
+#  ifdef _WIN32
+static DWORD WINAPI device_thread(void *arg)
+{
+  device_run((BuiGpu *)arg);
   return 0;
 }
 
-BuiGpu *bui_gpu_create(void *hwnd, int alpha)
+static int thread_start(BuiGpu *g)
+{
+  g->thread = CreateThread(NULL, 0, device_thread, g, 0, NULL);
+  return g->thread != NULL;
+}
+
+static void thread_join(BuiGpu *g)
+{
+  WaitForSingleObject(g->thread, INFINITE);
+  CloseHandle(g->thread);
+}
+#  else
+static void *device_thread(void *arg)
+{
+  device_run((BuiGpu *)arg);
+  return NULL;
+}
+
+static int thread_start(BuiGpu *g)
+{
+  return pthread_create(&g->thread, NULL, device_thread, g) == 0;
+}
+
+static void thread_join(BuiGpu *g)
+{
+  pthread_join(g->thread, NULL);
+}
+#  endif
+
+/* The backend BUI_gpu_api() names, on this platform. */
+static const BuiGpuOps *ops_for(BuiGpuApi api)
+{
+#  ifdef _WIN32
+  return api == BUI_GPU_API_D3D12 ? &bui_gpu_d3d12_ops : &bui_gpu_d3d11_ops;
+#  else
+  (void)api;
+  return &bui_gpu_metal_ops;
+#  endif
+}
+
+BuiGpu *bui_gpu_create(void *handle, int alpha)
 {
   BuiGpu *g = (BuiGpu *)calloc(1, sizeof(BuiGpu));
   if (!g) {
     return NULL;
   }
-  g->ops = BUI_gpu_api() == BUI_GPU_API_D3D12 ? &bui_gpu_d3d12_ops : &bui_gpu_d3d11_ops;
-  g->hwnd = (HWND)hwnd;
+  g->ops = ops_for(BUI_gpu_api());
+  g->handle = handle;
   g->alpha = alpha;
   g->mask_map = (BuiGpuSlot *)calloc(MASK_MAP, sizeof(BuiGpuSlot));
   g->img_map = (BuiGpuSlot *)calloc(IMG_MAP, sizeof(BuiGpuSlot));
-  g->thread = g->mask_map && g->img_map ? CreateThread(NULL, 0, device_thread, g, 0, NULL) : NULL;
-  if (!g->thread) {
+  g->thread_live = g->mask_map && g->img_map && thread_start(g);
+  if (!g->thread_live) {
     bui_gpu_free(g);
     return NULL;
   }
@@ -202,16 +276,16 @@ BuiGpu *bui_gpu_create(void *hwnd, int alpha)
 
 int bui_gpu_state(BuiGpu *g, int wait)
 {
-  if (wait && g->thread) {
-    WaitForSingleObject(g->thread, INFINITE);
+  if (wait && g->thread_live) {
+    thread_join(g);
+    g->thread_live = 0;
   }
-  const LONG s = InterlockedCompareExchange(&g->state, 0, 0);
-  if (s != 0 && g->thread) {
-    WaitForSingleObject(g->thread, INFINITE);
-    CloseHandle(g->thread);
-    g->thread = NULL;
+  const long s = device_state_get(g);
+  if (s != 0 && g->thread_live) {
+    thread_join(g);
+    g->thread_live = 0;
   }
-  return (int)s;
+  return s == 1 && g->ops->state ? g->ops->state(g) : (int)s;
 }
 
 BuiGpuApi bui_gpu_api_of(const BuiGpu *g)
@@ -224,9 +298,8 @@ void bui_gpu_free(BuiGpu *g)
   if (!g) {
     return;
   }
-  if (g->thread) {
-    WaitForSingleObject(g->thread, INFINITE);
-    CloseHandle(g->thread);
+  if (g->thread_live) {
+    thread_join(g);
   }
   device_exit(g);
   free(g->dtex);
@@ -346,8 +419,11 @@ static void dtex_get(BuiGpu *g, int id)
     }
     for (int i = 0; i < n; i++) {
       const int *r = rects[i];
-      g->ops->tex_update(g, t->tex, r[0], r[1], r[2], r[3],
-                         v.rgba + ((size_t)r[1] * v.w + r[0]) * 4, v.w * 4);
+      if (!g->ops->tex_update(g, t->tex, r[0], r[1], r[2], r[3],
+                              v.rgba + ((size_t)r[1] * v.w + r[0]) * 4, v.w * 4))
+      {
+        return; /* the old gen: tried again at the next draw */
+      }
     }
     t->gen = v.gen;
     return;
@@ -802,7 +878,9 @@ int bui_gpu_mask(BuiGpu *g, const void *key, unsigned gen, const uint8_t *mask, 
     mask_reset(g); /* empty now, and the map slot must be found again */
     return bui_gpu_mask(g, key, gen, mask, w, h, r_x, r_y);
   }
-  g->ops->tex_update(g, g->mask.tex, x, y, w, h, mask, w);
+  if (!g->ops->tex_update(g, g->mask.tex, x, y, w, h, mask, w)) {
+    return 0;
+  }
   if (key) {
     BuiGpuSlot *s = &g->mask_map[idx];
     s->k1 = k1;
@@ -848,18 +926,21 @@ static void slug_reset(BuiGpu *g)
   g->slug_n = g->curve_next = g->band_next = 0;
 }
 
-/* Uploads `count` texels at linear index `at`, row by row. */
-static void slug_upload(BuiGpu *g, BuiGpuTex *tex, int at, const void *data, int count, int texel)
+/* Uploads `count` texels at linear index `at`, row by row. 0 when an upload failed. */
+static int slug_upload(BuiGpu *g, BuiGpuTex *tex, int at, const void *data, int count, int texel)
 {
   const char *p = (const char *)data;
   while (count > 0) {
     const int x = at % SLUG_W, y = at / SLUG_W;
     const int n = count < SLUG_W - x ? count : SLUG_W - x;
-    g->ops->tex_update(g, tex, x, y, n, 1, p, n * texel);
+    if (!g->ops->tex_update(g, tex, x, y, n, 1, p, n * texel)) {
+      return 0;
+    }
     p += (size_t)n * texel;
     at += n;
     count -= n;
   }
+  return 1;
 }
 
 typedef struct SlugSort {
@@ -882,8 +963,16 @@ static float max3(float a, float b, float c)
   return a > b ? (a > c ? a : c) : (b > c ? b : c);
 }
 
+/* What slug_build did; below SLUG_EMPTY nothing may be cached. */
+typedef enum SlugBuild {
+  SLUG_UPLOAD_FAILED = -2,
+  SLUG_FULL = -1, /* the caller resets and retries */
+  SLUG_EMPTY = 0,
+  SLUG_BUILT = 1,
+} SlugBuild;
+
 /* Builds and uploads a glyph's curve and band data. */
-static int slug_build(BuiGpu *g, BuiGpuSlugGlyph *sg, const float *cv, int n, const float bb[4])
+static SlugBuild slug_build(BuiGpu *g, BuiGpuSlugGlyph *sg, const float *cv, int n, const float bb[4])
 {
   const int nb = n < 8 ? 1 : (n / 4 < SLUG_MAX_BANDS ? n / 4 : SLUG_MAX_BANDS);
   const float w = bb[2] - bb[0] > 1.0f ? bb[2] - bb[0] : 1.0f;
@@ -896,12 +985,12 @@ static int slug_build(BuiGpu *g, BuiGpuSlugGlyph *sg, const float *cv, int n, co
   const int max_entries = 2 * nb * n;
   const int need_band = 2 * nb + max_entries, need_curve = 2 * n;
   if (need_curve > SLUG_W * SLUG_H / 4 || need_band > SLUG_W * SLUG_H / 4) {
-    return 0; /* absurd glyph */
+    return SLUG_EMPTY; /* absurd glyph */
   }
   if (g->curve_next + need_curve > SLUG_W * SLUG_H || g->band_next + need_band > SLUG_W * SLUG_H ||
       g->slug_n >= SLUG_MAP_FILL)
   {
-    return -1; /* full: caller resets and retries */
+    return SLUG_FULL;
   }
   float *ct = (float *)malloc(sizeof(float) * 8 * (size_t)n);
   uint32_t *bt = (uint32_t *)malloc(sizeof(uint32_t) * 2 * (size_t)need_band);
@@ -910,7 +999,7 @@ static int slug_build(BuiGpu *g, BuiGpuSlugGlyph *sg, const float *cv, int n, co
     free(ct);
     free(bt);
     free(tmp);
-    return 0;
+    return SLUG_EMPTY;
   }
   const int cbase = g->curve_next; /* even: a curve never straddles a row */
   for (int i = 0; i < n; i++) {
@@ -956,13 +1045,16 @@ static int slug_build(BuiGpu *g, BuiGpuSlugGlyph *sg, const float *cv, int n, co
       at += m;
     }
   }
-  slug_upload(g, g->curve_tex, cbase, ct, 2 * n, 16);
-  slug_upload(g, g->band_tex, bbase, bt, at, 8);
-  g->curve_next += 2 * n;
-  g->band_next += at;
+  const int uploaded = slug_upload(g, g->curve_tex, cbase, ct, 2 * n, 16) &&
+                       slug_upload(g, g->band_tex, bbase, bt, at, 8);
   free(ct);
   free(bt);
   free(tmp);
+  if (!uploaded) {
+    return SLUG_UPLOAD_FAILED;
+  }
+  g->curve_next += 2 * n;
+  g->band_next += at;
   memcpy(sg->bbox, bb, sizeof(float[4]));
   sg->band[0] = hs;
   sg->band[1] = -bb[1] * hs;
@@ -973,7 +1065,7 @@ static int slug_build(BuiGpu *g, BuiGpuSlugGlyph *sg, const float *cv, int n, co
   sg->loc[2] = nb;
   sg->loc[3] = 0;
   sg->ok = 1;
-  return 1;
+  return SLUG_BUILT;
 }
 
 int bui_gpu_slug_glyph(BuiGpu *g, int face, int glyph, unsigned gen, float r_bbox[4],
@@ -1002,8 +1094,12 @@ int bui_gpu_slug_glyph(BuiGpu *g, int face, int glyph, unsigned gen, float r_bbo
     float bb[4];
     sg->ok = 0;
     if (bui_text_glyph_outline(face, glyph, &cv, &n, bb)) {
-      int got = slug_build(g, sg, cv, n, bb);
-      if (got < 0) {
+      const SlugBuild got = slug_build(g, sg, cv, n, bb);
+      if (got == SLUG_UPLOAD_FAILED) {
+        free(cv);
+        return 0;
+      }
+      if (got == SLUG_FULL) {
         slug_reset(g);
         free(cv);
         return bui_gpu_slug_glyph(g, face, glyph, gen, r_bbox, r_band, r_loc);
@@ -1060,7 +1156,9 @@ int bui_gpu_image(BuiGpu *g, uint64_t key, const uint32_t *argb, int w, int h, i
     img_reset(g);
     return bui_gpu_image(g, key, argb, w, h, r_x, r_y);
   }
-  g->ops->tex_update(g, g->rgba.tex, x, y, w, h, argb, w * 4);
+  if (!g->ops->tex_update(g, g->rgba.tex, x, y, w, h, argb, w * 4)) {
+    return 0;
+  }
   BuiGpuSlot *s = &g->img_map[idx];
   s->k1 = k1;
   s->k2 = k2;
@@ -1095,11 +1193,8 @@ static int big_upload(BuiGpu *g, BuiGpuBig *t, int create, const uint32_t *px, i
   const int nv12 = t->format != BUI_PIXMAP_ARGB;
   const uint8_t *uv = (const uint8_t *)px + (size_t)t->w * t->h;
   if (!create) {
-    g->ops->tex_update(g, t->tex, 0, 0, t->w, t->h, px, stride * (nv12 ? 1 : 4));
-    if (nv12) {
-      g->ops->tex_update(g, t->uv, 0, 0, t->w / 2, t->h / 2, uv, t->w);
-    }
-    return 1;
+    return g->ops->tex_update(g, t->tex, 0, 0, t->w, t->h, px, stride * (nv12 ? 1 : 4)) &&
+           (!nv12 || g->ops->tex_update(g, t->uv, 0, 0, t->w / 2, t->h / 2, uv, t->w));
   }
   const int flags = t->stream ? 0 : BUI_TEX_IMMUTABLE;
   if (!nv12) { /* 0xAARRGGBB in memory order */
@@ -1140,6 +1235,12 @@ int bui_gpu_max_texture(BuiGpu *g)
   return g->max_tex > 0 ? g->max_tex : 8192;
 }
 
+int bui_gpu_dot_grid_on(const BuiGpu *g)
+{
+  /* the checked-in Direct3D bytecode (gpu_d3d11_shaders.h, build.sh) predates K_DOTGRID */
+  return g->ops->api == BUI_GPU_API_METAL;
+}
+
 int bui_gpu_image_tex(BuiGpu *g, uint64_t key, uint64_t base, int stream, int format,
                       const uint32_t *px, int stride, int w, int h)
 {
@@ -1153,7 +1254,11 @@ int bui_gpu_image_tex(BuiGpu *g, uint64_t key, uint64_t base, int stream, int fo
         (t->key == key || (stream && t->stream && t->base == base)))
     {
       if (t->key != key) { /* the stream's next frame: in place, no new texture */
-        big_upload(g, t, 0, px, stride);
+        flush(g); /* draws recorded so far still need the old frame */
+        if (!big_upload(g, t, 0, px, stride)) {
+          big_release(g, t); /* maybe half updated (NV12 has two planes) */
+          return 0;
+        }
         t->key = key;
       }
       t->used = g->frame;
@@ -1203,11 +1308,11 @@ void bui_gpu_damage(BuiGpu *g, int x, int y, int w, int h)
     g->dmg_full = 1;
     return;
   }
-  RECT *r = &g->dmg[g->n_dmg++];
-  r->left = x;
-  r->top = y;
-  r->right = x + w;
-  r->bottom = y + h;
+  BuiGpuRect *r = &g->dmg[g->n_dmg++];
+  r->x0 = x;
+  r->y0 = y;
+  r->x1 = x + w;
+  r->y1 = y + h;
 }
 
 /** \} */
@@ -1273,7 +1378,7 @@ static void flush(BuiGpu *g)
 
 static int ensure_swap(BuiGpu *g)
 {
-  if (!g->hwnd) { /* offscreen */
+  if (!g->handle) { /* offscreen */
     return 0;
   }
   if (g->has_swap && slack_fits(g, g->sw, g->w) && slack_fits(g, g->sh, g->h)) {
@@ -1296,7 +1401,7 @@ void bui_gpu_clear(BuiGpu *g, int x, int y, int w, int h)
   if (!g->alpha || !g->has_target || g->fw != g->w || g->fh != g->h) {
     return; /* a new target starts transparent */
   }
-  const RECT rect = {x, y, x + w, y + h};
+  const BuiGpuRect rect = {x, y, x + w, y + h};
   g->ops->clear(g, &rect);
 }
 
@@ -1308,15 +1413,16 @@ int bui_gpu_present(BuiGpu *g, int full)
     if (g->ops->submit) {
       g->ops->submit(g);
     }
-    return g->has_target && !g->alpha; /* no alpha surface: the renderer is given up */
+    /* no alpha surface: the renderer is given up */
+    return g->has_target && !g->alpha ? BUI_PRESENT_OK : BUI_PRESENT_LOST;
   }
   for (int i = 0; i < g->n_dmg; i++) { /* clamp: DXGI rejects rects outside the buffer */
-    RECT *r = &g->dmg[i];
-    r->left = r->left < 0 ? 0 : r->left;
-    r->top = r->top < 0 ? 0 : r->top;
-    r->right = r->right > g->w ? g->w : r->right;
-    r->bottom = r->bottom > g->h ? g->h : r->bottom;
-    if (r->right <= r->left || r->bottom <= r->top) {
+    BuiGpuRect *r = &g->dmg[i];
+    r->x0 = r->x0 < 0 ? 0 : r->x0;
+    r->y0 = r->y0 < 0 ? 0 : r->y0;
+    r->x1 = r->x1 > g->w ? g->w : r->x1;
+    r->y1 = r->y1 > g->h ? g->h : r->y1;
+    if (r->x1 <= r->x0 || r->y1 <= r->y0) {
       *r = g->dmg[--g->n_dmg];
       i--;
     }
@@ -1325,29 +1431,29 @@ int bui_gpu_present(BuiGpu *g, int full)
   /* copying rects adding up to half the frame or more: one copy of it all is cheaper */
   long area = 0;
   for (int k = 0; k < 2 && !whole && !g->prev_whole; k++) {
-    const RECT *rs = k ? g->prev : g->dmg;
+    const BuiGpuRect *rs = k ? g->prev : g->dmg;
     for (int i = 0, n = k ? g->n_prev : g->n_dmg; i < n; i++) {
-      area += (long)(rs[i].right - rs[i].left) * (rs[i].bottom - rs[i].top);
+      area += (long)(rs[i].x1 - rs[i].x0) * (rs[i].y1 - rs[i].y0);
     }
   }
   /* the buffer is two frames old (or of the bitblt model): the whole frame; else what changed
    * this frame and the last one, the rest is already there */
   const int copy_whole = whole || g->prev_whole || area * 2 >= (long)g->w * g->h;
-  RECT copy[32];
+  BuiGpuRect copy[32];
   int n_copy = 0;
   if (!copy_whole) {
-    memcpy(copy, g->dmg, sizeof(RECT) * (size_t)g->n_dmg);
-    memcpy(copy + g->n_dmg, g->prev, sizeof(RECT) * (size_t)g->n_prev);
+    memcpy(copy, g->dmg, sizeof(BuiGpuRect) * (size_t)g->n_dmg);
+    memcpy(copy + g->n_dmg, g->prev, sizeof(BuiGpuRect) * (size_t)g->n_prev);
     n_copy = g->n_dmg + g->n_prev;
   }
   g->prev_whole = whole;
   g->n_prev = whole ? 0 : g->n_dmg;
-  memcpy(g->prev, g->dmg, sizeof(RECT) * (size_t)g->n_prev);
+  memcpy(g->prev, g->dmg, sizeof(BuiGpuRect) * (size_t)g->n_prev);
   const int dirty = !(full || g->dmg_full || g->swap_fresh) && g->n_dmg > 0;
   const int st = g->ops->present(g, copy_whole, copy, n_copy, g->dmg, dirty ? g->n_dmg : 0);
   g->swap_fresh = st == BUI_PRESENT_OCCLUDED;
   g->n_dmg = g->dmg_full = 0;
-  return st != BUI_PRESENT_LOST;
+  return st;
 }
 
 int bui_gpu_read(BuiGpu *g, uint32_t *dst, int w, int h)
@@ -1367,8 +1473,8 @@ int bui_gpu_read(BuiGpu *g, uint32_t *dst, int w, int h)
 
 /** \} */
 
-#else /* no GPU renderer on Windows here (built without BUI_GPU; Linux has gpu_gl.c): every
-       * raster stays in software */
+#else /* no GPU renderer here (built without BUI_GPU; Linux has gpu_gl.c): every raster stays
+       * in software */
 
 #  include "gpu_d3d11.h"
 
@@ -1393,9 +1499,9 @@ int bui_gpu_slug_glyph(BuiGpu *g, int face, int glyph, unsigned gen, float r_bbo
   (void)r_loc;
   return 0;
 }
-BuiGpu *bui_gpu_create(void *hwnd, int alpha)
+BuiGpu *bui_gpu_create(void *handle, int alpha)
 {
-  (void)hwnd;
+  (void)handle;
   (void)alpha;
   return NULL;
 }
@@ -1435,6 +1541,11 @@ int bui_gpu_image_tex(BuiGpu *g, uint64_t key, uint64_t base, int stream, int fo
   return 0;
 }
 int bui_gpu_max_texture(BuiGpu *g)
+{
+  (void)g;
+  return 0;
+}
+int bui_gpu_dot_grid_on(const BuiGpu *g)
 {
   (void)g;
   return 0;
@@ -1562,7 +1673,7 @@ int bui_gpu_present(BuiGpu *g, int full)
 {
   (void)g;
   (void)full;
-  return 0;
+  return BUI_PRESENT_LOST;
 }
 int bui_gpu_read(BuiGpu *g, uint32_t *dst, int w, int h)
 {
@@ -1575,4 +1686,4 @@ int bui_gpu_read(BuiGpu *g, uint32_t *dst, int w, int h)
 
 #  endif /* !BUI_GPU_GL */
 
-#endif /* _WIN32 && BUI_GPU */
+#endif /* (_WIN32 || __APPLE__) && BUI_GPU */

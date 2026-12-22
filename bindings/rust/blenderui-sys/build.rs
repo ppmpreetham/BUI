@@ -139,10 +139,16 @@ fn main() {
             println!("cargo:rustc-link-lib=dl");
         }
         if target == "macos" {
-            // the Cocoa window host (kit/intern/kit_window_cocoa.m): static
+            // the Cocoa window host (kit/intern/kit_window_cocoa.m, its CAMetalLayer): static
             // libraries don't carry CMake's framework links to rustc
-            for fw in ["Cocoa", "CoreGraphics"] {
+            for fw in ["Cocoa", "CoreGraphics", "QuartzCore"] {
                 println!("cargo:rustc-link-lib=framework={fw}");
+            }
+            // the Metal renderer (gpu/intern/gpu_metal.m)
+            if std::env::var_os("CARGO_FEATURE_GPU").is_some() {
+                for fw in ["Metal", "Foundation"] {
+                    println!("cargo:rustc-link-lib=framework={fw}");
+                }
             }
             // video (movie_avf.m) and its sound (device_coreaudio.c). `rustc-link-lib`, not
             // `rustc-link-arg`: only a link-lib reaches the crates that depend on this one (a

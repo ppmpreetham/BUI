@@ -247,12 +247,16 @@ impl GpuTarget {
         }
     }
 
-    /// The last drawn frame as `0x00RRGGBB` rows (waits for the GPU).
+    /// The last drawn frame as `0x00RRGGBB` rows (waits for the GPU). Empty when it could not be read back
+    /// (a lost device).
     #[must_use]
     pub fn pixels(&self) -> &[u32] {
         let (w, h) = self.size;
         // SAFETY: the kit returns `w * h` pixels owned by the raster; they stay valid until the next frame.
-        unsafe { std::slice::from_raw_parts(sys::BUI_raster_pixels(self.raster.as_ptr()), w * h) }
+        unsafe {
+            let p = sys::BUI_raster_pixels(self.raster.as_ptr());
+            if p.is_null() { &[] } else { std::slice::from_raw_parts(p, w * h) }
+        }
     }
 
     /// The size it was made with.

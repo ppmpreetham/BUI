@@ -259,7 +259,7 @@ def theme_color(key: str):
 
 
 def set_gpu(on: bool = True) -> None:
-    """Draw new native windows on the GPU (Direct3D 11 / OpenGL 3.3): the same pixels as
+    """Draw new native windows on the GPU (Direct3D 11 / Metal / OpenGL 3.3): the same pixels as
     the software raster, with rasterization off the CPU. Falls back to the
     software raster where no device exists. ``BUI_GPU=1``/``0`` overrides.
     Per window: ``Tk(gpu=True)``."""

@@ -46,7 +46,7 @@ Each row has a status: **Works** when it works and is tested, **Partial** when c
     ["Rust components", "partial", "No async resources (<code>use_resource</code>) and no generic components yet"],
     ["Dear ImGui", "partial", "Python and safe Rust skip the <code>va_list</code>, <code>void*</code> and C-callback functions; in the Blender-widgets build, title bars, tooltips, plain popups, tables and the color picker keep ImGui's drawing"],
     ["npm packages", "partial", "Prebuilt for Windows x64, Linux x64 and macOS, one optional package per platform; no musl or arm64 Linux"],
-    ["macOS", "partial", "The Cocoa window host works: checked by CI and tried by hand on three Macs (two Apple Silicon, one Intel) (<a href='https://github.com/ppmpreetham/BUI/blob/main/docs/macos-testing.md'>testing guide</a>); JavaScript is headless there; no GPU renderer yet"],
+    ["macOS", "partial", "The Cocoa window host works: checked by CI and tried by hand on three Macs (two Apple Silicon, one Intel) (<a href='https://github.com/ppmpreetham/BUI/blob/main/docs/macos-testing.md'>testing guide</a>); JavaScript is headless there; the GPU renderer (Metal) is opt-in"],
     ["WebAssembly", "partial", "A Rust app runs in a browser <code>&lt;canvas&gt;</code> (<code>blenderui-web</code>: the software raster, one thread, the primary pointer button, the wheel and keys); the React and DOM-like APIs on top are not built yet"],
     ["Accessibility", "partial", "Screen readers through AccessKit: UI Automation (Windows) works; AT-SPI (Linux) and NSAccessibility (macOS) are next"],
     ["Themes", "partial", "Dark and Light work; loading other Blender theme files doesn't yet"],
@@ -58,7 +58,7 @@ Each row has a status: **Works** when it works and is tested, **Partial** when c
 <StatusTable
   rows={[
     ["React on WebAssembly", "planned", "<code>@blender-ui/react</code> and the DOM-like API in the browser, unchanged, on top of today's <code>blenderui-web</code>"],
-    ["macOS GPU and JavaScript windows", "planned", "The GPU renderer on Metal (or the OpenGL backend), and Node windows on the main thread"],
+    ["macOS GPU and JavaScript windows", "partial", "The GPU renderer on Metal works (<code>BUI_GPU=1</code>); next, app effects and render targets on Metal, and Node windows on the main thread"],
     ["More GPU backends", "planned", "Vulkan and WebGPU, drawing the same instance stream as Direct3D 11 and OpenGL"],
     ["More from Blender's source", "planned", "IME on X11 and macOS, search-as-you-type popups, units in number fields, widget drag and drop"],
     ["Qt parity", "planned", "Measure against PySide6, run the same programs on Qt and BUI, fill in the missing classes, then let <code>import PySide6</code> programs run unchanged"],
