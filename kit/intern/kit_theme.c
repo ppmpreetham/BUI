@@ -122,6 +122,19 @@ static bool key_set_color(const TKey *k, const uchar c[4])
     return false;
   }
   memcpy((uchar *)&bk_theme + k->off, c, 4);
+  /* The three optional menu_item.*.hover colours: remember that the theme named
+   * them. Their value cannot say it (a fill may be transparent), and the draw
+   * code needs it to know whether to derive the row or paint it. */
+  const size_t hover = offsetof(BKTheme, menu_item_hover);
+  if (k->off == hover + offsetof(BKWCol, outline)) {
+    bk_theme.menu_item_hover_set |= BK_HOVER_BORDER;
+  }
+  else if (k->off == hover + offsetof(BKWCol, inner)) {
+    bk_theme.menu_item_hover_set |= BK_HOVER_BACKGROUND;
+  }
+  else if (k->off == hover + offsetof(BKWCol, text)) {
+    bk_theme.menu_item_hover_set |= BK_HOVER_TEXT;
+  }
   return true;
 }
 

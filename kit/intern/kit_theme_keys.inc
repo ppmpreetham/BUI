@@ -199,6 +199,11 @@ TK_COLOR("menu_item.background.selected", "user_interface.wcol_menu_item.inner_s
 TK_COLOR("menu_item.fill", "user_interface.wcol_menu_item.item", menu_item.item)
 TK_COLOR("menu_item.text", "user_interface.wcol_menu_item.text", menu_item.text)
 TK_COLOR("menu_item.text.selected", "user_interface.wcol_menu_item.text_sel", menu_item.text_sel)
+/* BUI adds a hover for a menu row: Blender derives it from the row's ink, which
+ * cannot say "the pointer is here" as a filled row does. */
+TK_COLOR("menu_item.border.hover", "", menu_item_hover.outline)
+TK_COLOR("menu_item.background.hover", "", menu_item_hover.inner)
+TK_COLOR("menu_item.text.hover", "", menu_item_hover.text)
 TK_FLAG("menu_item.gradient.enabled", "user_interface.wcol_menu_item.show_shaded", menu_item.shaded)
 TK_SHORT("menu_item.gradient.top", "user_interface.wcol_menu_item.shadetop", menu_item.shadetop)
 TK_SHORT("menu_item.gradient.bottom", "user_interface.wcol_menu_item.shadedown", menu_item.shadedown)

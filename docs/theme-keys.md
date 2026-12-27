@@ -247,6 +247,9 @@ These fill in several keys at once. A key the theme sets itself always wins over
 | `menu_item.fill` | `user_interface.wcol_menu_item.item` | yes |
 | `menu_item.text` | `user_interface.wcol_menu_item.text` | yes |
 | `menu_item.text.selected` | `user_interface.wcol_menu_item.text_sel` | yes |
+| `menu_item.border.hover` |  | yes |
+| `menu_item.background.hover` |  | yes |
+| `menu_item.text.hover` |  | yes |
 | `menu_item.gradient.enabled` | `user_interface.wcol_menu_item.show_shaded` | yes |
 | `menu_item.gradient.top` | `user_interface.wcol_menu_item.shadetop` | yes |
 | `menu_item.gradient.bottom` | `user_interface.wcol_menu_item.shadedown` | yes |

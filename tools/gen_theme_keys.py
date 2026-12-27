@@ -247,6 +247,10 @@ def table(blender):
         rows.append((f"{widget}.emboss.enabled", "", "emboss", f"{field}.no_emboss", ""))
         for corner, flag in CORNERS:
             rows.append((f"{widget}.corners.{corner}", "", "corner", f"{field}.square_corners", flag))
+    # BUI's own: a menu row's hover fill and ink (BKTheme.menu_item_hover).
+    # Blender derives a hover from the row's text, which is a grey on every theme.
+    for fleaf, field in (("border", "outline"), ("background", "inner"), ("text", "text")):
+        rows.append((f"menu_item.{fleaf}.hover", "", "color", f"menu_item_hover.{field}", ""))
     for field, kind, bkey, fkey in GLOBALS:
         rows.append((fkey or friendly(bkey), bkey or "", kind, field, ""))
     for friendly_key, bkey, *_ in rows:  # every Blender name must exist in the preset
