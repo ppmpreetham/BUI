@@ -539,6 +539,7 @@ void bk_invalidate(BKNode *n);
 void bk_relayout(BKNode *n);
 void bk_stale(BKNode *n);      /* n and its ancestors measure again */
 void bk_measure_reset(void);   /* every node measures again (theme, scale, font) */
+int bk_epoch(void);            /* the measure epoch: (theme, scale, font) changed when it moved */
 void bk_natural(BKNode *n, int *r_w, int *r_h);
 void bk_arrange(BKNode *n, int x, int y, int w, int h);
 void bk_draw_tree(BKNode *n);
@@ -581,6 +582,12 @@ void bk_strs_set(BKStrs *s, const char *const *v, int n);
 void bk_strs_free(BKStrs *s);
 void bk_retain(void *ref);
 void bk_release(void *ref);
+/* Forget a node's own host-drawn marks: a tab's icon and close box
+ * (kit_widgets.c), a tree's row icons (kit_views.c). BK_node_clear_marks
+ * (kit_core.c) walks the subtree and calls both. */
+void bk_tabs_clear_marks(BKNode *n);
+void bk_tabs_items_changed(BKNode *n); /* the tab labels were replaced: measure them again */
+void bk_tree_clear_marks(BKNode *n);
 
 /* Value helpers shared by classes. */
 void bk_set_value(BKNode *n, double v);           /* clamp + notify */

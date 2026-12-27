@@ -18,6 +18,7 @@ public import bui.menu;
 public import bui.node;
 public import bui.raster;
 public import bui.rsx;
+public import bui.tabs;
 public import bui.textarea;
 public import bui.theme;
 public import bui.tree;

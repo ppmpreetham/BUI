@@ -18,6 +18,10 @@ All notable changes to **blenderui** (BUI). The format follows
 - **`calc()` mixing a percentage and a length in a position** (`radial-gradient(at calc(50px + 50%) ...)`, `background-position`, `background-size`) dropped the whole value.
 - Web-platform-tests: **4,924 of 7,135 pass (69.0%)**, from 4,860.
 
+### Added
+- **A tab's icon and close box are drawn by the host** (`BK_tabs_set_tab_icon`, `BK_tabs_set_tab_close`, `setTabIcon` / `setTabClose` in D). Blender's tabs are labels; a browser's are an icon, a name and an X, and none of the three is a theme key. The kit keeps the tab's width, the gap either side of the label and the label's own ellipsis, and calls the host's pen once per mark with a box (the icon at the tab's left, the close box at its right), the tab's index, its page, whether it is the current tab and whether the pointer is over it - which is when a browser shows the X at all. A press in the close box sends `BK_EV_CLOSE` (the tab's index, its page as the event's ref) instead of selecting the tab: the host closes the page and takes the tab away. Either mark can be set without the other, and NULL gives the room back, so a strip that asks for nothing is exactly as before.
+- **The tab strip scrolls when its tabs outgrow the window.** The current tab is brought back into view on every relayout and the wheel walks the strip, as a Blender header scrolls through the view2d. A strip that does not fit can also show a box at either edge with a chevron that pages one windowful at a time - drawn on the same grid and at the same weight as the kit's other marks, dim where the strip has nowhere left to go, and never part of a tab's hit area. The arrows are opt-in (`BK_set_num(tabs, "arrows", 1)`, `tabs.set("arrows", true)` in D), off by default because Blender's headers have no arrow boxes: a strip without marks and without `arrows` lays out and draws exactly as before, and a marked strip still keeps Blender's truncated tab width unless a mark widens it. The header also grows to fit text drawn at the node's own font scale.
+
 ## [0.6.0] - 2026-11-26
 
 ### Added

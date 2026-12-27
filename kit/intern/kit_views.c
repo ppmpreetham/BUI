@@ -1414,18 +1414,12 @@ void BK_tree_set_row_icon(BKNode *n, BKRowIconFn draw, void *user)
   bk_invalidate(n);
 }
 
-void BK_node_clear_marks(BKNode *n)
+void bk_tree_clear_marks(BKNode *n)
 {
-  if (!n) {
-    return;
-  }
   if (n->cls == &bk_cls_tree) {
     TreeData *t = TREE(n);
     t->row_icon = NULL;
     t->row_icon_user = NULL;
-  }
-  for (int i = 0; i < n->nkids; i++) {
-    BK_node_clear_marks(n->kids[i]);
   }
 }
 

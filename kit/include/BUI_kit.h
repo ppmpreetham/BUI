@@ -132,7 +132,11 @@ enum {
   /* A pinch or a turn over an "events" node (two fingers, or a trackpad: BK_magnify / BK_rotate):
    * ref = "mods kind x y", kind BK_GESTURE_*, x, y its centre relative to the node; a = the amount:
    * MAGNIFY the scale change (0.1 = 10% larger), ROTATE degrees (> 0 counter-clockwise). */
-  BK_EV_GESTURE
+  BK_EV_GESTURE,
+  /* A tab's close box was pressed: a = the tab's index, ref = its page (a "tabs" node
+   * whose close box the host draws: BK_tabs_set_tab_close). The host closes the page
+   * and takes the tab away. */
+  BK_EV_CLOSE
 };
 
 /* BK_EV_GESTURE kinds: Blender's MOUSEZOOM and MOUSEROTATE. A pan is a scroll (BK_scroll_px). */
@@ -313,6 +317,56 @@ void BK_histogram_set(BKNode *hist, const float *bins, int n, int channels);
 /* Grid view preview colors (alpha 0 = use the item's icon). */
 void BK_gridview_set_colors(BKNode *grid, const float (*colors)[4], int n);
 
+/* A tab's two marks, drawn by the host.
+ *
+ * Blender's tabs are labels; a browser's are an icon, a name and a close box.
+ * A host with its own icon set (Dawn draws its whole shell that way) hands the
+ * kit two pens, each given a box: the icon at the tab's left, the close box at
+ * its right, both `size` pixels square. The kit keeps the tab's width, the gap
+ * either side of the label, and the label's ellipsis; the host draws in the box
+ * and nothing else. Both are optional and independent - an icon without a close
+ * box, or the other way round, is a tab with one mark.
+ *
+ * A press in the close box sends BK_EV_CLOSE with the tab's index and its page,
+ * instead of selecting the tab. `active` is whether the tab is the current one
+ * (its icon may take the accent, its close box the full ink); `hot` whether the
+ * pointer is over it, which is when a browser shows the X at all. Draw into
+ * `raster` at once: it is only valid during the call. */
+enum { BK_TAB_MARK_ICON = 0, BK_TAB_MARK_CLOSE = 1 };
+
+typedef struct BKTabMark {
+  BKNode *tabs;           /* the tab strip being drawn */
+  int index;              /* the tab */
+  void *page;             /* the tab's page: the node ref the host gave it */
+  BuiRaster *raster;      /* the frame's target */
+  int part;               /* BK_TAB_MARK_* */
+  float x, y, w, h;       /* the box the mark goes in */
+  int active;             /* this tab is the current one */
+  int hot;                /* the pointer is over this tab */
+} BKTabMark;
+
+typedef void (*BKTabMarkFn)(void *user, const BKTabMark *mark);
+
+/* `size` is the box's side in pixels. NULL draws nothing and gives the room
+ * back (the tab is a label again). The kit stores `draw` and `user` without
+ * taking ownership of either: both must stay valid until the callback is
+ * replaced (with NULL) or the tabs node is destroyed. */
+void BK_tabs_set_tab_icon(BKNode *tabs, int size, BKTabMarkFn draw, void *user);
+void BK_tabs_set_tab_close(BKNode *tabs, int size, BKTabMarkFn draw, void *user);
+
+/* Clear the host-drawn marks of `node` and its descendants without calling
+ * them and without touching layout: a tab's icon and close box, and a tree's
+ * row icons.
+ *
+ * Host-owned descendants are cleared too. A mark's sink is stored with the
+ * topmost wrapper that owns the subtree, not necessarily with the node that
+ * draws it, so a descendant that survives a collected or closed subtree can
+ * still point at a sink that wrapper is about to release; leaving its callback
+ * in place would draw into freed memory. A binding that owns a mark's callback
+ * object calls this before the kit frees such a subtree; the kit does the same
+ * when it destroys a popup, whose host-owned contents survive the close. */
+void BK_node_clear_marks(BKNode *node);
+
 /* Tree items (owned by their host ref; trees retain the refs). */
 BKTreeItem *BK_tree_item_new(const char *label, int icon);
 void BK_tree_item_free(BKTreeItem *item);
@@ -380,12 +434,6 @@ typedef void (*BKRowIconFn)(void *user, const BKRowIcon *mark);
 /* Draw the marks of `tree`'s rows with `draw` and `user` (NULL: the kit's own
  * icons again). The tree keeps neither: release them in the callback's owner. */
 void BK_tree_set_row_icon(BKNode *tree, BKRowIconFn draw, void *user);
-
-/* Clear the host-drawn marks of `node` and its descendants without calling
- * them and without touching layout. A binding that owns a mark's callback
- * object calls this before the kit frees a subtree whose surviving nodes would
- * otherwise keep a pointer to that object. */
-void BK_node_clear_marks(BKNode *node);
 
 /* Menus. A spec array describes items; nested submenus via `sub`. */
 typedef struct BKMenuSpec {
