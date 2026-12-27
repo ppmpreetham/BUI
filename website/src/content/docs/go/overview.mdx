@@ -8,16 +8,16 @@ languages: ["go"]
 sources: ["bindings/go/README.md", "bindings/go/bui/bui.go", "bindings/go/bui/node.go", "bindings/go/bui/context.go", "bindings/go/bui/window.go", "bindings/go/bui/menu.go", "bindings/go/bui/canvas.go", "bindings/go/bui/theme.go", "bindings/go/internal/kitgen/main.go", "bindings/go/examples/hello/main.go", "bindings/go/examples/headless/main.go"]
 ---
 
-**The `bindings/go` module gives Go programs Blender's widget drawing, layout and interaction rules.** It has two packages:
+**The `bindings/go` module gives Go programs Blender's widget drawing, layout and interaction rules.** It ships two packages:
 
-- **`bui`** is the C kit: nodes made by type name and set by property name, contexts, native windows, headless rendering, menus, canvases, trees, images and themes.
-- **`ui`** builds the same widgets the way [MyGo](https://github.com/egoist/mygo)'s `ui` package does, from a view function of your state. See [MyGo-style views](../mygo-syntax/).
+- **`bui`** wraps the C kit. You make nodes by type name, set them by property name, and get contexts, native windows, headless rendering, menus, canvases, trees, images and themes.
+- **`ui`** builds the same widgets from a view function of your state, in the style of [MyGo](https://github.com/egoist/mygo)'s `ui` package. See [MyGo-style views](../mygo-syntax/).
 
 ## Setup
 
-You need Go 1.22 or newer with cgo, CMake, and a C compiler cgo can use: gcc or clang. On Windows that means MinGW-w64 gcc (MSYS2's `ucrt64`, for one), because cgo does not work with MSVC or `clang-cl`. On Linux you also need the X11 development headers (`libx11-dev`, or `libX11-devel`). If your `CC` names another compiler, set `CC=gcc CXX=g++` for the build.
+You need Go 1.22 or newer with cgo, CMake, and a C compiler that cgo can use, meaning gcc or clang. On Windows that's MinGW-w64 gcc (MSYS2's `ucrt64`, for one), since cgo doesn't work with MSVC or `clang-cl`. On Linux you also need the X11 development headers (`libx11-dev`, or `libX11-devel`). If your `CC` points at a different compiler, set `CC=gcc CXX=g++` for the build.
 
-The module lives in the repository, next to the C sources it builds. Use it from your module with a `replace`:
+The module lives in the repository, next to the C sources it builds. Pull it into your own module with a `replace`:
 
 ```go title="go.mod"
 require github.com/ppmpreetham/BUI/bindings/go v0.0.0
@@ -25,13 +25,13 @@ require github.com/ppmpreetham/BUI/bindings/go v0.0.0
 replace github.com/ppmpreetham/BUI/bindings/go => ../BUI/bindings/go
 ```
 
-Then build the C kit once, and again after you update BUI:
+Then build the C kit. Do it once, and again whenever you update BUI:
 
 ```sh
 go generate github.com/ppmpreetham/BUI/bindings/go/bui
 ```
 
-`go generate` runs a small builder that configures CMake in `bindings/go/.bui/build` with the compiler cgo uses, builds the kit, and copies the libraries and headers into `.bui/lib` and `.bui/include`. Files are copied only when their content changed, so an up-to-date kit does not make Go rebuild the package.
+`go generate` runs a small builder. It configures CMake in `bindings/go/.bui/build` with the compiler cgo uses, builds the kit, and copies the libraries and headers into `.bui/lib` and `.bui/include`. A file is copied only if its content changed, so an up-to-date kit doesn't make Go rebuild the package.
 
 ## A first window
 
@@ -60,13 +60,13 @@ func main() {
 }
 ```
 
-`bui.NewNode` creates a node in the kit's retained tree. `Set` takes numbers, bools, strings, `[]string` and `Color`, and returns the node, so calls chain. `Num`, `Str`, `Color` and `Strs` read properties. The node types and their keys are the C kit's: see [the C API](../../c/c-api/).
+`bui.NewNode` creates a node in the kit's retained tree. `Set` accepts numbers, bools, strings, `[]string` and `Color`, and returns the node so calls chain. `Num`, `Str`, `Color` and `Strs` read properties back. Node types and their keys come from the C kit; see [the C API](../../c/c-api/).
 
-`NewWindow` makes a context for `Root` and shows it. `Run` handles input and draws until the last window closes, and `Quit` ends it.
+`NewWindow` makes a context for `Root` and shows it. `Run` handles input and draws until the last window closes. `Quit` stops it.
 
 ## Headless rendering
 
-A window is optional. A `Raster` is a frame buffer, and `Context.Render` draws the tree into it:
+You don't need a window. A `Raster` is a frame buffer, and `Context.Render` draws the tree into it:
 
 ```go
 root := bui.NewNode("column").Set("padding", 12)
@@ -84,11 +84,11 @@ ctx.Click(x, y, 0) // clicks == 1
 pixels := raster.Pixels() // 0x00RRGGBB, row by row
 ```
 
-This is how the tests run: `go test ./...` needs no display.
+The module's own tests work this way, so `go test ./...` needs no display.
 
 ## Threads
 
-The kit belongs to the main thread. Package `bui` locks the main goroutine to it during `init`, so `main` and every callback run there. Other goroutines reach the UI with `bui.RunOnMain(fn)`, or with `window.Update(fn)`, which also draws a frame:
+The kit belongs to the main thread. Package `bui` locks the main goroutine to that thread during `init`, so `main` and every callback run on it. Other goroutines get at the UI through `bui.RunOnMain(fn)`, or through `window.Update(fn)`, which also draws a frame:
 
 ```go
 go func() {
@@ -97,7 +97,7 @@ go func() {
 }()
 ```
 
-`window.Free()` inside a callback (a timer, `OnFrame`, `OnClose`, a node's handler) does not free the window at once: the kit goes on using it after the callback returns. The loop frees it once no callback is running, and a loop nested in a callback (`bui.Pump()`) waits too.
+Calling `window.Free()` inside a callback (a timer, `OnFrame`, `OnClose`, a node's handler) doesn't free the window right away, because the kit keeps using it after the callback returns. The loop frees it once no callback is running. A loop nested in a callback (`bui.Pump()`) waits as well.
 
 ## What the package covers
 
@@ -115,8 +115,8 @@ go func() {
 | Look | `SetTheme`, `LoadThemeJSON`, `LoadThemeFile`, `ThemeColor`, `SetThemeColor`, `SetScale`, `SetFont`, `SetFontSize`, `Icon` |
 | More | `FileDialog`, `EvalNumber`, `Version` |
 
-The kit holds integers, never Go pointers. A context's host data, a window's callbacks, and the refs of menu items and key bindings are ids into the package's tables. The kit's retain and release hooks drop a menu's functions once no menu holds them.
+The kit only ever holds integers, never Go pointers. A context's host data, a window's callbacks, and the refs of menu items and key bindings are ids into the package's tables. The kit's retain and release hooks drop a menu's functions once no menu holds them.
 
 ## Platforms
 
-Windows (Win32, with Direct3D 11 or the software renderer), Linux (X11 and Wayland, loaded at run time, so a headless program needs neither) and macOS (Cocoa). The binding is tested on Windows 11 with MSYS2's gcc 15.2, in native windows on both renderers. CI runs the headless tests on Ubuntu and Windows. The macOS build has not been tried yet.
+Windows (Win32, with Direct3D 11 or the software renderer), Linux (X11 and Wayland, loaded at run time, so a headless program needs neither) and macOS (Cocoa). The binding has been tested on Windows 11 with MSYS2's gcc 15.2, in native windows on both renderers. CI runs the headless tests on Ubuntu and Windows. Nobody has tried the macOS build yet.

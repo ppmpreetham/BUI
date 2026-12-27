@@ -7,13 +7,13 @@ languages: ["rust"]
 sources: ["docs/rust.md", "bindings/rust/blenderui-macros/src/rsx.rs", "bindings/rust/blenderui-macros/src/component.rs", "bindings/rust/blenderui/src/hooks.rs", "bindings/rust/blenderui/tests/suite/rsx.rs", "bindings/rust/blenderui/tests/suite/hooks.rs", "bindings/rust/blenderui/examples/hello.rs", "CHANGELOG.md"]
 ---
 
-**`rsx!` lets you write HTML-like markup right in your Rust code**, with loops, conditions and components, and the compiler checks every piece of it.
+**`rsx!` lets you write HTML-like markup inside your Rust code.** It handles loops, conditions and components, and the compiler checks all of it.
 
-There's no runtime parser. `rsx!` is lowered to ordinary builder calls when your program compiles, so `<div class="p-4">` costs exactly what `div().class("p-4")` costs. Those builder calls are the other first-class way to write a BUI UI, **gpui builders**: method chains in the style of the gpui crate. This page shows both side by side; use whichever you prefer, or mix them. `view!` is the same macro as `rsx!` under its Leptos and zopra name.
+Nothing is parsed at run time. `rsx!` is lowered to ordinary builder calls when your program compiles, so `<div class="p-4">` costs exactly what `div().class("p-4")` costs. Those builder calls are the other first-class way to write a BUI UI, **gpui builders**: method chains in the style of the gpui crate. This page shows both side by side. Use whichever you prefer, or mix them. `view!` is the same macro as `rsx!` under its Leptos and zopra name.
 
 ## A first taste
 
-The same to-do view, written both ways. The tabs remember your choice across the Rust pages.
+Here's the same to-do view written both ways. The tabs remember your choice on the other Rust pages.
 
 <Tabs sync="rust-syntax" label="Rust syntax">
 <Tab label="rsx!">
@@ -101,7 +101,7 @@ Each tag is a function (`div()`, `ul()`, `li()`), each attribute a method (`.cla
 
 ## Attributes
 
-`rsx!` applies one uniform rule, so the whole element API is reachable from markup:
+`rsx!` follows one rule for every attribute, so the whole element API is reachable from markup:
 
 | You write | It becomes |
 | --- | --- |
@@ -363,7 +363,7 @@ Use a struct pattern (`ChatProps { .. }: ChatProps`); a plain `props: ChatProps`
 
 ## Three component styles
 
-BUI speaks three dialects of the same idea. Mix them freely; they share one hook store.
+BUI supports three dialects of the same idea. You can mix them freely, since they share one hook store.
 
 | Style | Looks like | State |
 | --- | --- | --- |

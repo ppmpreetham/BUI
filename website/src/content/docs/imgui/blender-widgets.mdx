@@ -8,9 +8,9 @@ languages: ["cpp", "c", "python", "rust", "imgui"]
 sources: ["bindings/imgui/blender/README.md", "docs/imgui.md", "bindings/imgui/README.md", "bindings/imgui/imgui_impl_bui.h", "bindings/imgui/CMakeLists.txt", "bindings/rust/blenderui-imgui/Cargo.toml", "examples/imgui_blender_compare.cpp"]
 ---
 
-The Blender theme makes ImGui *look* like Blender. **The Blender-widgets build makes it *feel* like Blender.** Turn on one option and `ImGui::SliderFloat` becomes Blender's number slider: drag it relative to where you pressed, hold <Kbd>Shift</Kbd> for precision, hold <Kbd>Ctrl</Kbd> to snap, click to type a value. Your ImGui code doesn't change at all.
+The Blender theme makes ImGui *look* like Blender. **The Blender-widgets build makes it *feel* like Blender.** With one option turned on, `ImGui::SliderFloat` becomes Blender's number slider. Drag it relative to where you pressed, hold <Kbd>Shift</Kbd> for precision, hold <Kbd>Ctrl</Kbd> to snap, or click to type a value. Your ImGui code doesn't change.
 
-These aren't look-alikes. BUI draws them with the same code as its own native widgets, a port of Blender's `interface_widgets.cc`, and a test checks they're **the same pixels**.
+These aren't imitations. BUI draws them with the same code as its own native widgets, a port of Blender's `interface_widgets.cc`, and a test checks that they produce **the same pixels**.
 
 <Compare left="Blender theme (default)" right="Blender widgets">
   <div slot="left">
@@ -37,7 +37,7 @@ These aren't look-alikes. BUI draws them with the same code as its own native wi
   </div>
 </Compare>
 
-Look at the **Vector** row: three separate boxes on the left, one joined row on the right, the way Blender aligns X/Y/Z fields. The **Slider** has a fill bar instead of a grab handle, and the checkboxes and radio buttons are Blender's.
+Compare the **Vector** row. On the left it's three separate boxes, and on the right one joined row, which is how Blender aligns X/Y/Z fields. The **Slider** has a fill bar instead of a grab handle, and the checkboxes and radio buttons are Blender's.
 
 ## Turn it on
 
@@ -75,7 +75,7 @@ Build BUI from source with `-DBUI_IMGUI_BLENDER_WIDGETS=ON`. The wheels on PyPI 
 </Tab>
 </LangTabs>
 
-When the build has them, they're on by default. You can switch at runtime, for example to compare:
+When the build includes them, they're on by default. You can switch at runtime, for example to compare:
 
 | | C++ | C | Python | Rust |
 | --- | --- | --- | --- | --- |
@@ -87,11 +87,11 @@ Switching off goes back to ImGui's own drawing and interaction.
 
 ## What feels different
 
-If you know ImGui, these are the changes your hands will notice:
+If you know ImGui, these are the changes your hands will notice.
 
-- **Sliders don't jump.** A press doesn't move the value; dragging changes it relative to where you pressed. A click without a drag lets you type a value. (ImGui jumps to the pointer on press.)
-- **Number fields (`Drag*`) type on click.** A click without a drag types a value; ImGui needs <Kbd>Ctrl</Kbd>+click, a double-click or `io.ConfigDragClickToInputText`. The arrows at each end step the value. The drag starts after 0.25 widget units.
-- **<Kbd>Shift</Kbd> is slower, not faster.** It's Blender's precision mode, 10× slower on number fields and 20× on sliders. (ImGui: <Kbd>Shift</Kbd> faster, <Kbd>Alt</Kbd> slower.) <Kbd>Ctrl</Kbd> snaps while you drag.
+- **Sliders don't jump.** Pressing doesn't move the value. Dragging changes it relative to where you pressed, and a click without a drag lets you type a value. (ImGui jumps to the pointer on press.)
+- **Number fields (`Drag*`) type on click.** A click without a drag lets you type a value, where ImGui needs <Kbd>Ctrl</Kbd>+click, a double-click or `io.ConfigDragClickToInputText`. The arrows at each end step the value. The drag starts after 0.25 widget units.
+- **<Kbd>Shift</Kbd> is slower, not faster.** It's Blender's precision mode, 10× slower on number fields and 20× slower on sliders. (ImGui: <Kbd>Shift</Kbd> faster, <Kbd>Alt</Kbd> slower.) <Kbd>Ctrl</Kbd> snaps while you drag.
 - **Checkboxes toggle on press,** and you can **drag across** several to give them all the same state. (ImGui toggles on release.)
 - **A quick second press is a new drag,** not a double-click.
 - **Text fields** put their text 0.4 widget units from the left edge, as Blender does.
@@ -138,15 +138,15 @@ Two layout details:
 
 ## How it works
 
-- **A drop-in copy.** `blender/imgui_widgets_blender.cpp` is a copy of ImGui's `imgui_widgets.cpp`, and CMake compiles it *instead of* the original. Same functions, same ABI, so every binding gets Blender widgets with no change. Every edit in it is marked `BUI:`.
+- **A drop-in copy.** `blender/imgui_widgets_blender.cpp` is a copy of ImGui's `imgui_widgets.cpp`, and CMake compiles it *instead of* the original. The functions and the ABI are the same, so every binding gets Blender widgets without changes. Every edit in it is marked `BUI:`.
 - **ImGui's logic is untouched.** Items, IDs, layout, navigation and the text-editing engine are ImGui's own. What changes is how each widget is drawn and, for number fields, sliders and checkboxes, how the mouse drives it.
-- **Drawn by the kit.** Each widget becomes a draw-list callback. While rendering, the backend hands it to the kit's `BK_draw_widget`, the same drawing BUI's native widgets use, clipped as ImGui asked.
-- **Same pixels, proven.** The test `imgui_blender_widgets_match_kit` renders nine kit widgets next to the same widgets through ImGui and requires them to match exactly at scale 1.
-- **Still idle when idle.** The callback data is part of the backend's change check, so "redraw only on change" still works, on the CPU and the GPU.
+- **Drawn by the kit.** Each widget becomes a draw-list callback. While rendering, the backend passes it to the kit's `BK_draw_widget`, the same drawing code BUI's native widgets use, clipped as ImGui asked.
+- **Same pixels, tested.** The test `imgui_blender_widgets_match_kit` renders nine kit widgets next to the same widgets drawn through ImGui and requires an exact match at scale 1.
+- **Still idle when idle.** The callback data is part of the backend's change check, so "redraw only on change" keeps working, on the CPU and the GPU.
 
 ## Gaps
 
-Honest list. These keep ImGui's behaviour or drawing for now:
+These still keep ImGui's behaviour or drawing:
 
 - **Blender's vertical multi-value drag** (drag down over fields, then sideways) and <Kbd>Alt</Kbd> (edit all linked fields) aren't implemented. The cursor isn't hidden and wrapped while you scrub. <ComingSoon inline />
 - **Window title bars and frames, tooltips, `BeginPopup` and context-menu backgrounds, table headers** keep ImGui's rendering in the Blender style. Only combos and `BeginMenu` menus get Blender's menu backdrop.

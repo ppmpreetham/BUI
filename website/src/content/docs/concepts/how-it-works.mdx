@@ -7,9 +7,9 @@ order: 10
 sources: ["README.md", "ARCHITECTURE.md", "SYNTAX_COVERAGE.md", "docs/rust.md", "docs/javascript.md", "kit/CMakeLists.txt", "kit/intern/kit_core.c", "kit/intern/kit_draw.c", "gpu/include/GPU_raster.h"]
 ---
 
-Every BUI app, in every language, takes the same short trip from your code to the screen. Once you can picture that trip, a lot of things make sense: why an idle window costs nothing, why tkinter and Rust get the same slider, and where to look when something misbehaves.
+Every BUI app, in every language, goes through the same short path from your code to the screen. Once you can picture it, a few things stop being mysterious. An idle window costs nothing, tkinter and Rust get the same slider, and you know where to look when something misbehaves.
 
-This page walks the trip one layer at a time. You don't need any of it to build an app, but it's a good read before you tune performance or dig into the source.
+This page goes through it one layer at a time. You don't need any of this to build an app, but it helps before you tune performance or read the source.
 
 <ArchitectureMap />
 
@@ -36,7 +36,7 @@ This page walks the trip one layer at a time. You don't need any of it to build 
 | **Renderer** | Turns drawing calls into pixels, and works out which pixels changed | `gpu/` |
 | **Window** | Shows the pixels and feeds input back to the kit | `kit/intern/kit_window_*` |
 
-The important idea: **the bottom three layers are shared by every language.** That's why a number field drags the same way in tkinter, Rust and React. There's one implementation, written in C.
+The key point is that **the bottom three layers are shared by every language.** A number field drags the same way in tkinter, Rust and React because there's only one implementation, written in C.
 
 ## Your code and the bindings
 
@@ -53,7 +53,7 @@ You can mix Python APIs in one process: windows, timers and the event loop are s
 
 ## The kit
 
-The **kit** is BUI's runtime, written in C. It's the part that makes BUI feel like Blender. It owns:
+The **kit** is BUI's runtime, written in C. It's the part that makes BUI feel like Blender. It handles:
 
 - **One node tree.** Every widget is one **node**: a button, a number field, a panel, a canvas. Nodes have properties (`value`, `text`, `min` …) that the bindings set.
 - **Layout.** Blender-style column and row layout, plus Tk's pack, grid and place geometry managers for the tkinter and Qt syntaxes.
@@ -61,7 +61,7 @@ The **kit** is BUI's runtime, written in C. It's the part that makes BUI feel li
 - **Drawing.** A C port of Blender's `interface_widgets.cc`: the same rounded-box shapes, the same shading, the same theme colors.
 - **Everything around it.** Undo and redo, animation, the text area, canvases, scroll views, the color picker, the node editor, the file browser, Blender's fuzzy string search and its expression evaluator.
 
-When something changes, the kit marks just that widget's rectangle as needing a redraw. That's the start of [damage rendering](../damage-rendering/).
+When something changes, the kit marks only that widget's rectangle as needing a redraw. This is where [damage rendering](../damage-rendering/) starts.
 
 ## The renderer
 
@@ -91,7 +91,7 @@ On the full components demo, a frame like this takes about 0.05 ms. From input e
 
 ## What comes from Blender
 
-BUI isn't a look-alike. Most of what you see and feel is Blender's own code, ported to C or copied in:
+BUI isn't imitating Blender from the outside. Most of what you see and feel is Blender's own code, ported to C or copied in:
 
 | In Blender | In BUI |
 | --- | --- |
@@ -105,7 +105,7 @@ BUI isn't a look-alike. Most of what you see and feel is Blender's own code, por
 | Window code: GHOST | The X11 and Cocoa hosts follow GHOST's code |
 | `space_file`, `space_node` | The file browser and the node editor |
 
-What BUI leaves out is everything that makes Blender an application: scenes, meshes, the depsgraph, operators, file loading and Python-in-Blender. BUI keeps only the interface.
+BUI leaves out everything that makes Blender an application: scenes, meshes, the depsgraph, operators, file loading and Python-in-Blender. Only the interface is kept.
 
 <Callout type="joke">
 No default cubes were harmed in the extraction. They just weren't invited.
@@ -129,12 +129,12 @@ For the full module map, read [ARCHITECTURE.md](https://github.com/ppmpreetham/B
 
 <CardGrid>
   <Card title="Blender's widgets" href="docs/concepts/blender-widgets/" icon="sparkles" kicker="Concepts">
-    Every drag rule, shortcut and menu trick you get for free.
+    The drag rules, shortcuts and menu behavior you get without writing any of it.
   </Card>
   <Card title="Rendering" href="docs/concepts/rendering/" icon="cpu" kicker="Concepts">
     The CPU raster, the GPU renderer, and when to switch.
   </Card>
   <Card title="Damage rendering" href="docs/concepts/damage-rendering/" icon="zap" kicker="Concepts">
-    Why an idle BUI window uses no CPU at all.
+    Why an idle BUI window uses no CPU.
   </Card>
 </CardGrid>

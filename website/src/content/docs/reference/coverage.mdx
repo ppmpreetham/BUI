@@ -8,7 +8,7 @@ languages: ["python", "rust", "javascript", "c", "cpp", "imgui"]
 sources: ["SYNTAX_COVERAGE.md", "docs/rust.md", "docs/qt.md", "docs/qt-coverage.md", "tools/qt_coverage.py", "docs/imgui.md", "docs/tkinter.md", "docs/components.md", "README.md", "CHANGELOG.md", "bindings/rust/blenderui/tests/wpt/results.md"]
 ---
 
-"Does BUI support X?" usually comes down to a number. This page collects every coverage figure in the repository, with how it was counted, so you can decide quickly and know exactly what you're getting.
+"Does BUI support X?" usually comes down to a number. This page gathers every coverage figure in the repository and says how each was counted, so you can judge quickly what you'd be getting.
 
 ## At a glance
 
@@ -31,7 +31,7 @@ sources: ["SYNTAX_COVERAGE.md", "docs/rust.md", "docs/qt.md", "docs/qt-coverage.
 
 **7,846 of 7,846.** Every public member of every tkinter and ttk widget class exists, plus `Tk`, `Toplevel`, the variables, `Event`, `PhotoImage` and `BitmapImage`. The count is measured against the standard library.
 
-Names existing isn't the same as behaving the same, so there's a second check: `tests/test_tk_compat.py` runs **nine real tkinter programs** on both the standard library and BUI and requires identical results. They are a calculator, a to-do list with a scrollbar, a validated form, a text editor with menus, a sortable table, a canvas, a scrollable frame, a notebook with a paned window and an option menu, and an events-and-variables program.
+A name that exists may still behave differently, so there's a second check: `tests/test_tk_compat.py` runs **nine real tkinter programs** on both the standard library and BUI and requires identical results. The programs are a calculator, a to-do list with a scrollbar, a validated form, a text editor with menus, a sortable table, a canvas, a scrollable frame, a notebook with a paned window and an option menu, and an events-and-variables program.
 
 The modules covered: the `tkinter` package itself, `ttk`, `messagebox`, `filedialog`, `simpledialog`, `colorchooser`, `commondialog`, `dialog`, `font`, `scrolledtext` and `constants`.
 
@@ -70,7 +70,7 @@ Counted by `cargo test --test suite parity:: -- --nocapture` in `bindings/rust`.
 
 The two property counts use different lists: the first counts every property the engine handles, the second only the 745 in the [W3C index](https://www.w3.org/Style/CSS/all-properties.en.html).
 
-**Most of the unrecognized 355 aren't everyday CSS:**
+**Most of the 355 unrecognized properties aren't everyday CSS:**
 
 | Group | Properties |
 | --- | ---: |
@@ -88,7 +88,7 @@ The two property counts use different lists: the first counts every property the
 
 ## CSS against web-platform-tests
 
-The property counts say what the engine handles; the [web-platform-tests](https://github.com/web-platform-tests/wpt) reftests say how closely it renders it. Each reftest is a page and a reference page that must look identical; both render off-screen at 800 x 600 and their pixels are compared, within the test's `<meta name="fuzzy">` tolerance. Measured by `cargo test -p blenderui --test wpt -- --ignored wpt_run` after `py -3 tools/wpt_fetch.py` (a pinned WPT commit); per-directory numbers are in `bindings/rust/blenderui/tests/wpt/results.md`.
+The property counts say what the engine handles. The [web-platform-tests](https://github.com/web-platform-tests/wpt) reftests say how closely it renders those properties. Each reftest is a page and a reference page that must look identical; both render off-screen at 800 x 600 and their pixels are compared, within the test's `<meta name="fuzzy">` tolerance. Measured by `cargo test -p blenderui --test wpt -- --ignored wpt_run` after `py -3 tools/wpt_fetch.py` (a pinned WPT commit); per-directory numbers are in `bindings/rust/blenderui/tests/wpt/results.md`.
 
 | Directory | Pass | Of those that run | Pass rate |
 | --- | ---: | ---: | ---: |

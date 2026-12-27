@@ -6,7 +6,7 @@ order: 69
 sources: ["kit/intern/kit_window_android.c", "kit/intern/kit_touch.c", "bindings/imgui/imgui_impl_bui.cpp", "platform/android/bui_android.c", "platform/android/bui_app.h", "platform/android/fonts.c", "platform/android/demo.c", "platform/android/lua_app.c", "platform/android/rust/src/lib.rs", "platform/android/js/src/lib.rs", "platform/android/imgui_app.cpp", "bindings/rust/blenderui-qjs/src/lib.rs", "platform/android/CMakeLists.txt", "platform/android/AndroidManifest.xml", "platform/android/build.py", "examples/android/main.lua", "docs/android.md"]
 ---
 
-On Android the kit's window is the activity's surface (`kit/intern/kit_window_android.c`, which implements `BK_window_*` like the Windows and Linux hosts do). An app opens a window and runs it exactly as on a desktop, so Rust, Lua and C apps are the code they would be anywhere else. Nothing changes for other platforms: the Android code is in `platform/android`, the kit's Android-only branches and `if(ANDROID)` blocks.
+On Android the kit's window is the activity's surface (`kit/intern/kit_window_android.c`, which implements `BK_window_*` like the Windows and Linux hosts do). An app opens a window and runs it exactly as on a desktop, so a Rust, Lua or C app is the same code it would be anywhere else. Other platforms are unaffected. The Android code lives in `platform/android`, the kit's Android-only branches and `if(ANDROID)` blocks.
 
 ```bash
 python platform/android/build.py                       # the C demo: arm64-v8a + x86_64

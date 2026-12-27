@@ -9,9 +9,9 @@ badges: ["Vue 3.5"]
 sources: ["docs/javascript.md", "bindings/vue/README.md", "bindings/vue/index.js", "bindings/vue/props.js", "bindings/vue/model.js", "bindings/vue/compile.js", "bindings/vue/index.d.ts", "bindings/vue/package.json", "bindings/vue/examples/Counter.vue", "bindings/vue/examples/counter.js", "examples/site/js/TodoVue.vue", "examples/site/js/todo_vue.mjs", "bindings/node/bench/Grid.vue", "bindings/node/bench/cells.js", "bindings/node/host.js", "bindings/node/dom.js", "bindings/node/platform.js", "website/src/content/docs/start/installation.mdx"]
 ---
 
-Write Vue components as you would for the browser, and get a native desktop window instead. **`@blender-ui/vue` mounts Vue 3 components into BUI**: refs, `v-model`, `v-if` and `v-for`, slots, `provide` / `inject`, `<script setup>` and TypeScript work as they do on the web, BUI draws the result on the CPU or the GPU, and Blender's widgets are one import away. No Electron, no webview.
+Write Vue components as you would for the browser and get a native desktop window instead. **`@blender-ui/vue` mounts Vue 3 components into BUI.** Refs, `v-model`, `v-if` and `v-for`, slots, `provide` / `inject`, `<script setup>` and TypeScript work as they do on the web, BUI draws the result on the CPU or the GPU, and Blender's widgets are one import away. There's no Electron and no webview.
 
-It is a custom renderer: Vue's own runtime and compiler do the work, and BUI is where the nodes go. Only the changes of each tick cross to BUI's UI thread.
+It's a custom renderer. Vue's own runtime and compiler do the work, and BUI is where the nodes end up. Only each tick's changes cross to BUI's UI thread.
 
 ## Install
 
@@ -49,7 +49,7 @@ const { window } = render(Counter, { title: 'Counter', width: 360, height: 200, 
 window.body.className = 'm-0 min-h-screen bg-[#2b2b2b] text-[#e6e6e6]'
 ```
 
-The window's `body` is the page. A background on a component's root only paints that element's box (the `body` has an 8 px margin by default), so put the page color on `window.body`, with `m-0 min-h-screen` to make it fill the whole window.
+The window's `body` is the page. A background on a component's root paints only that element's box (the `body` has an 8 px margin by default). Put the page color on `window.body` instead, with `m-0 min-h-screen` so it fills the whole window.
 
 Run it:
 
@@ -59,7 +59,7 @@ node --import @blender-ui/vue/register app.js
 bun --preload @blender-ui/vue/register app.js
 ```
 
-`register` teaches the runtime `.vue` files: they import as components, compiled by Vue's own compiler and cached in `node_modules/.cache/@blender-ui/vue`, so a cached start never loads the compiler. Every `import 'vue'` resolves to the one Vue this package uses, wherever the importing file is, and `require('@blender-ui/vue')` works as well as `import`. With Bun you can put the preload in `bunfig.toml` instead: `preload = ["@blender-ui/vue/register"]`.
+`register` lets the runtime import `.vue` files as components. Vue's own compiler builds them and the result is cached in `node_modules/.cache/@blender-ui/vue`, so a cached start never loads the compiler. Every `import 'vue'` resolves to the one Vue this package uses, wherever the importing file is, and `require('@blender-ui/vue')` works as well as `import`. With Bun you can put the preload in `bunfig.toml` instead: `preload = ["@blender-ui/vue/register"]`.
 
 ## `render`, `createApp` and `createRoot`
 
@@ -88,7 +88,7 @@ To mount into a window you opened yourself, use `createRoot(window)`, then `root
 
 ## Elements, events and `v-model`
 
-Elements are HTML elements, as in the browser:
+Elements are HTML elements, as in the browser.
 
 - **`class`** takes Tailwind classes, and `:class` objects and arrays work. **`:style`** takes strings and objects, and `v-show` works.
 - **Mouse, keyboard and form events** work: `@click`, `@mousedown`, `@mouseup`, `@mousemove`, `@mouseenter`, `@mouseleave`, `@wheel`, `@keydown`, `@keyup`, `@input` and `@change`, with the modifiers `.stop`, `.prevent`, `.self`, `.once`, `.enter` and the other key and button ones. Events BUI doesn't report (`focus`, `blur`, `dblclick`) never fire.
@@ -98,7 +98,7 @@ Elements are HTML elements, as in the browser:
 
 ## Blender's widgets
 
-Import Blender's widgets as components. They're always drawn and handled the Blender way: drag a number to change it, <kbd>Ctrl</kbd> to snap, and click to type a value or a sum such as `2*pi`.
+Blender's widgets import as components, and they're always drawn and handled the Blender way. Drag a number to change it, hold <kbd>Ctrl</kbd> to snap, or click to type a value or a sum such as `2*pi`.
 
 ```vue title="Panel.vue"
 <script setup>
@@ -123,15 +123,15 @@ const name = ref('')
   caption="Blender components in a Vue app: <code>TextField</code>, <code>Button</code>, <code>Checkbox</code> and <code>ProgressBar</code>, with <code>v-model</code> (<code>examples/site/js/TodoVue.vue</code>)."
 />
 
-The ten components are `Button`, `Checkbox`, `Radio`, `NumberField`, `NumberSlider`, `TextField`, `TextArea`, `ColorSwatch`, `Dropdown` and `ProgressBar`. Each is an HTML element underneath (`NumberSlider` is an `<input type="range">`), so it takes the same attributes and events. Their lowercase twins (`<button>`, `<input>`) look like a browser's controls, except inside a `styled` element.
+The ten components are `Button`, `Checkbox`, `Radio`, `NumberField`, `NumberSlider`, `TextField`, `TextArea`, `ColorSwatch`, `Dropdown` and `ProgressBar`. Each one is an HTML element underneath (`NumberSlider` is an `<input type="range">`), so it takes the same attributes and events. The lowercase twins (`<button>`, `<input>`) look like a browser's controls, except inside a `styled` element.
 
 ## Styles
 
-A component's `<style>` and `<style scoped>` blocks work (plain CSS). Only `<style scoped>` is scoped, with a `data-v-…` attribute on the component's elements; a plain `<style>` stays global and applies to every component in the window. BUI adds each stylesheet to a window once, however many instances show it. Tailwind classes and `style` attributes work everywhere, as in the other bindings.
+A component's `<style>` and `<style scoped>` blocks work (plain CSS). Only `<style scoped>` is scoped, using a `data-v-…` attribute on the component's elements. A plain `<style>` stays global and applies to every component in the window. BUI adds each stylesheet to a window once, however many instances show it. Tailwind classes and `style` attributes work everywhere, as in the other bindings.
 
 ## Signals
 
-Refs are the way to hold state in Vue. For state that lives outside components, `@blender-ui/vue` also exports BUI's signals (`signal`, `memo`, `batch`, `untrack`, `isSignal`). A signal as the value of an attribute or a style binds it: a write updates that node straight away, without a render. (`computed` and `effect` stay Vue's.)
+Refs are how you hold state in Vue. For state that lives outside components, `@blender-ui/vue` also exports BUI's signals (`signal`, `memo`, `batch`, `untrack`, `isSignal`). Use a signal as the value of an attribute or a style and it binds to it. A write then updates that node directly, with no render. (`computed` and `effect` stay Vue's.)
 
 ## What doesn't work yet
 
@@ -145,7 +145,7 @@ Refs are the way to hold state in Vue. For state that lives outside components, 
 
 ## Standalone apps
 
-`bui build` bundles `.vue` files too: the Vue package registers its bundler plugin with `bui`, so there's nothing to configure.
+`bui build` bundles `.vue` files too: the Vue package registers its bundler plugin with `bui`, so you configure nothing.
 
 ```sh
 npx bui build app.js           # app.exe: BUI + QuickJS, one small file
@@ -170,11 +170,11 @@ The [benchmarks page](../../performance/benchmarks/) has the method and the full
 
 ## How it works
 
-`@blender-ui/vue` calls Vue's `createRenderer` with node operations over `@blender-ui/native`'s DOM-like tree. `document` makes detached nodes that join a window's retained tree when they're inserted into it, comments and empty text nodes act as anchors without taking any space, and nodes Vue drops are freed natively at the end of the tick.
+`@blender-ui/vue` calls Vue's `createRenderer` with node operations over `@blender-ui/native`'s DOM-like tree. `document` makes detached nodes that join a window's retained tree when they're inserted into it. Comments and empty text nodes act as anchors and take no space, and nodes Vue drops are freed natively at the end of the tick.
 
 Props reach an element one at a time. Attributes, `style` and removals go through the same `applyProps` as the [React renderer](../react/); `@click` and friends become BUI events (a handler, or an array of them), and `value` and `checked` are set as properties so a typed value isn't lost.
 
-Templates are compiled by Vue's own compiler with two changes. `v-model` uses the core transform, which gives an element `modelValue` and `onUpdate:modelValue` props, because the DOM's `vModelText` and friends need a browser. Static hoisting into HTML strings is off, because there is no HTML parser to insert it with.
+Vue's own compiler builds the templates, with two changes. `v-model` uses the core transform, which gives an element `modelValue` and `onUpdate:modelValue` props, because the DOM's `vModelText` and friends need a browser. Static hoisting into HTML strings is off, because there's no HTML parser to insert it with.
 
 ## Next steps
 

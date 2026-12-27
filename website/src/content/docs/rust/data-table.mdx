@@ -7,7 +7,7 @@ languages: ["rust"]
 sources: ["docs/rust.md", "bindings/rust/blenderui-table/src/lib.rs", "bindings/rust/blenderui-table/src/sort.rs", "bindings/rust/blenderui-table/src/paint.rs", "bindings/rust/blenderui-table/src/state.rs", "bindings/rust/blenderui/src/table/mod.rs", "bindings/rust/blenderui/src/table/sink.rs", "bindings/rust/blenderui/src/list.rs", "bindings/rust/blenderui/tests/suite/table.rs", "bindings/rust/blenderui/examples/site_data_table.rs", "bindings/rust/blenderui/src/shadcn/mod.rs", "bindings/rust/blenderui-table/src/tanstack/mod.rs", "bindings/rust/blenderui/examples/bench_table.rs", "bindings/rust/blenderui-table-gpui/src/lib.rs", "bindings/rust/blenderui-table-gpui/examples/bench_gpui.rs"]
 ---
 
-A table of a million rows is easy to ask for and hard to build: make one element per cell and the window stops responding. **`DataTable` draws only the cells you can see**, straight to the screen, the way Blender's spreadsheet editor does. Scrolling it costs about a millisecond, whether it holds a hundred rows or a million.
+A table of a million rows is easy to ask for and hard to build, because one element per cell makes the window stop responding. **`DataTable` draws only the cells you can see**, straight to the screen, the way Blender's spreadsheet editor does. Scrolling costs about a millisecond, whether the table holds a hundred rows or a million.
 
 <Figure
   shot="data-table"
@@ -157,7 +157,7 @@ Measured in a real window on the same gpui, with the same data, columns and row 
 
 <BenchChart id="data-table-gpui" />
 
-The frame time is the main thread's CPU time from render to the end of paint; it leaves out GPU work and the 60 Hz wait, which is why both show 60 FPS. The gaps are the point: about 3.3 times less time per scrolled frame, about 30 times fewer allocations, and a worse tail for the component (95th percentile 9 ms against 1.8 ms). The component's own text sort wins at 100,000 rows of text; ours wins on numbers there and on every sort at a million rows. Peak memory is higher here because sorting builds key pairs. Reproduce it with `cargo build --release --features bench --example bench_gpui -j 1` and `node bench/run.mjs` in `bindings/rust/blenderui-table-gpui`. GPU time and other machines are not measured.
+The frame time is the main thread's CPU time from render to the end of paint; it leaves out GPU work and the 60 Hz wait, which is why both show 60 FPS. The gaps matter here: about 3.3 times less time per scrolled frame, about 30 times fewer allocations, and a worse tail for the component (95th percentile 9 ms against 1.8 ms). The component's own text sort wins at 100,000 rows of text; ours wins on numbers there and on every sort at a million rows. Peak memory is higher here because sorting builds key pairs. Reproduce it with `cargo build --release --features bench --example bench_gpui -j 1` and `node bench/run.mjs` in `bindings/rust/blenderui-table-gpui`. GPU time and other machines are not measured.
 
 ## What you get
 

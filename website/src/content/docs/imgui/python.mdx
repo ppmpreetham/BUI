@@ -8,9 +8,9 @@ languages: ["python", "imgui"]
 sources: ["docs/imgui.md", "bindings/python/bui/imgui.py", "bindings/python/src/buiimgui_module.cpp", "bindings/imgui/gen/coverage.json", "bindings/python/tests/test_imgui.py", "pyproject.toml"]
 ---
 
-Immediate-mode UI is wonderfully direct: every frame, you just say what's on screen. **`blenderui.imgui` brings the real Dear ImGui to Python**, in Blender's look, with a window in one call. It comes with `pip install blenderui`: nothing else to install, nothing to compile. (The very first wheels, 0.1.0, predate it; if `import blenderui.imgui` fails, run `pip install -U blenderui`.)
+Immediate-mode UI is direct. Every frame, you say what's on screen. **`blenderui.imgui` brings the real Dear ImGui to Python**, in Blender's look, and opens a window in one call. It ships with `pip install blenderui`, so there's nothing else to install and nothing to compile. (The first wheels, 0.1.0, predate it. If `import blenderui.imgui` fails, run `pip install -U blenderui`.)
 
-If you've used pyimgui, the calls will feel familiar: snake_case names, and changed values come back as return values.
+If you've used pyimgui, the calls will look familiar. Names are snake_case, and changed values come back as return values.
 
 <Figure
   shot="imgui-python-stock"
@@ -38,17 +38,17 @@ def frame():
 imgui.run(frame, title="Hello", size=(1280, 800))
 ```
 
-Run it with `python hello_imgui.py`. You get ImGui's demo window and your own small window, with a slider, a text field and a button.
+Run it with `python hello_imgui.py`. It opens ImGui's demo window and your own small window with a slider, a text field and a button.
 
-- **`frame()`** runs once per ImGui frame. Everything you call inside it is on screen for that frame.
+- **`frame()`** runs once per ImGui frame. Whatever you call inside it appears on screen for that frame.
 - **`imgui.run(frame, title=..., size=...)`** opens a BUI window and calls `frame` until you close it. It creates the ImGui context for you if none exists.
-- **An exception in `frame`** closes the window and comes out of `imgui.run`, so you see the traceback as usual.
+- **An exception in `frame`** closes the window and propagates out of `imgui.run`, so you get the usual traceback.
 
 `imgui.run` also takes `blender_style=`, `blender_font=`, `font_size=` and `ini_file=` (where ImGui saves window positions; `None`, the default, saves nothing).
 
 ## How C++ calls become Python
 
-ImGui's C++ API passes values by pointer so widgets can change them. Python can't do that, so the new value comes back **after** the usual result:
+ImGui's C++ API passes values by pointer so widgets can change them. Python can't do that, so the new value comes back **after** the usual result.
 
 ```py
 changed, value = imgui.slider_float("Value", value, 0.0, 1.0)
@@ -56,7 +56,7 @@ changed, (r, g, b) = imgui.color_edit3("Color", (r, g, b))
 h, s, v = imgui.color_convert_rgb_to_hsv(1, 0, 0)   # pure outputs are just returned
 ```
 
-The rest follows a handful of rules:
+The rest follows a few rules.
 
 | C++ | Python |
 | --- | --- |
@@ -69,11 +69,11 @@ The rest follows a handful of rules:
 | Overloads (`PushID(str)`, `PushID(int)`) | One name that tries each: `imgui.push_id("x")`, `imgui.push_id(3)`. Each also keeps its own name (`push_id_int`) |
 | `ImGuiWindowFlags_NoTitleBar` | `imgui.WINDOW_NO_TITLE_BAR`, or the C++ name `imgui.ImGuiWindowFlags_NoTitleBar` |
 
-Lost? `help(imgui.begin)` shows the Python signature and the C++ function it calls.
+If you get stuck, `help(imgui.begin)` shows the Python signature and the C++ function it calls.
 
 ## Structs, methods and constructors
 
-Structs are objects, and their fields have both snake_case and C++ names:
+Structs are objects, and their fields have both snake_case and C++ names.
 
 ```py
 # inside frame(), between imgui.begin() and imgui.end()
@@ -90,11 +90,11 @@ draw_list.add_line((10, 10), (100, 50), imgui.im_col32(255, 0, 0))
 
 - **Arrays and `ImVector`s** are indexable views: `style.colors[...]`, `io.fonts.fonts[0]`.
 - **Constructors** are classes: `imgui.ImGuiListClipper()`, `imgui.ImGuiTextFilter("x")`, `imgui.ImGuiStorage()`. They're deleted with the Python object.
-- **`imgui.im_col32(r, g, b, a=255)`** packs a colour, like C++'s `IM_COL32`.
+- **`imgui.im_col32(r, g, b, a=255)`** packs a colour, as C++'s `IM_COL32` does.
 
 ## Testing without a window
 
-`imgui.HeadlessApp` renders into an off-screen raster, and you feed it input as a window would. Perfect for tests and screenshots in CI:
+`imgui.HeadlessApp` renders into an off-screen raster, and you feed it input as a window would. It suits tests and screenshots in CI.
 
 ```py title="test_ui.py"
 import blenderui.imgui as imgui
@@ -116,10 +116,10 @@ with imgui.HeadlessApp(frame, size=(800, 600)) as app:
 
 ## Blender widgets from Python
 
-The switch for [Blender widgets](../blender-widgets/) is there in Python too: `imgui.has_blender_widgets()`, `imgui.get_blender_widgets()` and `imgui.set_blender_widgets(on)`. The UI scale is `imgui.get_ui_scale()` and `imgui.set_ui_scale(scale)`.
+Python also has the switch for [Blender widgets](../blender-widgets/): `imgui.has_blender_widgets()`, `imgui.get_blender_widgets()` and `imgui.set_blender_widgets(on)`. The UI scale is `imgui.get_ui_scale()` and `imgui.set_ui_scale(scale)`.
 
 <Callout type="note" title="The PyPI wheel uses ImGui's own widgets">
-Blender widgets are a build option (`BUI_IMGUI_BLENDER_WIDGETS`), and it's off by default, so `pip install blenderui` gives you ImGui's widgets in Blender's theme. For Blender's widgets in Python, build BUI from source with the option on.
+Blender widgets are a build option (`BUI_IMGUI_BLENDER_WIDGETS`) and it's off by default, so `pip install blenderui` gives you ImGui's widgets in Blender's theme. To get Blender's widgets in Python, build BUI from source with the option on.
 </Callout>
 
 <Figure
@@ -133,7 +133,7 @@ Blender widgets are a build option (`BUI_IMGUI_BLENDER_WIDGETS`), and it's off b
 Python binds 366 of ImGui's 399 functions. The rest need something Python can't pass safely: a C `va_list` (use the normal functions and format first), an untyped `void*` (use the typed versions: `drag_float`, `input_int` …) or a C callback. The [coverage page](../coverage/) lists every one.
 
 <Callout type="joke">
-Immediate mode means you redraw the whole UI every frame. On BUI, "every frame" includes zero frames when nothing moves. Your laptop fan says thank you.
+Immediate mode means you redraw the whole UI every frame. On BUI, "every frame" can mean zero frames when nothing moves. Your laptop fan will appreciate it.
 </Callout>
 
 ## Next steps

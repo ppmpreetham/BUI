@@ -8,7 +8,7 @@ languages: ["python"]
 sources: ["docs/components.md", "bindings/python/tests/test_components.py", "bindings/python/bui/components/app.py", "bindings/python/bui/components/core.py"]
 ---
 
-A UI you can't test is a UI you're afraid to change. With BUI you can test yours like any other code: no window, no screen, no sleeping while a robot moves the mouse. You render into memory, press and drag with function calls, and assert on the results. It runs anywhere Python runs, including CI servers without a display.
+A UI you can't test is a UI you're afraid to change. With BUI you can test yours like any other code. There's no window, no screen, and no waiting while a robot moves the mouse. You render into memory, press and drag with function calls, and assert on the results. It runs anywhere Python runs, including CI servers without a display.
 
 BUI's own test suite works this way: `bindings/python/tests/test_components.py` tests every component, and checks that frames stay inside a 120 Hz budget.
 
@@ -30,7 +30,7 @@ print(raster.pixel(10, 10))      # (r, g, b)
 
 - `render_raster(w=None, h=None, full=False)` uses the app's size unless you give one.
 - After rendering, every component knows its place: `x`, `y`, `w`, `h` and `rect`.
-- The raster is kept between calls. Later calls **redraw only what changed**, exactly as in a window; pass `full=True` to redraw everything.
+- The raster is kept between calls. Later calls **redraw only what changed**, exactly as in a window. Pass `full=True` to redraw everything.
 
 ## Simulate input
 
@@ -98,7 +98,7 @@ def test_checkbox_click_changes_pixels():
     assert raster.pixel(x, y) != before
 ```
 
-These are plain functions with `assert`, so pytest finds and runs them. Each test builds its own `App`, so they don't share state.
+These are plain functions with `assert`, so pytest finds and runs them. Each test builds its own `App`, so no state is shared.
 
 <Callout type="tip" title="Turn off animations">
 Panels animate when they collapse. For tests that check sizes right after a click, switch animations off once at the top of the file: `import buipy; buipy.kit_set_animations(False)`. BUI's own tests do this.
@@ -106,7 +106,7 @@ Panels animate when they collapse. For tests that check sizes right after a clic
 
 ## Check what was redrawn
 
-BUI only redraws the parts of the window that changed. Your tests can check that too, through the context's `render`, which returns **how many regions it redrew**:
+BUI only redraws the parts of the window that changed, and your tests can check that. The context's `render` returns **how many regions it redrew**:
 
 ```py
 from blenderui.components import App, Column, NumberField, Button
@@ -147,11 +147,11 @@ def test_frames_are_fast():
     assert full_ms < 8.3
 ```
 
-Timing tests depend on the machine. Keep the budget generous enough for your slowest CI runner.
+Timing tests depend on the machine, so set the budget loose enough for your slowest CI runner.
 
 ## More from the context
 
-`app.ctx` is the kit context. A few of its methods are handy in tests:
+`app.ctx` is the kit context. Some of its methods are useful in tests:
 
 - `app.ctx.popup_count()`: how many menus or popups are open.
 - `app.ctx.undo()` and `app.ctx.redo()`: undo and redo without keys.

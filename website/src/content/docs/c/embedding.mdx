@@ -8,9 +8,9 @@ languages: ["c", "cpp", "python"]
 sources: ["INTEGRATION.md", "kit/include/BUI_kit.h", "gpu/include/GPU_raster.h", "gpu/include/GPU_backend_sink.h", "api/bui_c_api.h", "api/CMakeLists.txt", "backends/qt/BuiWidget.h", "backends/qt/BuiQtSink.h", "backends/qt/CMakeLists.txt", "bindings/python/bui/qt.py", "bindings/python/bui/svg.py", "examples/svg_demo.c", "examples/CMakeLists.txt"]
 ---
 
-Your app already has a window, a render loop and opinions. That's fine. **BUI draws; you present.** The kit never insists on its own window: hand it input, take back pixels or primitives, and Blender's widgets live inside your engine, your Qt app or your test harness.
+Your app already has a window, a render loop and opinions about both. That's fine. **BUI draws; you present.** The kit doesn't demand its own window. You feed it input, take back pixels or primitives, and Blender's widgets run inside your engine, your Qt app or your test harness.
 
-There are a few ways in. Pick the one that matches what you already have:
+There are a few ways in. Choose the one that matches what you already have:
 
 | You have | Use | Section |
 | --- | --- | --- |
@@ -21,13 +21,13 @@ There are a few ways in. Pick the one that matches what you already have:
 
 ## The kit in your loop
 
-This is the path for the full widget kit. The kit draws a frame into a **raster** (a CPU frame buffer), tells you which rectangles changed, and you upload just those. You forward input the other way.
+This is the route for the full widget kit. The kit draws a frame into a **raster** (a CPU frame buffer) and tells you which rectangles changed, and you upload only those. Input travels the other way: you forward it to the kit.
 
 <Steps>
 
 1. **Make a context and a host.**
 
-   The host's `request` callback is how the kit says "I need a frame". Keep a flag:
+   The host's `request` callback is how the kit asks for a frame. Keep a flag for it:
 
    ```c
    #include "BUI_kit.h"
@@ -71,19 +71,19 @@ This is the path for the full widget kit. The kit draws a frame into a **raster*
    }
    ```
 
-   `BK_render` returns how many regions it redrew; 0 means nothing changed, so you skip the upload entirely. `BK_animating(ctx)` stays non-zero while something animates, such as a panel opening.
+   `BK_render` returns how many regions it redrew. A return of 0 means nothing changed, so you can skip the upload. `BK_animating(ctx)` stays non-zero while something is animating, such as a panel opening.
 
 4. **Draw the texture** wherever you like: a full-screen quad, a side panel, a surface in a 3D scene.
 
 </Steps>
 
-The pixel layout is byte-compatible with a Win32 32-bpp DIB and Qt's `QImage::Format_RGB32`, so on those you can blit it with no conversion.
+The pixel layout is byte-compatible with a Win32 32-bpp DIB and Qt's `QImage::Format_RGB32`, so on those you can blit it without converting.
 
-**A GPU instead of pixels:** if your host is a Win32 or X11 window, `BUI_raster_gpu_attach(raster, handle, wait)` switches the raster to BUI's GPU renderer (Direct3D 11 or OpenGL 3.3) with the same API, clip and damage rules. With a `NULL` handle it renders off-screen and `BUI_raster_pixels` reads the frame back.
+**A GPU instead of pixels:** if your host is a Win32 or X11 window, `BUI_raster_gpu_attach(raster, handle, wait)` switches the raster to BUI's GPU renderer (Direct3D 11 or OpenGL 3.3), with the same API, clip and damage rules. With a `NULL` handle it renders off-screen, and `BUI_raster_pixels` reads the frame back.
 
 ## Qt from C++
 
-The Qt backend is a `QWidget` that hosts BUI's drawing. It needs Qt 5 or 6 with Widgets, and neither `moc` nor OpenGL.
+The Qt backend is a `QWidget` that hosts BUI's drawing. It needs Qt 5 or 6 with Widgets. It doesn't need `moc` or OpenGL.
 
 ```sh
 cmake -S . -B build-qt -DBUI_BUILD_QT_BACKEND=ON
@@ -102,7 +102,7 @@ canvas->render_func = [&](int w, int h) {
 canvas->mouse_button = [&](int x, int y, int button, bool pressed) { /* hit-test */ };
 ```
 
-`BUI::BuiWidget` handles painting, resizing and the mouse. Underneath, `BUI::QtSink` maps BUI's primitives onto a `QPainter`. Per-vertex colours reduce to the first vertex's colour per primitive, which matches how the toolkit draws shapes. You can also install the sink yourself in any paint event:
+`BUI::BuiWidget` takes care of painting, resizing and the mouse. Underneath, `BUI::QtSink` maps BUI's primitives onto a `QPainter`. Per-vertex colours reduce to the first vertex's colour for each primitive, which matches how the toolkit draws shapes. You can also install the sink yourself in any paint event:
 
 ```cpp
 QPainter p(widget);
@@ -114,7 +114,7 @@ bui_set_render_sink(nullptr);
 
 ## Python: PySide, PyQt and SVG
 
-The `buipy` extension, part of `pip install blenderui`, exposes the same plumbing to Python, with no third-party packages.
+The `buipy` extension, which comes with `pip install blenderui`, exposes the same plumbing to Python and needs no third-party packages.
 
 **In a PySide6 or PyQt6 window:**
 
@@ -130,9 +130,9 @@ canvas.show()
 sys.exit(app.exec())
 ```
 
-`BuiCanvas` renders each frame into one BUI raster in C and paints it with a single `QPainter.drawImage`. Set `canvas.render_func` to draw your own content, and `on_press`, `on_release`, `on_motion` and `on_key` to receive input.
+`BuiCanvas` renders each frame into one BUI raster in C and paints it with a single `QPainter.drawImage`. Set `canvas.render_func` to draw your own content. To receive input, set `on_press`, `on_release`, `on_motion` and `on_key`.
 
-**Headless, to an SVG file** (handy in CI):
+**Headless, to an SVG file**, which is handy in CI:
 
 ```py title="to_svg.py"
 import buipy
@@ -146,9 +146,9 @@ sink.save("frame.svg")
 
 ## Render sinks and the stable C API
 
-At the lowest level, BUI's drawing layer (`gpu/`) turns everything drawn through it into flat lists of screen-space primitives and hands them to a **render sink**: a struct of callbacks you provide. This is what the Qt backend, `SvgSink` and the SVG demo use.
+At the lowest level, BUI's drawing layer (`gpu/`) turns everything drawn through it into flat lists of screen-space primitives and hands them to a **render sink**, a struct of callbacks that you provide. The Qt backend, `SvgSink` and the SVG demo all work this way.
 
-The stable C API in `api/bui_c_api.h` is a small, ABI-stable facade for hosts that don't want to compile against the full toolkit headers: the library version, plus installing a sink.
+The stable C API in `api/bui_c_api.h` is a small facade with a stable ABI, for hosts that don't want to compile against the full toolkit headers. It covers two things: the library version, and installing a sink.
 
 ```c title="my_sink.c"
 #include "bui_c_api.h"
@@ -174,7 +174,7 @@ void install(void *my_renderer_state)
 
 Link the `bui_api` target. `bui_get_version(&major, &minor, &patch)` and `bui_version_string()` tell you which BUI you're talking to.
 
-**The contract:** 2D positions transformed by the current model matrix (identity matrices give pixel coordinates), and colours as RGBA floats from 0 to 1, not premultiplied.
+**The contract:** positions are 2D and already transformed by the current model matrix (with identity matrices they are pixel coordinates). Colours are RGBA floats from 0 to 1, not premultiplied.
 
 | Callback | What you receive |
 | --- | --- |
@@ -186,7 +186,7 @@ Link the `bui_api` target. `bui_get_version(&major, &minor, &patch)` and `bui_ve
 | `text(user, x, y, text, size, rgba)` | A UTF-8 text run at its baseline |
 | `end_frame(user)` | End of the batch |
 
-The complete example is `examples/svg_demo.c`. It installs an SVG recorder and draws through the immediate-mode layer:
+`examples/svg_demo.c` is a complete example. It installs an SVG recorder and draws through the immediate-mode layer:
 
 ```sh
 cmake -S . -B build -DBUI_BUILD_EXAMPLES=ON
@@ -195,7 +195,7 @@ cmake --build build --target bui_svg_demo
 ```
 
 <Callout type="note" title="Which path draws Blender's widgets?">
-The kit's widgets draw straight into a `BuiRaster`, so to embed the full kit (panels, fields, menus), use [the raster path](#the-kit-in-your-loop). Render sinks receive what's drawn through BUI's `gpu/` immediate-mode layer, as in the SVG demo.
+The kit's widgets draw straight into a `BuiRaster`. To embed the full kit (panels, fields, menus), use [the raster path](#the-kit-in-your-loop). A render sink only receives what is drawn through BUI's `gpu/` immediate-mode layer, as in the SVG demo.
 </Callout>
 
 ## Next steps

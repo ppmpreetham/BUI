@@ -6,11 +6,11 @@ order: 10
 sources: ["bindings/lua/README.md", "kit/include/BUI_anim.h", "bindings/lua/CMakeLists.txt", "bindings/lua/examples", "bindings/lua/tests"]
 ---
 
-A standalone executable and a loadable module that embed Lua 5.4 and expose the full BUI kit API: every widget, every event. Use the `bui-lua` binary, or drop `bui.so` / `bui.dll` into any Lua 5.4, LuaJIT or LuaRocks install.
+BUI for Lua comes as a standalone executable and as a loadable module. Both embed Lua 5.4 and expose the full BUI kit API, every widget and every event. Run scripts with the `bui-lua` binary, or drop `bui.so` / `bui.dll` into any Lua 5.4, LuaJIT or LuaRocks install.
 
 ## Build it
 
-The Lua host is off by default. Turn it on with a CMake option:
+The Lua host is off by default. Switch it on with a CMake option:
 
 ```sh
 cmake -S . -B build -DBUI_BUILD_LUA_BINDINGS=ON
@@ -19,7 +19,7 @@ cmake --build build --target bui-lua
 ./bui-lua
 ```
 
-CMake uses a system Lua 5.4 when it finds one. Otherwise it downloads Lua 5.4.7 at configure time and builds it with the host. The suites are registered with `ctest` as `bui_lua_*`.
+If CMake finds a system Lua 5.4, it uses that. If not, it downloads Lua 5.4.7 at configure time and builds it along with the host. The test suites are registered with `ctest` as `bui_lua_*`.
 
 ## Install with LuaRocks
 
@@ -28,7 +28,7 @@ luarocks install blenderui
 lua -e 'print(require("bui").KIT_VERSION)'
 ```
 
-The rock needs Lua 5.4, CMake and a C and C++20 compiler (on Linux also the X11 development headers, `libx11-dev` on Debian and Ubuntu or `libX11-devel` on Fedora: without them the kit has no native windows and `bui.Window` returns `nil`). It builds the C kit and the `_bui` module from the release tag, and installs them with the `bui.lua` wrapper, so `require("bui")` works in any Lua 5.4 program. From a checkout, `luarocks make bindings/lua/blenderui-<version>-1.rockspec` does the same.
+The rock needs Lua 5.4, CMake and a C and C++20 compiler. On Linux it also needs the X11 development headers (`libx11-dev` on Debian and Ubuntu, `libX11-devel` on Fedora). Without them the kit has no native windows and `bui.Window` returns `nil`. The rock builds the C kit and the `_bui` module from the release tag and installs them with the `bui.lua` wrapper, so `require("bui")` works in any Lua 5.4 program. From a checkout, `luarocks make bindings/lua/blenderui-<version>-1.rockspec` does the same.
 
 ## A first window
 
@@ -53,72 +53,75 @@ bui.run()
 
 ## Menus
 
-Menu items are plain Lua tables, mirroring Python's `MenuItem`: `text`,
+A menu item is a plain Lua table with these keys: `text`,
 `icon` (icon name or id), `shortcut`, `checked` / `enabled` (booleans or
 numbers), `fn` (the callback) and `sub` for nested menus. `set_menus` fills a
-`menubutton`; on a `menubar` it builds one `menubutton` child per top-level
-item, exactly like Python's `MenuBar`. `ctx:open_menu(owner, items, title, x,
-y)` and `ctx:open_pie(items, title)` open popups from code. `fn` callbacks are
-registry refs retained by the kit for as long as any copy of their item lives
-(menu button, open popup, search filter) and released automatically when the
-items are replaced or the node/context is freed. See `examples/menus.lua` and
-`examples/menubar.lua`.
+`menubutton`. On a `menubar` it builds one `menubutton` child for each
+top-level item. `ctx:open_menu(owner, items, title, x,
+y)` and `ctx:open_pie(items, title)` open popups from code. The `fn` callbacks
+are registry refs. The kit retains them for as long as any copy of their item
+lives (menu button, open popup, search filter) and releases them automatically
+when the items are replaced or the node or context is freed. See
+`examples/menus.lua` and `examples/menubar.lua`.
 
 ## Canvas
 
-A `canvas` node holds items drawn in paint order — rectangles, ovals, lines,
-polygons, text, arcs, images, rounded rectangles and GPU effects — as plain
-tables: `canvas_set` inserts or replaces by `id`, `canvas_add` appends,
-`canvas_put(i, item)` and `canvas_truncate(n)` rebuild the list each frame,
-`canvas_delete(id)` and `canvas_raise(id, to_top)` reorder. Image items take
+A `canvas` node holds items that are drawn in paint order: rectangles, ovals, lines,
+polygons, text, arcs, images, rounded rectangles and GPU effects. Each item is a plain
+table. `canvas_set` inserts or replaces by `id` and `canvas_add` appends.
+`canvas_put(i, item)` and `canvas_truncate(n)` rebuild the list each frame, and
+`canvas_delete(id)` and `canvas_raise(id, to_top)` reorder it. Image items take
 `rgba` (copied), `imbuf` / `video` (borrowed) or `src` (a file, decoded through
 the cache at the box size, fitted by `fit`).
 
 `bui.effect_create(name, source, n_inputs, n_floats)` compiles an application
-pixel shader (one portable `vec4 effect(vec2 p)` dialect, `U[i]` floats,
-`input_color(i, texel)` textures) that a `bui.ITEM_EFFECT` item runs on the GPU
-renderers in paint order; `bui.effect_error(id)` is the compile log and the
-item's `src`/`rgba`/`imbuf`/`video` is drawn where the GPU cannot run it.
+pixel shader. The shader is written in one portable dialect, with a
+`vec4 effect(vec2 p)` entry point, `U[i]` floats and `input_color(i, texel)`
+textures. A `bui.ITEM_EFFECT` item runs it on the GPU renderers in paint order.
+`bui.effect_error(id)` returns the compile log. Where the GPU cannot run the
+shader, the item's `src`/`rgba`/`imbuf`/`video` is drawn instead.
 
 ## Custom nodes
 
-A `custom` node hands input, animation frames and drawing to the script.
-`custom_set{natural_w, natural_h, on_event, on_frame, on_draw, on_free}`;
+A `custom` node passes input, animation frames and drawing to your script.
+You set it up with `custom_set{natural_w, natural_h, on_event, on_frame, on_draw, on_free}`.
 `on_event(self, e)` gets a table (`type` = `bui.CUSTOM_PRESS`,
 `bui.CUSTOM_MOTION`, `bui.CUSTOM_KEY`, ... and `x, y, button, mods, clicks,
-wheel_x, wheel_y, text, keysym`) and returns true when it used the event;
-`on_frame(self)` runs before a render; `on_draw(self, raster, x, y, w, h)`
-draws with `bui.draw_widget(raster, spec)` — one of Blender's widgets
-(`bui.WIDGET_BUTTON`, `bui.WS_HOVER`, `bui.CORNERS_ALL`, ...), the same drawing
-the kit's own nodes use. `win:raster()` is the same handle, `win:pixel(x, y)`
-reads it back.
+wheel_x, wheel_y, text, keysym`) and returns true when it used the event.
+`on_frame(self)` runs before a render. `on_draw(self, raster, x, y, w, h)`
+draws with `bui.draw_widget(raster, spec)`, which paints one of Blender's widgets
+(`bui.WIDGET_BUTTON`, `bui.WS_HOVER`, `bui.CORNERS_ALL`, ...) exactly as the
+kit's own nodes do. `win:raster()` is the same handle, and `win:pixel(x, y)`
+reads a pixel back.
 
 ## Images, video and animation
 
-`bui.image_decode` / `bui.image_load` / `bui.image_from_rgba` /
-`bui.image_from_argb` make ImBufs; `imbuf:texture()` puts a frame in a GPU
-texture (for effect inputs). `bui.Video(src)` plays with sound;
-`video:set_listener(fn)` hears every state change and
+`bui.image_decode`, `bui.image_load`, `bui.image_from_rgba` and
+`bui.image_from_argb` make ImBufs. `imbuf:texture()` puts a frame in a GPU
+texture (for effect inputs). `bui.Video(src)` plays with sound.
+`video:set_listener(fn)` hears every state change, and
 `video:texture(tex, max_w, max_h)` is its current frame. `bui.Anim(bytes)`
-steps a GIF or animated WebP one frame at a time at the size it is drawn.
+steps a GIF or animated WebP one frame at a time, at the size it is drawn.
 
 ## Beyond the widgets
 
-`bui.set_font_size(points)`, `bui.set_text_shadow(on)`, `bui.text_width(text)`;
-`bui.theme_mode()`, `bui.theme_generation()` and a theme's own keys through
-`bui.theme_color(key)` / `bui.theme_value(key)`;
-`bui.file_dialog{title, mode, dir, file, filters, multiple}` runs Blender's
-File Browser in its own native window until answered;
-`bui.recent_searches_enable/clear/load/save`; the IME through
-`ctx:ime_event` / `ctx:ime_state` / `ctx:ime_composing` (Blender's composition
-model, so shortcuts keep working with a CJK keyboard); `ctx:configure(w, h)`
-and `node:ctx()`; and for hosts with their own threads, `bui.wake_init(fn)`,
-`bui.wake()`, `bui.set_keep_alive(on)` and `bui.set_stop_check(fn)`. Windows
-take `on_close`, `on_frame`, `on_focus` and `on_timer`.
+The rest of the module covers a few more areas:
+
+- Text and theme: `bui.set_font_size(points)`, `bui.set_text_shadow(on)` and `bui.text_width(text)`. `bui.theme_mode()`, `bui.theme_generation()` and a theme's own keys through
+  `bui.theme_color(key)` / `bui.theme_value(key)`.
+- Files and search: `bui.file_dialog{title, mode, dir, file, filters, multiple}` runs Blender's
+  File Browser in its own native window until it's answered. `bui.recent_searches_enable/clear/load/save` handle recent searches.
+- Input methods: `ctx:ime_event`, `ctx:ime_state` and `ctx:ime_composing` follow Blender's composition
+  model, so shortcuts keep working with a CJK keyboard.
+- Context: `ctx:configure(w, h)` and `node:ctx()`.
+- Hosts with their own threads: `bui.wake_init(fn)`,
+  `bui.wake()`, `bui.set_keep_alive(on)` and `bui.set_stop_check(fn)`.
+
+Windows take `on_close`, `on_frame`, `on_focus` and `on_timer`.
 
 ## Animation
 
-`bui.gsap` and `bui.motion` are GSAP's and Motion's APIs on the kit's animation engine, the one every BUI language uses. A call's tables are read once, into the engine, and a frame runs no Lua unless you gave a callback such as `onUpdate`.
+`bui.gsap` and `bui.motion` are GSAP's and Motion's APIs on the kit's animation engine, the one every BUI language uses. The tables you pass to a call are read once, into the engine. A frame then runs no Lua unless you gave a callback such as `onUpdate`.
 
 ```lua
 local gsap, motion = bui.gsap, bui.motion
@@ -134,13 +137,13 @@ motion.animate(slider, {value = {0, 100, 40}}, {duration = 1, times = {0, 0.3, 1
 motion.animate(slider, {value = 75}, {type = "spring", stiffness = 300, damping = 20})
 ```
 
-- **Springs are real springs**, solved in closed form, and an interrupted one hands its velocity to the next motion.
+- **Springs are real springs.** They're solved in closed form, and an interrupted one hands its velocity to the next motion.
 - **Properties:** `value`, `color`, `backgroundColor` and the numbers a node has (`factor`, `min`, `max`, `height`, `padding`, `scroll`). Kit widgets have no draw transform or opacity, so `x`, `y`, `scale`, `rotate` and `opacity` are errors.
 - **Options** in GSAP's camelCase or snake_case (`repeat_` or `["repeat"]` for Lua's keyword): `duration`, `delay`, `repeat`, `repeatDelay`, `yoyo`, `timeScale`, `paused`, `reversed`, `ease`, `overwrite`, `stagger`, `times`, `type` (`tween`, `spring`, `inertia`), the spring's `stiffness`, `damping`, `mass`, `bounce` and `visualDuration`, and the callbacks `onStart`, `onUpdate`, `onComplete`, `onRepeat`, `onReverseComplete` and `onInterrupt`.
-- **Errors at the call:** an unknown ease, property or option, a value of the wrong kind, or a freed node is a Lua error that names it.
+- **Errors at the call:** an unknown ease, property or option, a value of the wrong kind, or a freed node raises a Lua error that names the problem.
 - **Clock:** the kit ticks animations in its frames. A host with its own clock, or a test, calls `gsap.ticker.useHostClock(true)` and `gsap.ticker.tick(seconds)`.
 
-The [animation guide](../animation/) has the full API, testing and the limits. `examples/anim.lua` is a pump-driven loop with progress, color cycling and a wave slider.
+The [animation guide](../animation/) has the full API, testing and the limits. `examples/anim.lua` is a pump-driven loop with a progress bar, color cycling and a wave slider.
 
 ## Examples
 

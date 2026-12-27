@@ -9,20 +9,20 @@ lead: performance
 sources: ["README.md", "bindings/rust/bench/README.md", "docs/javascript.md", "bench/run.py", "bench/apps", "bindings/rust/bench/common/settings.rs", "bindings/node/bench/startup.js", "bindings/node/bench/cells.js"]
 ---
 
-BUI is fast where it matters to people: it opens quickly, it sits at zero CPU while you're not touching it, and it stays smooth when thousands of things move. Here are the numbers, with everything you need to judge them.
+BUI opens quickly, sits at zero CPU while you aren't touching it, and keeps its frame rate up when thousands of things move. This page has the numbers, along with the context you need to judge them.
 
 <Tabs sync="os" label="Operating system" bare>
 <Tab label="Windows">
 
 <Callout type="warning" title="Where these numbers come from">
-Every number on this page was measured on **one laptop: a Ryzen 7 5800U** (8 cores, 16 threads, AMD Radeon integrated GPU, 60 Hz display), running **Windows 11 on AC power**, with release builds. They were measured **before the latest features landed**: Dear ImGui support, the Linux GPU renderer, and Blender's search and expression code. Your machine will give different numbers; the comparisons are what carry over. [Run the benchmarks yourself](../docs/performance/run-benchmarks/) to check.
+Every number on this page was measured on **one laptop, a Ryzen 7 5800U** (8 cores, 16 threads, AMD Radeon integrated GPU, 60 Hz display), running **Windows 11 on AC power**, with release builds. The measurements predate the latest features: Dear ImGui support, the Linux GPU renderer, and Blender's search and expression code. Your machine will give different numbers, and it's the comparisons that carry over. [Run the benchmarks yourself](../docs/performance/run-benchmarks/) to check.
 </Callout>
 
 ## Start time and battery
 
-**What was measured:** the same small settings window (a label, a text field, a checkbox, a slider and a button), written each of the five ways, from [`bench/apps`](https://github.com/ppmpreetham/BUI/tree/main/bench/apps). Each ran on BUI's CPU renderer (the default) and on its GPU renderer (`BUI_GPU=1`).
+**What was measured:** the same small settings window (a label, a text field, a checkbox, a slider and a button), written five different ways, from [`bench/apps`](https://github.com/ppmpreetham/BUI/tree/main/bench/apps). Each ran on BUI's CPU renderer (the default) and on its GPU renderer (`BUI_GPU=1`).
 
-The last rows are one gpui-syntax source file, [`settings.rs`](https://github.com/ppmpreetham/BUI/blob/main/bindings/rust/bench/common/settings.rs), compiled **unchanged** against blenderui, Zed's [gpui](https://crates.io/crates/gpui) and [gpui-fast](https://github.com/longbridge/gpui-fast). gpui has no form widgets, so there the controls are styled divs.
+The last rows use one gpui-syntax source file, [`settings.rs`](https://github.com/ppmpreetham/BUI/blob/main/bindings/rust/bench/common/settings.rs), compiled **unchanged** against blenderui, Zed's [gpui](https://crates.io/crates/gpui) and [gpui-fast](https://github.com/longbridge/gpui-fast). gpui has no form widgets, so there the controls are styled divs.
 
 **How:** the median of 10 launches, from process start until the first frame is on screen, with Python 3.14 and Node 22.
 
@@ -34,13 +34,13 @@ The last rows are one gpui-syntax source file, [`settings.rs`](https://github.co
 
 - On the same code, blenderui shows its first frame about **5× sooner** than gpui and gpui-fast, spends about **8× less CPU** getting there, and on the CPU renderer uses **half the memory**.
 - Idle, gpui keeps about 1.2% of a core busy. blenderui uses none.
-- The GPU renderer starts a little slower and uses more memory (the GPU device). It pays off on large, animated scenes, below.
+- The GPU renderer starts a little slower and uses more memory, because of the GPU device. It pays off on large, animated scenes, covered below.
 
 <BenchChart id="start-time" />
 
 <BenchChart id="idle-cpu" />
 
-**How battery cost is measured:** laptops can't report energy per app, so the benchmark uses CPU time as a proxy. It counts the CPU an app spends starting up, and the CPU it uses over 20 seconds while the window sits idle: that's what drains a battery while an app is open. BUI redraws only when something changes and otherwise sleeps, so idle use is near zero on either renderer.
+**How battery cost is measured:** laptops can't report energy per app, so the benchmark uses CPU time as a proxy. It counts the CPU an app spends starting up and the CPU it uses over 20 seconds while the window sits idle, since that's what drains a battery while an app is open. BUI redraws only when something changes and otherwise sleeps, so idle use is near zero on either renderer.
 
 **Fine print:** Node's event loop accounts for the JavaScript idle figure. Python's times include starting the interpreter. Memory doesn't count GPU memory.
 
@@ -52,7 +52,7 @@ The last rows are one gpui-syntax source file, [`settings.rs`](https://github.co
 
 ## Rust against gpui and gpui-fast
 
-**What was measured:** a 1000×800 window filled with N rounded, numbered cells, built with the same element tree in every framework. In this table, every cell changes every frame (the worst case), with 3,000 cells. All apps ran in the same session.
+**What was measured:** a 1000×800 window filled with N rounded, numbered cells, built from the same element tree in every framework. In this table, every cell changes every frame (the worst case), with 3,000 cells. All apps ran in the same session.
 
 <BenchChart id="fps" />
 
@@ -69,10 +69,10 @@ More results, at 100 and 1,000 cells:
 **What it means:**
 
 - **The GPU renderer beats gpui-fast on every measurement.** It uses 2.2× less CPU per frame at 100 cells, 4.4× less at 1,000 and 2.8× less at 3,000, where it also runs at nearly twice the frame rate. It uses less RAM and the same GPU memory.
-- **The GPU renderer halves blenderui's own CPU cost** (22.0 to 11.6 ms at 3,000 cells). What stays on the CPU is the Rust side: cascade, layout and the paint list.
+- **The GPU renderer halves blenderui's own CPU cost** (22.0 to 11.6 ms at 3,000 cells). What stays on the CPU is the Rust side: the cascade, layout and the paint list.
 - **The CPU raster stays the lightest on memory** and remains the default.
 
-**How:** each app measures its own CPU **cycles** across all threads (Windows' `QueryProcessCycleTime`), its frames and its memory, over a 10-second window after a 3-second warm-up. The runner adds GPU utilisation and GPU memory from Windows' performance counters, because GPU work isn't process CPU time. "+ GPU" means gpui's numbers exclude its GPU work, so read them with the GPU columns in the [full results](https://github.com/ppmpreetham/BUI/blob/main/bindings/rust/bench/README.md).
+**How:** each app measures its own CPU **cycles** across all threads (Windows' `QueryProcessCycleTime`), its frames and its memory, over a 10-second window after a 3-second warm-up. The runner adds GPU utilisation and GPU memory from Windows' performance counters, because GPU work isn't process CPU time. "+ GPU" means gpui's numbers leave out its GPU work, so read them together with the GPU columns in the [full results](https://github.com/ppmpreetham/BUI/blob/main/bindings/rust/bench/README.md).
 
 **Fine print:** one laptop, one 60 Hz display (which caps every app), an integrated GPU.
 
@@ -88,7 +88,7 @@ More results, at 100 and 1,000 cells:
 
 ### Animation
 
-**What was measured:** the same scene as the Rust table, in `one` mode: one cell changes per frame, like a hover or a ticking value. GPU renderer, medians of 3 runs, React's production build. CPU is the whole process, counted with the cycle counter as for Rust.
+**What was measured:** the same scene as the Rust table, in `one` mode, where one cell changes per frame, like a hover or a ticking value. These runs used the GPU renderer, medians of 3 runs, and React's production build. CPU is the whole process, counted with the cycle counter as for Rust.
 
 - **Plain JS** uses `@blender-ui/native`.
 - **React with signals** passes the changing values as signals, so the grid renders once.
@@ -102,13 +102,13 @@ More results, at 100 and 1,000 cells:
 
 **What it means:**
 
-- **JavaScript costs little over Rust:** 0.4–2.4 ms per frame, for sending changes to BUI's UI thread.
-- **Signals make React as cheap as the plain API:** the component doesn't re-render.
+- **JavaScript costs little over Rust.** The overhead is 0.4–2.4 ms per frame, spent sending changes to BUI's UI thread.
+- **Signals make React as cheap as the plain API**, because the component doesn't re-render.
 - **QuickJS** starts fastest and uses the least memory, from a 7 MB file. It has no JIT, so re-rendering a 3,000-element list every frame drops it to 20 FPS. Keep big lists on signals, or build with `--bun`.
 
 ### React and Svelte, side by side
 
-**What was measured:** the same scenes from `@blender-ui/react` and `@blender-ui/svelte`, in one session, runs interleaved (`bench/cells.js --react | --svelte [--signals]`, `bench/startup.js [--svelte]`). This session's machine ran every variant at 26–29 FPS, so compare these rows with each other, not with the tables above. Besides CPU per frame (mostly BUI's own rendering here), `cells.js` reports the JavaScript cost of one update alone.
+**What was measured:** the same scenes from `@blender-ui/react` and `@blender-ui/svelte`, in one session, with the runs interleaved (`bench/cells.js --react | --svelte [--signals]`, `bench/startup.js [--svelte]`). The machine in this session ran every variant at 26–29 FPS, so compare these rows with each other and not with the tables above. Besides CPU per frame (mostly BUI's own rendering here), `cells.js` reports the JavaScript cost of one update alone.
 
 <BenchChart id="js-frameworks-update" />
 
@@ -116,37 +116,37 @@ More results, at 100 and 1,000 cells:
 
 <BenchTable id="jsFrameworksStartup" />
 
-- **Svelte with signals costs what React with signals does:** a BUI signal passed as a value binds its node, so an update skips Svelte entirely (17–36 µs, against 17–40 µs for React).
-- **Svelte with runes** pays Svelte's flush, which walks the component's effects: 65–76 µs on Node.js and Bun, 790 µs on QuickJS (no JIT) for 3,000 cells. Per frame, that's within the noise of BUI's rendering.
-- **Memory:** Svelte keeps 10–17 MB more than React with signals at 3,000 cells. A heap snapshot puts it in Svelte's own effects, closures and each-block items (about 1.9 KB per cell); BUI's nodes are the same objects for both.
-- **Startup:** with its runtime bundled, a Svelte app reaches its first frame within 10–15 ms of a React one on Node.js and Bun (it was 0.1–0.3 s later), and as fast as React's when built with `bui build`.
+- **Svelte with signals costs what React with signals does.** A BUI signal passed as a value binds its node, so an update skips Svelte entirely (17–36 µs, against 17–40 µs for React).
+- **Svelte with runes** pays Svelte's flush, which walks the component's effects: 65–76 µs on Node.js and Bun, and 790 µs on QuickJS (no JIT) for 3,000 cells. Per frame, that's within the noise of BUI's rendering.
+- **Memory:** Svelte keeps 10–17 MB more than React with signals at 3,000 cells. A heap snapshot traces it to Svelte's own effects, closures and each-block items (about 1.9 KB per cell). BUI's nodes are the same objects for both.
+- **Startup:** with its runtime bundled, a Svelte app reaches its first frame within 10–15 ms of a React one on Node.js and Bun (it was 0.1–0.3 s later before), and as fast as React's when built with `bui build`.
 
 ### Vue, next to React and Svelte
 
-**What was measured:** `@blender-ui/vue` in a second session, with React and Svelte run again for comparison (`bench/cells.js --vue [--isolate]`, `bench/startup.js --vue`). Every variant ran at 49–56 FPS here, so compare these rows with each other, not with the tables above.
+**What was measured:** `@blender-ui/vue` in a second session, with React and Svelte run again for comparison (`bench/cells.js --vue [--isolate]`, `bench/startup.js --vue`). Every variant ran at 49–56 FPS here, so compare these rows with each other and not with the tables above.
 
 <BenchTable id="jsVue3000" />
 
 <BenchTable id="jsVueStartup" />
 
-- **State in the root component re-renders everything, as in React:** Vue runs the render function and compares the 3,000 cells, 5.4–6.7 ms per update. **With the changing cell in a component of its own,** only that component re-renders: 25–27 µs and 107–112 MB, in line with Svelte's runes.
-- **Startup:** a cached start never loads Vue's SFC compiler (`vue/compiler-sfc`), which took Node.js from 209 to 125 ms and Bun from 189 to 101 ms. The standalone executables bundle compiled components and start in 66 and 77 ms.
+- **State in the root component re-renders everything, as in React.** Vue runs the render function and compares the 3,000 cells, which takes 5.4–6.7 ms per update. **With the changing cell in a component of its own,** only that component re-renders, at 25–27 µs and 107–112 MB, in line with Svelte's runes.
+- **Startup:** a cached start never loads Vue's SFC compiler (`vue/compiler-sfc`), and skipping it took Node.js from 209 to 125 ms and Bun from 189 to 101 ms. The standalone executables bundle compiled components and start in 66 and 77 ms.
 
 </Tab>
 <Tab label="Linux">
 
 <Callout type="warning" title="Where the Linux numbers come from">
-Measured on **one laptop: an Intel Core i5-12500H** (16 threads, 15 GB, Intel Iris Xe, Mesa 25.3, a 1920×1080 display at 120 Hz), in **KDE Plasma on Wayland** (BUI windows run through Xwayland), on mains power, with release builds. They include the Linux GPU start-up work from [pull request #10](https://github.com/ppmpreetham/BUI/pull/10). CPU time is the run time of all threads and memory is resident memory; the Windows tab used CPU cycles and the working set, and the GPU renderer there is Direct3D 11 where here it is OpenGL 3.3. The two machines differ, so compare the shape of the results, not single numbers. The X11 loop sleeps 16.7 ms after each frame, so animation here stays below 60 FPS whatever the render time.
+Measured on **one laptop, an Intel Core i5-12500H** (16 threads, 15 GB, Intel Iris Xe, Mesa 25.3, a 1920×1080 display at 120 Hz), in **KDE Plasma on Wayland** (BUI windows run through Xwayland), on mains power, with release builds. They include the Linux GPU start-up work from [pull request #10](https://github.com/ppmpreetham/BUI/pull/10). CPU time is the run time of all threads, and memory is resident memory. The Windows tab used CPU cycles and the working set, and its GPU renderer is Direct3D 11 where this one is OpenGL 3.3. The two machines differ, so compare the shape of the results and not single numbers. The X11 loop sleeps 16.7 ms after each frame, so animation here stays below 60 FPS whatever the render time.
 </Callout>
 
 ## Linux: start time and battery
 
-The same small settings window written each of the five ways (see [`bench/apps`](https://github.com/ppmpreetham/BUI/tree/main/bench/apps)), on the CPU renderer and the GPU renderer.
+The same small settings window, written five ways (see [`bench/apps`](https://github.com/ppmpreetham/BUI/tree/main/bench/apps)), on the CPU renderer and the GPU renderer.
 
 <BenchTable id="linuxStart" />
 
-- On the GPU renderer the device starts on a worker thread, so the first frame no longer waits for the OpenGL driver: Rust opens in 61 ms, and the Python APIs in about 100 to 150 ms.
-- An idle window switches to the GPU as soon as it is ready and releases its CPU frame buffers, so idle CPU stays at about zero.
+- On the GPU renderer the device starts on a worker thread, so the first frame no longer waits for the OpenGL driver. Rust opens in 61 ms and the Python APIs in about 100 to 150 ms.
+- An idle window switches to the GPU as soon as it's ready and releases its CPU frame buffers, so idle CPU stays at about zero.
 
 ## Linux: frame times
 
@@ -172,7 +172,7 @@ A release build is 7.2 MB against 100 MB for a debug one, and an incremental reb
 </Tabs>
 
 <Callout type="joke">
-Unlike a Cycles render, these numbers don't get any less noisy if you leave them running overnight. Run each benchmark a few times instead.
+Unlike a Cycles render, these numbers won't get any less noisy if you leave them running overnight. Run each benchmark a few times instead.
 </Callout>
 
 ## Next steps

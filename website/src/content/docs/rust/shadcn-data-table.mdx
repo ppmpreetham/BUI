@@ -7,7 +7,7 @@ languages: ["rust"]
 sources: ["docs/rust.md", "bindings/rust/blenderui-table/src/tanstack/mod.rs", "bindings/rust/blenderui-table/src/tanstack/column.rs", "bindings/rust/blenderui-table/src/tanstack/state.rs", "bindings/rust/blenderui-table/src/tanstack/table.rs", "bindings/rust/blenderui-table/src/column.rs", "bindings/rust/blenderui-table/src/paint.rs", "bindings/rust/blenderui-table/src/interact.rs", "bindings/rust/blenderui/src/shadcn/mod.rs", "bindings/rust/blenderui/src/shadcn/table/mod.rs", "bindings/rust/blenderui/src/shadcn/table/data_table.rs", "bindings/rust/blenderui/src/shadcn/table/handle.rs", "bindings/rust/blenderui/src/shadcn/table/link.rs", "bindings/rust/blenderui/src/shadcn/table/pagination.rs", "bindings/rust/blenderui/src/shadcn/table/view_options.rs", "bindings/rust/blenderui/src/shadcn/table/toolbar.rs", "bindings/rust/blenderui/src/shadcn/table/column_header.rs", "bindings/rust/blenderui/tests/shadcn.rs", "bindings/rust/blenderui/examples/site_shadcn_table.rs", "bindings/rust/blenderui/examples/bench_table.rs"]
 ---
 
-If you know shadcn/ui's Data Table, you already know this one. **`DataTable` takes `columns` and `data`**, keeps TanStack Table's state (sorting, filters, pagination, selection, column visibility), and draws a table that stays smooth at a million rows. The columns, the helper components and the callbacks have the names from the recipe.
+If you know shadcn/ui's Data Table, this one will feel familiar. **`DataTable` takes `columns` and `data`**, keeps TanStack Table's state (sorting, filters, pagination, selection, column visibility), and draws a table that stays smooth at a million rows. The columns, the helper components and the callbacks use the recipe's names.
 
 <Figure
   shot="shadcn-data-table"
@@ -158,7 +158,7 @@ A cell that needs real content, such as an avatar next to a name or a button tha
 
 ## State: uncontrolled, or controlled by you
 
-Every piece of state works as in TanStack. Give nothing and the table keeps it. Give `initial_state` to choose where it starts. Give a value (`.sorting(..)`) and the field is **controlled**: the table only reports a change through its `on_..._change` callback and shows what you pass back.
+Every piece of state works as in TanStack. If you pass nothing, the table keeps the state itself. Pass `initial_state` to choose where it starts. Pass a value (`.sorting(..)`) and the field is **controlled**, so the table only reports a change through its `on_..._change` callback and shows whatever you pass back.
 
 <Tabs sync="rust-syntax" label="Rust syntax">
 <Tab label="rsx!">
@@ -190,7 +190,7 @@ DataTable::new(self.columns.clone(), self.data.clone())
 </Tab>
 </Tabs>
 
-A controlled field that you never update simply never changes, which is also how you lock a table to one sort order. The callbacks are called after the change, outside the table, so they can read the table's handle.
+A controlled field that you never update never changes, which is also how you lock a table to one sort order. The callbacks are called after the change, outside the table, so they can read the table's handle.
 
 ## Helper components
 

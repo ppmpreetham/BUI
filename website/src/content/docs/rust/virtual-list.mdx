@@ -9,7 +9,7 @@ sources: ["docs/rust.md", "bindings/rust/blenderui-vlist/src/lib.rs", "bindings/
 
 Feeds, logs, file lists, task cards and chats have one thing in common: the items have different heights. A card wraps its text, a log line is one row or twelve, a message has a screenshot. The height depends on how wide the window is, new items arrive at the end while you read older ones, and history loads at the top. A list that only handles rows of equal height can't do it, and one that keeps a height for every item stops being cheap when there are ten million of them.
 
-**`blenderui-vlist` is one design for all of it.** A hundred items and ten million take the same code path. Only what you scrolled through costs memory, a frame paints only the items in view straight to the screen, and what you are looking at doesn't move when the heights around it change.
+**`blenderui-vlist` handles all of this with one design.** A hundred items and ten million take the same code path. Only what you've scrolled through costs memory, each frame paints only the items in view straight to the screen, and whatever you're looking at stays put when the heights around it change.
 
 BUI keeps the engine: the height index, anchored scrolling, text wrapping and its cache, loading ahead, the scrollbar and the input. You write the items. You say how tall an item is (a `Measurer`) and how it looks and what a click on it hits (an `ItemPainter`), and your own data rides along in each record. The chat on this page is one look that ships with BUI; [Your own items](#your-own-items) shows how to write another.
 
@@ -85,7 +85,7 @@ A `Message` is an id, a time, a sender, some flags, an optional image height and
 
 ## Your own items
 
-A chat is just one look. Any list of variable-height items takes three parts, and an app needs only `blenderui` for all of them (`blenderui::vlist` re-exports `PaintSink`, `Palette`, `Rect`, `Rgba`, `Lines`, `Record` and the rest of what the traits mention).
+A chat is only one look. Any list of variable-height items takes three parts, and an app needs only `blenderui` for all of them (`blenderui::vlist` re-exports `PaintSink`, `Palette`, `Rect`, `Rgba`, `Lines`, `Record` and the rest of what the traits mention).
 
 - **A source** says where the items come from. `VecSource` holds `Message`s in memory; `ItemSource` is the trait for your own store.
 - **A `Measurer`** says how tall an item is: how wide its text wraps (`wrap_width`), how tall everything that isn't text is (`chrome`), and the font size and line height. `estimator` has a default made from those, so you only write it when your items vary a lot.
@@ -205,7 +205,7 @@ The core of the list is `HeightIndex`, which answers two questions fast: *which 
 - **Heights are integers.** One unit is 1/64 px, in a `u32` per item and a `u64` for offsets, so ten million 60 px rows (600 million px) stay exact; `f32` stops being exact at about 16 million px. Bad input (NaN, negative, huge) is clamped at the one function that converts.
 - **A new width forgets, lazily.** Wrapped text has different heights at another width, so a resize turns every measured block back into an estimate (and releases its memory); the messages in view are measured again as they are drawn.
 
-Estimates are not guesses: `pad + lines x line height`, with the lines worked out from the text bytes and the wrap width, and a calibration factor that every real measurement adjusts. The scrollbar of a list nobody has scrolled yet is about right, and converges as you read.
+Estimates aren't guesses: `pad + lines x line height`, with the lines worked out from the text bytes and the wrap width, and a calibration factor that every real measurement adjusts. The scrollbar of a list nobody has scrolled yet is about right, and converges as you read.
 
 ## Scrolling that doesn't jump
 

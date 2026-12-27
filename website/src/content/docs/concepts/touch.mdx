@@ -7,7 +7,7 @@ languages: ["c", "rust"]
 sources: ["kit/include/BUI_kit.h", "kit/intern/kit_touch.c", "kit/intern/kit_fling.c", "kit/intern/kit_core.c", "kit/intern/kit_nodes.c", "kit/intern/kit_custom.c", "kit/intern/kit_window_win32.c", "kit/intern/kit_window_x11.c", "kit/intern/kit_window_wayland.c", "kit/intern/kit_window_cocoa.m", "kit/intern/kit_window_android.c", "kit/CMakeLists.txt", "bindings/imgui/imgui_impl_bui.cpp", "bindings/rust/blenderui/src/events.rs", "bindings/rust/blenderui/src/element.rs", "bindings/rust/blenderui/src/window.rs", "bindings/rust/blenderui/tests/suite/touch.rs", "tests/touch_test.c", "docs/touch.md"]
 ---
 
-Put a finger on a BUI window and it works the way a phone does. A tap clicks, a drag scrolls and flings on, a long press opens the context menu, and two fingers pan, pinch and turn. A trackpad's pinch and turn reach the same places. You get this on every platform without writing any code, and you can listen for the gestures when you want them.
+Put a finger on a BUI window and it behaves the way a phone does. A tap clicks, a drag scrolls and keeps flinging after you lift, a long press opens the context menu, and two fingers pan, pinch and turn. A trackpad's pinch and turn go to the same places. This works on every platform with no code from you, and you can listen for the gestures when you want them.
 
 The model lives in the **kit**, BUI's runtime written in C (`kit/intern/kit_touch.c`). A window host only forwards the contacts it gets, so a finger behaves the same on Windows, Linux and Android. The numbers and curves are Android's (`ViewConfiguration`, `VelocityTracker`, `OverScroller`). The gestures land where Blender's trackpad events do: GHOST's Scroll, Magnify and Rotate events become `MOUSEPAN`, `MOUSEZOOM` and `MOUSEROTATE`.
 
@@ -25,7 +25,7 @@ The model lives in the **kit**, BUI's runtime written in C (`kit/intern/kit_touc
 | Move two fingers together | The content pans |
 | Spread or turn two fingers | A pinch or a turn about their centre |
 
-A few details make it feel right:
+A few details keep it from feeling off:
 
 - **No wobble.** Systems report fingers one at a time, so BUI waits until both moved before it updates a gesture. A pure pan never jitters the zoom or the angle.
 - **No hover left behind.** The pointer leaves when the finger lifts.

@@ -8,9 +8,9 @@ languages: ["cpp", "imgui"]
 sources: ["docs/imgui.md", "bindings/imgui/README.md", "bindings/imgui/imgui_impl_bui.h", "bindings/imgui/CMakeLists.txt", "CMakeLists.txt", "examples/imgui_demo.cpp"]
 ---
 
-Already have a Dear ImGui app? Keep it. **BUI runs the real Dear ImGui (1.93.1 WIP), so your code compiles unchanged.** You swap the platform and renderer backend for one header, and your windows, sliders and tables come out in Blender's colours and font, drawn by BUI on the CPU or the GPU.
+Already have a Dear ImGui app? Keep it. **BUI runs the real Dear ImGui (1.93.1 WIP), so your code compiles unchanged.** Replace your platform and renderer backend with one header, and your windows, sliders and tables appear in Blender's colours and font, drawn by BUI on the CPU or the GPU.
 
-A **backend**, in ImGui terms, is the glue that feeds ImGui input and draws its output. BUI's is `imgui_impl_bui.h`. It replaces the usual pair (say, `imgui_impl_win32` plus `imgui_impl_dx11`) on every platform BUI supports.
+In ImGui, a **backend** is the code that feeds input to ImGui and draws its output. BUI's backend is `imgui_impl_bui.h`. It takes the place of the usual pair (say, `imgui_impl_win32` plus `imgui_impl_dx11`) on every platform BUI supports.
 
 <Figure
   src="images/imgui-stock.png"
@@ -38,7 +38,7 @@ int main() {
 }
 ```
 
-That's the whole program. Notice what's missing: no `NewFrame()`, no `Render()`, no swap chain. You hand BUI a `frame` function, and the backend calls `ImGui::NewFrame()`, your function and `ImGui::Render()` itself, whenever a frame is due.
+That's the whole program. There's no `NewFrame()`, no `Render()` and no swap chain. You give BUI a `frame` function, and whenever a frame is due the backend calls `ImGui::NewFrame()`, then your function, then `ImGui::Render()`.
 
 - **`ImGui_ImplBUI_CreateApp(title, width, height, frame, user)`** opens a native window whose whole client area is ImGui. It needs a current ImGui context. An optional last argument takes a config (below).
 - **`ImGui_ImplBUI_RunApp(app)`** runs BUI's message loop until the window closes.
@@ -47,7 +47,7 @@ That's the whole program. Notice what's missing: no `NewFrame()`, no `Render()`,
 
 ## Build it with CMake
 
-Add BUI to your project and link `bui::imgui`. It contains Dear ImGui's core, its demo, the BUI backend and the Blender style.
+Add BUI to your project and link `bui::imgui`. That target bundles Dear ImGui's core, its demo, the BUI backend and the Blender style.
 
 ```cmake title="CMakeLists.txt"
 cmake_minimum_required(VERSION 3.20)
@@ -65,11 +65,11 @@ cmake -S . -B build
 cmake --build build --target bui_imgui_demo
 ```
 
-Run it as it is for a window, or with `--screenshot out.png` to render a few frames headless and save a PNG. Add `--gpu` to render that screenshot on the GPU.
+Run it as it is to get a window. With `--screenshot out.png` it renders a few frames headless and saves a PNG, and adding `--gpu` renders that screenshot on the GPU.
 
 ## On the GPU
 
-Set `BUI_GPU=1` before you start the app, and BUI draws ImGui with Direct3D 11 (Windows) or OpenGL 3.3 (Linux) instead of the software raster. Your code doesn't change.
+Set `BUI_GPU=1` before you start the app and BUI draws ImGui with Direct3D 11 (Windows) or OpenGL 3.3 (Linux) instead of the software raster. Your code stays the same.
 
 <Figure
   shot="imgui-cpp-blender"
@@ -100,9 +100,9 @@ The Blender style is also a function: `ImGui_ImplBUI_StyleBlender(&style, scale)
 
 ## Idle costs nothing
 
-Most ImGui backends render 60 frames a second forever. BUI's doesn't. Input asks for a frame; after each frame the backend asks for another only while something can still change: a few settle frames after input, frames while the output keeps changing (animations, a held repeat button), timer wakes for the text cursor blink and tooltip delays. Then nothing runs, and an idle window uses no CPU. A frame whose draw data didn't change doesn't even redraw.
+Most ImGui backends render 60 frames a second forever. BUI's doesn't. Input asks for a frame, and after each frame the backend asks for another only while something can still change. That means a few settle frames after input, frames while the output keeps changing (animations, a held repeat button), and timer wakes for the text cursor blink and tooltip delays. After that nothing runs, and an idle window uses no CPU. A frame whose draw data didn't change doesn't even redraw.
 
-If your app changes something the UI shows (a download finishes, a file reloads), ask for a frame yourself:
+If your app changes something the UI shows (a download finishes, a file reloads), ask for a frame yourself.
 
 ```cpp
 ImGui_ImplBUI_RequestFrames();       // one frame now (or n back to back)
@@ -111,7 +111,7 @@ ImGui_ImplBUI_RequestFrameIn(500);   // one frame in about 500 ms
 
 ## ImGui inside a BUI interface
 
-ImGui doesn't have to own the window. It can live in one **custom node** of a larger BUI interface, next to the kit's native widgets:
+ImGui doesn't have to own the window. It can live in one **custom node** of a larger BUI interface, beside the kit's native widgets.
 
 ```cpp
 BKNode* node = BK_node_new("custom");
@@ -121,7 +121,7 @@ ImGui::SetCurrentContext(my_ctx);
 ImGui_ImplBUI_Init(node, frame, user);   // the backend runs NewFrame/frame/Render itself
 ```
 
-Several nodes can each host their own ImGui context. Because the backend runs inside `BK_render`, it works in every BUI host: the native windows (Win32, X11, Cocoa), the Tk and Qt hosts, and headless rendering into a raster. The [C kit page](../../c/c-api/) explains nodes and contexts.
+Several nodes can each host their own ImGui context. The backend runs inside `BK_render`, so it works in every BUI host: the native windows (Win32, X11, Cocoa), the Tk and Qt hosts, and headless rendering into a raster. The [C kit page](../../c/c-api/) explains nodes and contexts.
 
 ## What the backend supports
 

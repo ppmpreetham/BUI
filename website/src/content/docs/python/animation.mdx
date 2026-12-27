@@ -8,9 +8,9 @@ languages: ["python"]
 sources: ["docs/animation-api.md", "bindings/python/bui/gsap.py", "bindings/python/bui/motion.py", "bindings/python/bui/qtanim.py", "bindings/python/bui/qtsyntax.py", "bindings/python/bui/components/core.py", "bindings/python/bui/__init__.py", "bindings/python/src/buipy_anim.c", "bindings/python/tests/test_anim.py", "kit/include/BUI_anim.h", "kit/intern/anim/motion.c", "kit/intern/anim/spring.c", "kit/intern/kit_core.c", "examples/animation_demo.py"]
 ---
 
-A slider that eases to 80, a progress bar that fills with a spring, a row of widgets that appear one after another: **call `gsap.to(widget, value=80)` and the widget moves.** The animation runs in BUI's C engine, so a frame costs no Python. Python runs only for callbacks you give it, and for plain objects you animate.
+A slider that eases to 80, a progress bar that fills with a spring, a row of widgets that appear one after another: **call `gsap.to(widget, value=80)` and the widget moves.** The animation runs in BUI's C engine, so a frame costs no Python. Python runs only for callbacks you give it and for plain objects you animate.
 
-`bui.gsap` follows GSAP's API with Python's keyword arguments and snake_case names, and `bui.motion` follows Motion's. Both make the same kind of object, run on the same clock and take the same eases, so you can mix them freely. Qt syntax's `QPropertyAnimation` runs on that engine too.
+`bui.gsap` follows GSAP's API, with Python's keyword arguments and snake_case names, and `bui.motion` follows Motion's. Both make the same kind of object, run on the same clock and take the same eases, so you can mix them. Qt syntax's `QPropertyAnimation` runs on that engine too.
 
 Times are in **seconds** everywhere on this page, except in the Qt classes, which use Qt's **milliseconds**.
 
@@ -90,7 +90,7 @@ t.pause(); t.progress(0.5); t.time_scale(2); t.reverse(); t.kill()
 
 </AnimPreview>
 
-In every `gsap` call, the keyword arguments hold both the options and the properties. A key that is an [option](#tween-options) is read as one. Every other key is a property to animate.
+In every `gsap` call, the keyword arguments carry both the options and the properties. A key that names an [option](#tween-options) is read as one, and every other key is a property to animate.
 
 ### gsap.to
 
@@ -337,7 +337,7 @@ Every callback is called with no arguments. Give a function, or a `lambda` that 
 
 A value that isn't callable raises `TypeError` at the call. An exception raised inside a callback comes out of the frame that ran it. In a test, that is your `motion_tick` call. In `gsap.from_`, `from_to` and `set`, which write at once, it comes out of the call itself.
 
-A motion holds its callbacks for exactly as long as it exists and lets go of them when it ends.
+A motion holds its callbacks for as long as it exists and releases them when it ends.
 
 ## Values
 
@@ -597,11 +597,11 @@ t.resume().time_scale(2)
 
 ## Springs and eases
 
-`type="spring"` is a real spring. The engine solves the damped spring equation in closed form, for the underdamped, critically damped and overdamped cases, so a frame reads the value at its time and the frame rate doesn't change the result. Interrupt a spring and the next motion starts from its position and velocity. Give `stiffness`, `damping` and `mass`, or `bounce` with `visual_duration`. `type="inertia"` decays from a velocity.
+`type="spring"` is a real spring. The engine solves the damped spring equation in closed form, for the underdamped, critically damped and overdamped cases. A frame just reads the value at its time, so the frame rate doesn't change the result. If you interrupt a spring, the next motion starts from its position and velocity. Set it with `stiffness`, `damping` and `mass`, or with `bounce` and `visual_duration`. `type="inertia"` decays from a velocity.
 
 Every ease of GSAP, Motion, CSS and Blender works by name (`"none"`, `"power2.out"`, `"elastic.out(1, 0.3)"`, `"back.out(1.7)"`, `"steps(4)"`, `"easeInOut"`, `"cubic-bezier(...)"`), or give `[x1, y1, x2, y2]`. `gsap.register_ease(name, ease)` names your own.
 
-Mistakes fail where you make them: an unknown ease, option or property raises at the call, and a typo such as `durration=1` is an error, not a property.
+Mistakes fail at the line that made them. An unknown ease, option or property raises at the call, and a typo such as `durration=1` is an error, not a property.
 
 ### Eases
 
@@ -801,7 +801,7 @@ Types: `Linear`; `In`, `Out`, `InOut` and `OutIn` of `Quad`, `Cubic`, `Quart`, `
 
 ## Reduced motion
 
-`bui.set_reduced_motion(True)` is for people who turn animation down. Motions of colors, `opacity` and `value` still play. Every other property jumps to its end. It applies to motions made after the call.
+`bui.set_reduced_motion(True)` is for people who have turned animation down. Motions of colors, `opacity` and `value` still play. Every other property jumps to its end. It applies to motions made after the call.
 
 ```python
 import bui
@@ -829,7 +829,7 @@ Every mistake raises at the call that made it, before anything moves.
 
 ## Testing animations
 
-The engine's clock is yours in a test. Turn on the host clock, then move time by hand:
+In a test you control the engine's clock. Turn on the host clock, then move time by hand:
 
 ```python
 import buipy
@@ -869,7 +869,7 @@ These functions are in `buipy`, the C extension under `bui`:
 - **Widgets** have no draw transform or opacity (see above).
 - **Numbers:** a NaN or infinite time raises, a negative duration or delay is 0, and `repeat=-1` is forever (more than 1,000,000 is clamped); see [Numbers and positions](https://github.com/ppmpreetham/BUI/blob/main/docs/animation-api.md#numbers-and-positions).
 - **Cost:** a frame that only animates skips rendering, the cascade and layout and repaints only what changed, and runs no Python unless you gave a callback. It is not allocation-free: a callback costs an event per call.
-- **Callbacks** are held for exactly as long as their motion and released when it ends. A tween whose handle you drop still plays to the end.
+- **Callbacks** are held as long as their motion exists and released when it ends. A tween whose handle you drop still plays to the end.
 
 ## Not done yet
 

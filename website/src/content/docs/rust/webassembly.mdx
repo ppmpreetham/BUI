@@ -8,7 +8,7 @@ languages: ["rust"]
 sources: ["docs/wasm.md", "bindings/rust/blenderui-web/src/lib.rs", "bindings/rust/blenderui-web/js/bui-web.js", "platform/wasm/build.py", "platform/wasm/wasi.cmake", "examples/wasm/counter/src/lib.rs", "examples/wasm/smoke.mjs", "bindings/rust/blenderui/src/window.rs"]
 ---
 
-A blenderui app can run in a browser. It is compiled to WebAssembly, drawn by BUI's software raster (the same C kit as on a desktop, so Blender's widgets look the same) and shown in a `<canvas>`. There is no DOM and no browser CSS: the page only provides the canvas and passes its pointer, wheel and key events to the app.
+A blenderui app can run in a browser. It's compiled to WebAssembly, drawn by BUI's software raster (the same C kit as on a desktop, so Blender's widgets look the same) and shown in a `<canvas>`. There's no DOM and no browser CSS. The page only provides the canvas and passes its pointer, wheel and key events to the app.
 
 ```sh
 python platform/wasm/build.py examples/wasm/counter --serve    # then open http://localhost:8000

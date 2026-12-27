@@ -7,9 +7,9 @@ languages: ["python"]
 sources: ["docs/components.md", "bindings/python/bui/components/__init__.py", "bindings/python/bui/components/app.py", "bindings/python/bui/components/core.py", "bindings/python/bui/components/containers.py", "bindings/python/bui/components/widgets.py", "bindings/python/bui/components/menus.py", "bindings/python/bui/filebrowser.py", "examples/components_demo.py"]
 ---
 
-`blenderui.components` is Blender's interface as a Python library: the panels, number fields, sliders, menus and editors of Blender's properties editor and outliner, with Blender's rules for how they behave. If you're building a tool for people who know Blender, their hands will already know your UI.
+`blenderui.components` puts Blender's interface in a Python library. You get the panels, number fields, sliders, menus and editors of Blender's properties editor and outliner, and they follow Blender's rules for how they behave. If you're building a tool for people who know Blender, their hands will already know your UI.
 
-Each component **is** a node of BUI's C runtime, the **kit**. Python builds the tree and receives callbacks; layout, input and drawing all run in C. That's why an idle window costs nothing, and dragging a slider redraws only the slider.
+Each component **is** a node of BUI's C runtime, the **kit**. Python builds the tree and receives callbacks, while layout, input and drawing all run in C. That's why an idle window costs nothing, and why dragging a slider redraws only the slider.
 
 <Figure
   shot="python-components"
@@ -34,7 +34,7 @@ App("Demo", (360, 260),
 ).run()
 ```
 
-New to this? The [first-app tutorial](../../tutorials/first-app-python/) builds a window like this one line at a time.
+If this is new to you, the [first-app tutorial](../../tutorials/first-app-python/) builds a window like this one line at a time.
 
 ## The App
 
@@ -90,7 +90,7 @@ size.set_value(3.0, notify=False)  # silent
 size.reset()                       # back to 1.0, prints "size 1.0"
 ```
 
-Callbacks run once the component is part of an `App`; changes made to a component that isn't in a window yet are stored, but no one is told.
+Callbacks run once the component is part of an `App`. A change to a component that isn't in a window yet is stored, but nothing is notified.
 
 <Figure
   shot="feature-tooltip"
@@ -113,7 +113,7 @@ Components stack top to bottom by default. These containers arrange them:
 | `Tabs`, `SideTabs`, `ScrollView` | Pages with tabs, the properties editor's icon tabs, and a scrolling viewport. |
 | `VectorField(label, (x, y, z))` | Aligned X / Y / Z number fields under one label. |
 
-Here's how they combine into a typical Blender panel:
+Combined, they make a typical Blender panel:
 
 ```py title="layout_demo.py"
 from blenderui.components import (App, Panel, Row, Split, Label, NumberField,
@@ -147,9 +147,9 @@ if __name__ == "__main__":
   height={280}
 />
 
-A few things to notice:
+Some details in that example:
 
-- `prop()` is a two-line helper, not part of BUI. The components demo uses the same pattern for every property row.
+- `prop()` is a two-line helper of our own, not part of BUI. The components demo uses the same pattern for every property row.
 - `Row(..., align=True)` joins the toggles into one segmented control.
 - `header=[Checkbox("", True)]` puts a checkbox in the panel's header, like Blender's Motion Blur panel.
 - `IconButton("TRASH", weight=0)` keeps its natural width while the Apply button takes the rest.
@@ -207,9 +207,9 @@ app.run()
 - **`Menu.show(app.ctx, owner, items, title=None, at=None, on_pick=None)`** opens a popup menu from code, next to the `owner` component or at `at=(x, y)`. Plain-string items call `on_pick(text)`.
 - **`PieMenu.show(app.ctx, items, title="", at=None)`** opens a pie menu around the pointer, or around `at=(x, y)`, with up to 8 items in Blender's order: W, E, S, N, NW, NE, SW, SE. An item with a `submenu` opens a sub-pie at the pointer. Past 8 items, the 8th slot is **More**, a sub-pie with the rest.
 
-Menus behave as in Blender. Press, drag to an item and release to pick it in one gesture. Hover switches between menu-bar menus and opens submenus. **Typing searches** every item in the menu. In a pie, flick toward an item and click, or press the number key in the item's numpad direction (<Kbd>8</Kbd> north, <Kbd>6</Kbd> east, <Kbd>2</Kbd> south, <Kbd>4</Kbd> west, and so on), or its underlined letter. A pie opened by a key follows Blender: hold the key, move toward an item and release the key to pick it. A quick tap keeps the pie open for a click. The items grow out of the center as the pie opens (Blender's pie animation, off with reduced motion).
+Menus behave as they do in Blender. Press, drag to an item and release to pick it in one gesture. Hovering switches between menu-bar menus and opens submenus, and **typing searches** every item in the menu. In a pie, flick toward an item and click. You can also press the number key in the item's numpad direction (<Kbd>8</Kbd> north, <Kbd>6</Kbd> east, <Kbd>2</Kbd> south, <Kbd>4</Kbd> west, and so on), or its underlined letter. A pie opened by a key follows Blender: hold the key, move toward an item and release the key to pick it. A quick tap keeps the pie open for a click. The items grow out of the center as the pie opens (Blender's pie animation, off with reduced motion).
 
-Every value also has a **right-click menu** for free, with Copy, Paste and Reset.
+Every value also gets a **right-click menu** with Copy, Paste and Reset, with no code from you.
 
 <Figure
   shot="feature-pie-menu"
@@ -256,7 +256,7 @@ blenderui.set_gpu(True)
 
 ## The interactions you get
 
-Every value component gets Blender's interaction rules without any code: drag to scrub with a hidden cursor, <Kbd>Shift</Kbd> for precision, <Kbd>Ctrl</Kbd> to snap, <Kbd>Alt</Kbd> to edit X, Y and Z together, typed math like `2*pi`, <Kbd keys="Ctrl+Wheel" /> to step, drag down over several fields to edit them at once, drag across checkboxes, and undo with <Kbd keys="Ctrl+Z" />. The [Blender widgets](../../concepts/blender-widgets/) page explains each one.
+Every value component follows Blender's interaction rules without any code from you: drag to scrub with a hidden cursor, <Kbd>Shift</Kbd> for precision, <Kbd>Ctrl</Kbd> to snap, <Kbd>Alt</Kbd> to edit X, Y and Z together, typed math like `2*pi`, <Kbd keys="Ctrl+Wheel" /> to step, drag down over several fields to edit them at once, drag across checkboxes, and undo with <Kbd keys="Ctrl+Z" />. The [Blender widgets](../../concepts/blender-widgets/) page explains each one.
 
 ## Next steps
 

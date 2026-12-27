@@ -8,7 +8,7 @@ languages: ["rust"]
 sources: ["docs/rust.md", "bindings/rust/blenderui/src/html.rs", "bindings/rust/blenderui/src/components.rs", "bindings/rust/blenderui/src/element.rs", "bindings/rust/blenderui/src/widgets.rs", "bindings/rust/blenderui/src/events.rs", "bindings/rust/blenderui/examples/forms.rs", "bindings/rust/blenderui/tests/suite/basic_css.rs", "bindings/rust/blenderui/tests/suite/effects.rs", "bindings/rust/blenderui/tests/suite/app_root.rs", "bindings/rust/blenderui/src/layout.rs"]
 ---
 
-Some apps should look like a web page. Some should look like Blender. Most want a bit of both: a clean document with a few Blender sliders in it. **In BUI you choose the look per element**, and the choice flows down to everything inside.
+Some apps should look like a web page and some should look like Blender. Many want a bit of both, such as a plain document with a few Blender sliders in it. **In BUI you choose the look per element**, and everything inside that element inherits the choice.
 
 <Figure
   src="images/rust-forms.png"
@@ -24,7 +24,7 @@ Some apps should look like a web page. Some should look like Blender. Most want 
 2. **Inside `styled`**, an element and everything in it get Blender's look: the `#303030` background, `#e6e6e6` 13 px text, blue links, dark `code` and `pre`, themed tables, fieldsets and dialogs, and Blender's widgets for the form controls.
 3. **Blender components** (`Button`, `NumberSlider`, `ColorSwatch` …) are Blender's widgets always, inside `styled` or not.
 
-Here's how `forms.rs` builds the screenshot above. One function makes the controls; the page shows it twice and then adds the components. The example is written with gpui builders; the `rsx!` tab is the same window in markup.
+This is how `forms.rs` builds the screenshot above. One function makes the controls, the page shows it twice, and then the components are added. The example itself is written with gpui builders, and the `rsx!` tab is the same window in markup.
 
 <Tabs sync="rust-syntax" label="Rust syntax">
 <Tab label="rsx!">
@@ -142,7 +142,7 @@ div().styled().child(div().attr("styled", "false").child("Browser look again")) 
 - **`styled="false"`** turns it back off for a subtree.
 - **What changes:** besides the background, text color and size, `styled` gives `pre` a dark padded block, `blockquote` a blue left bar, `kbd` a border, `mark` Blender's orange, `thead` a darker row, `fieldset` and `dialog` Blender's greys and rounded corners, and `hr` a thin grey line.
 
-Want the whole window in Blender's look? Put `styled` on the root element, as the showcase example does with `html().styled()`.
+To give the whole window Blender's look, put `styled` on the root element, as the showcase example does with `html().styled()`.
 
 For an app, `app()` is that root ready made: a `body` that is `styled`, has no margin, is as tall as the window and scrolls when its content is taller. The window is not a scrolling document, so a page that overflows needs it (or a scroll container of a definite height, such as `.css("height", "100vh")`). Without it, the default `body` margin of 8 px leaves the browser's white around a `styled` div.
 
@@ -210,7 +210,7 @@ fn main() {
 </Tab>
 </Tabs>
 
-Two things to know about plain form controls and layout:
+Two things to know about plain form controls and layout.
 
 - **Outside `styled`, a `button()` is drawn like a browser's native control** and ignores `.bg()`; a plain text `input()` does use its CSS background as the field's fill. Put a button inside `styled` (or use a Blender component) to style it.
 - **A control keeps its height in a flex column.** A `button` or `input` (browser or Blender look) is never squashed below its own height when the column is shorter than its content: the column scrolls or overflows instead.

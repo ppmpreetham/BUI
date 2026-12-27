@@ -7,7 +7,7 @@ languages: ["rust"]
 sources: ["docs/rust.md", "bindings/rust/blenderui/src/html.rs", "bindings/rust/blenderui/src/element.rs", "bindings/rust/blenderui/src/paint.rs", "bindings/rust/blenderui/tests/suite/parity.rs", "bindings/rust/blenderui/examples/showcase.rs"]
 ---
 
-Every HTML tag is here: `div()`, `section()`, `table()`, `details()`, `dialog()`, all of them. **That means you can build a Rust UI out of standard HTML elements**, and it lays out and draws the way the HTML and CSS specs say.
+Every HTML tag has a constructor: `div()`, `section()`, `table()`, `details()`, `dialog()`, all of them. **So you can build a Rust UI out of standard HTML elements**, and they lay out and draw the way the HTML and CSS specs say.
 
 <Figure
   src="images/rust-showcase.png"
@@ -17,7 +17,7 @@ Every HTML tag is here: `div()`, `section()`, `table()`, `details()`, `dialog()`
   height={760}
 />
 
-The trick that keeps it simple: there's **one element type, `Div`**. A tag only changes an element's defaults: what the built-in stylesheet gives it, and whether it becomes a box, a widget or an image.
+What keeps this simple is that there's **one element type, `Div`**. A tag only changes an element's defaults, meaning what the built-in stylesheet gives it and whether it becomes a box, a widget or an image.
 
 ## One type, every tag
 
@@ -60,7 +60,7 @@ The `<main>` element's constructor is called `main()`, the same as your program'
 
 ### Custom elements
 
-Unknown names work too, like custom elements in a browser. `custom("my-widget")` or `Div::new("my-widget")` makes an element with no built-in styles, laid out inline like a `<span>` until your CSS says otherwise. In `rsx!`, any tag with a dash does the same: `<my-widget class="block h-1" />`.
+Unknown names work too, as custom elements do in a browser. `custom("my-widget")` or `Div::new("my-widget")` makes an element with no built-in styles, laid out inline like a `<span>` until your CSS says otherwise. In `rsx!`, any tag with a dash does the same: `<my-widget class="block h-1" />`.
 
 ### The document
 
@@ -118,7 +118,7 @@ div()
 
 ### Identity and state
 
-Every render builds a fresh tree, so how does a text field remember what you typed? **Give it an `.id(...)`.** Elements with an id keep their state across renders: scroll position, a text field's contents, a checkbox you clicked, which `<details>` are open. Use `.key(...)` instead when you want the same memory without an `id` attribute that CSS can match.
+Every render builds a fresh tree, so how does a text field remember what you typed? **Give it an `.id(...)`.** An element with an id keeps its state across renders: its scroll position, a text field's contents, whether a checkbox is ticked, which `<details>` are open. If you want the same memory without an `id` attribute that CSS can match, use `.key(...)` instead.
 
 ## Lists
 

@@ -8,7 +8,7 @@ languages: ["rust"]
 sources: ["demos/README.md", "demos/Cargo.toml", "demos/src/lib.rs", "demos/src/story.rs", "demos/src/canvas.rs", "demos/src/control.rs"]
 ---
 
-The `demos/` folder holds standalone apps built on `blenderui`. Each is a few kilobytes of source, so they are good to read as well as to run. `demos/` is its own cargo workspace and never touches the build of `bindings/rust`.
+The `demos/` folder holds standalone apps built on `blenderui`. Each is a few kilobytes of source, so they're as easy to read as to run. `demos/` is its own cargo workspace and doesn't affect the build of `bindings/rust`.
 
 ```sh
 cd demos
@@ -19,7 +19,7 @@ Swap `shaders` for any name below. Every demo with interaction also takes `-- --
 
 ## Shaders, glass and motion
 
-These show what the [GPU effects](../gpu-effects/) and CSS animation can do. Most have no widgets at all: the page is a shader, and the interaction is part of the picture.
+These show what the [GPU effects](../gpu-effects/) and CSS animation can do. Most have no widgets at all. The page is a shader, and the interaction is part of the picture.
 
 | Demo | Run | What BUI does in it |
 | --- | --- | --- |
@@ -62,7 +62,7 @@ Everyday apps built **only from what Blender's interface has**, for Blender user
 
 ### What Blender's UI can and can't do from Rust
 
-Building these apps found the limits. A summary of what the list in `demos/README.md` says:
+Building these apps turned up the limits. This summarizes the list in `demos/README.md`:
 
 - **Works as it is:** Blender's areas and workspaces, Blender's widgets with Blender's behaviour (drag a number, type math such as `25*60`, Ctrl+Z, Esc), `.precision(n)` for the decimals shown, text fields that report every keystroke (`attr("live", "")`), panels, themes, `Painter`, shaders, CSS layout and animation, and the desktop shell (notifications, tray, taskbar progress, Blender's File Browser).
 - **Keyboard shortcuts:** `window.text_field_focused()` keeps single-key shortcuts quiet while the user types in a field, and `cx.prevent_default()` takes a key from Blender's own handling.

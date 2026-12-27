@@ -8,7 +8,7 @@ languages: ["go"]
 sources: ["bindings/go/README.md", "bindings/go/ui/ui.go", "bindings/go/ui/element.go", "bindings/go/ui/widgets.go", "bindings/go/ui/style.go", "bindings/go/ui/tester.go", "bindings/go/ui/ui_test.go", "bindings/go/examples/counter/main.go", "bindings/go/examples/counter/main_test.go", "bindings/go/examples/todos/main.go"]
 ---
 
-**Package `ui` builds BUI's Blender widgets the way [MyGo](https://github.com/egoist/mygo)'s `ui` package does.** A view is a function from your app's state to its interface. BUI calls it on the main thread to build a frame, and again after input. The syntax is MyGo's: MyGo's counter and its test run with only the import paths changed.
+**Package `ui` builds BUI's Blender widgets the way [MyGo](https://github.com/egoist/mygo)'s `ui` package does.** A view is a function from your app's state to its interface. BUI calls it on the main thread to build a frame, and again after input. The syntax is MyGo's, so MyGo's counter and its test run with nothing changed but the import paths.
 
 ```go title="examples/counter/main.go"
 // counter is the state the window shows.
@@ -61,11 +61,11 @@ The window shows the count in Blender's dark theme. Reset is grayed out at 0, an
 
 ## How a view becomes widgets
 
-Every element is a node of the kit, kept from build to build by its place among its siblings of its kind, or by its key. A view that builds the same interface again changes nothing in the tree. The kit only lays out and draws again what changed, so an idle window costs nothing. A pass whose controls took input is built once more before the frame is drawn, so the frame shows the outcome.
+Every element is a node of the kit. Between builds, a node is identified by its position among its siblings of the same kind, or by its key. If a view builds the same interface twice, the tree doesn't change, and the kit lays out and draws only what did change, so an idle window costs nothing. When a pass had controls that took input, it's built once more before the frame is drawn, so the frame shows the outcome.
 
 ## Containers and children
 
-Constructors take the context first and return a `ui.Element`. Its methods style the element and ask about its input. Containers take their children in a callback, and `c` stays the same: inside the callback, it builds into the container.
+Constructors take the context first and return a `ui.Element`. Its methods style the element and ask about its input. A container takes its children in a callback. You keep passing the same `c`; inside the callback it builds into the container.
 
 ```go
 ui.Column(c).Padding(16).Gap(8).Children(func() {
@@ -92,7 +92,7 @@ ui.Column(c).Padding(16).Gap(8).Children(func() {
 
 ## Input
 
-Controls take a pointer to what they edit. They write the user's edit through it before their constructor returns, so the next statement reads the new value, as in MyGo. A value the app changes shows in the control at the next build.
+A control takes a pointer to the value it edits. It writes the user's edit through that pointer before its constructor returns, so the next statement already sees the new value, as in MyGo. If your app changes the value, the control shows it at the next build.
 
 ```go
 if ui.Checkbox(c, &app.showHidden, "Show hidden files").Changed() {
@@ -104,7 +104,7 @@ if ui.TextInput(c, &app.name).Submitted() { // Return
 ui.Slider(c, &app.volume, 0, 100).Label("Volume") // shows "Volume: 50", as Blender's fields do
 ```
 
-`Clicked`, `Changed` and `Submitted` report input in the pass that took it. `OnClick`, `OnChange` and `OnSubmit` run after the view has built. Use them to change a collection the view is looping over:
+`Clicked`, `Changed` and `Submitted` report input in the pass that took it. `OnClick`, `OnChange` and `OnSubmit` run after the view has finished building, which makes them the right choice when you change a collection the view is looping over:
 
 ```go
 for _, item := range app.items {
@@ -121,11 +121,11 @@ From other goroutines, change the state with `window.Update(fn)`. It runs `fn` o
 
 ## Keys
 
-Give the elements of a collection's items a key with `c.Key(...)` before the constructor. Their nodes, and with them focus, edited text and a panel's state, then follow the items when the collection changes. Keys compare as map keys do. A key that Go cannot compare compares by its printed value.
+Call `c.Key(...)` before the constructor to give the elements of a collection's items a key. Their nodes then follow the items when the collection changes, and so do focus, edited text and a panel's open state. Keys compare the way map keys do. A key that Go can't compare is compared by its printed value.
 
 ## Layout
 
-Rows place their children left to right, centered vertically. Columns stack theirs and stretch them to their width. Sizes are in DIPs and scale with the window.
+Rows place their children left to right, centered vertically. Columns stack theirs and stretch them to the column's width. Sizes are in DIPs and scale with the window.
 
 - `Gap`, `Padding` (one, two or four values, as in CSS), `Width`, `Height` and `Size`.
 - `Grow(f)` takes the free space along the parent's direction. Any factor above 0 takes an equal share. `Spacer(c)` is an empty element that grows.
@@ -137,11 +137,11 @@ The kit's packer (Tk's) does the layout, so only what changed is laid out again.
 
 ## Look
 
-`Bold`, `FontSize` (Blender's UI text is 11), `TextColor`, `Background` (rows and columns), `Tooltip`, `Disabled`, `Hidden`, `Label`, `Placeholder` and `Password`. Colors come from `ui.RGB`, `ui.RGBA` and `ui.Hex`. `c.Theme()` gives the active Blender theme's colors under MyGo's names: `Background`, `Surface`, `Border`, `Text`, `TextMuted`, `Accent` and `AccentText`.
+The styling methods are `Bold`, `FontSize` (Blender's UI text is 11), `TextColor`, `Background` (rows and columns), `Tooltip`, `Disabled`, `Hidden`, `Label`, `Placeholder` and `Password`. Colors come from `ui.RGB`, `ui.RGBA` and `ui.Hex`. `c.Theme()` returns the active Blender theme's colors under MyGo's names: `Background`, `Surface`, `Border`, `Text`, `TextMuted`, `Accent` and `AccentText`.
 
 ## Tests
 
-`ui.NewTester(view, width, height)` runs a view on a software raster, without a window. `Click` takes a text or label; `ClickAt`, `Key`, `Type`, `HasText`, `Texts` and `Frame` do the rest. MyGo's own counter test passes on it:
+`ui.NewTester(view, width, height)` runs a view on a software raster, with no window. `Click` takes a text or a label, and `ClickAt`, `Key`, `Type`, `HasText`, `Texts` and `Frame` cover the rest. MyGo's own counter test passes on it:
 
 ```go title="examples/counter/main_test.go"
 func TestCounter(t *testing.T) {
@@ -165,7 +165,7 @@ func TestCounter(t *testing.T) {
 
 ## What is not there
 
-The look is Blender's, so this package leaves out these parts of MyGo:
+The look here is Blender's, so the package leaves out these parts of MyGo:
 
 - its styling of boxes: radius, borders, shadows, gradients, materials, transforms and transitions;
 - its custom-widget bases, such as `ButtonBase` and `SliderBase`;
@@ -173,4 +173,4 @@ The look is Blender's, so this package leaves out these parts of MyGo:
 - `Margin` and `Absolute` positioning;
 - web-view content.
 
-Calls to them are compile errors, not silent differences. For the rest of the kit (menus, trees, canvases, the file browser, Blender's editors), use [package `bui`](../overview/).
+Calling any of them is a compile error, so you never get a silent difference. For the rest of the kit (menus, trees, canvases, the file browser, Blender's editors), use [package `bui`](../overview/).

@@ -7,9 +7,9 @@ languages: ["rust"]
 sources: ["gpu/intern/gpu_effect.c", "gpu/intern/gpu_effect.h", "gpu/include/GPU_raster.h", "gpu/intern/gpu_d3d11.c", "gpu/intern/gpu_gl.c", "gpu/tests/test_gpu_effect.c", "kit/include/BUI_kit.h", "kit/intern/kit_frame.c", "bindings/rust/blenderui/src/shader.rs", "bindings/rust/blenderui/src/paint.rs", "bindings/rust/blenderui/examples/gpu_effect.rs", "CHANGELOG.md"]
 ---
 
-A **GPU effect** is a small program of yours, a *pixel shader*, that the GPU runs for every pixel of a box in a canvas. You get gradients, distortions, blurs and transitions that would be too slow to compute on the CPU, drawn in paint order with the rest of your UI.
+A **GPU effect** is a small program you write, a *pixel shader*, that the GPU runs for every pixel of a box in a canvas. It can produce gradients, distortions, blurs and transitions that would be too slow to compute on the CPU, and they're drawn in paint order with the rest of your UI.
 
-Each effect declares its **inputs** (BUI textures it can sample) and its **floats** (numbers you change every frame). Where the GPU cannot run it, the canvas draws a **fallback image** you gave instead, so a window never goes blank.
+Each effect declares its **inputs** (BUI textures it can sample) and its **floats** (numbers you change every frame). Where the GPU can't run an effect, the canvas draws a **fallback image** that you supply, so the window never goes blank.
 
 ## Draw one
 

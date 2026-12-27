@@ -9,9 +9,9 @@ badges: ["Node.js", "Bun"]
 sources: ["docs/javascript.md", "bindings/node/README.md", "bindings/node/index.js", "bindings/node/dom.js", "bindings/node/host.js", "bindings/node/globals.js", "bindings/node/index.d.ts", "bindings/node/examples/counter.js", "bindings/node/package.json"]
 ---
 
-If you've ever written `document.createElement`, you already know this API. **`@blender-ui/native` gives you the DOM's shape, Tailwind classes and signals, and draws the result in a native window** with BUI's engine. There's no browser underneath and no webview: just your script, Node.js or Bun, and a small native addon.
+If you've written `document.createElement`, you already know this API. **`@blender-ui/native` has the DOM's shape, takes Tailwind classes and signals, and draws the result in a native window** with BUI's engine. No browser or webview sits underneath. All there is: your script, Node.js or Bun, and a small native addon.
 
-It's also the layer the [React renderer](../react/), the [Svelte binding](../svelte/) and the [Vue binding](../vue/) are built on, so everything here works there too.
+The [React renderer](../react/), the [Svelte binding](../svelte/) and the [Vue binding](../vue/) are all built on this layer, so everything here works in them too.
 
 <Callout type="note" title="Before you start">
 You need Node.js 18 or newer, or Bun. Install with `npm install @blender-ui/native` (or `bun add @blender-ui/native`). The addon is prebuilt for Windows x64, Linux x64 (glibc 2.35 or later) and macOS, where JavaScript runs headless; elsewhere, build it from source. The [installation page](../../start/installation/) has the details.
@@ -39,12 +39,12 @@ win.body.appendChild(button)
 
 Run it with `node counter.js` or `bun counter.js`. A window opens with a number and a button. Click the button and the number goes up.
 
-What's going on:
+Here's what each part does:
 
-- **`new App(...)`** starts BUI. It runs its own UI thread, so your script stays free.
+- **`new App(...)`** starts BUI. It runs on its own UI thread, so your script isn't blocked.
 - **`app.window(...)`** opens a native window. Its `body` is the root element, like `document.body`.
 - **`setAttribute('styled', '')`** gives everything inside Blender's look. Without it, HTML elements look like a browser's defaults.
-- **`signal(0)`** is a value that remembers who's showing it. Assigning it to `textContent` binds the label to it, so `clicks.value++` updates that one text node and nothing else. [Signals](../signals/) have their own page.
+- **`signal(0)`** is a value that tracks what displays it. Assigning it to `textContent` binds the label to it, so `clicks.value++` updates that one text node and nothing else. [Signals](../signals/) have their own page.
 
 ## The app and its windows
 
@@ -67,7 +67,7 @@ A window gives you `body`, `createElement(tag)`, `createTextNode(text)`, `reques
 
 ## Elements and attributes
 
-The tree behaves like the DOM: `appendChild`, `insertBefore`, `removeChild`, `remove()`, `before`, `after`, `append`, `replaceWith`, `cloneNode`, `parentNode`, `childNodes`, `firstChild`, `nextSibling` and friends. Siblings are a linked list, so inserting, removing and walking siblings cost the same however long the list is.
+The tree works like the DOM: `appendChild`, `insertBefore`, `removeChild`, `remove()`, `before`, `after`, `append`, `replaceWith`, `cloneNode`, `parentNode`, `childNodes`, `firstChild`, `nextSibling` and friends. Siblings are a linked list, so inserting, removing and walking siblings cost the same however long the list is.
 
 - **Moving a node:** `appendChild` or `insertBefore` on a node that already has a parent moves it.
 - **Mistakes throw:** inserting a node into itself, or before a node that isn't a child, throws an error, as in a browser.
@@ -83,7 +83,7 @@ Any attribute, `style` and `textContent` can be a **signal**: the node then foll
 
 ### Blender's widgets
 
-Capitalized tag names are Blender's own widgets, always drawn and handled the Blender way:
+Capitalized tag names are Blender's own widgets, always drawn and handled the Blender way.
 
 ```js
 const size = win.createElement('NumberSlider')
@@ -123,7 +123,7 @@ The events are `click`, `dblclick`, `auxclick`, `contextmenu`, `mousedown`, `mou
 
 ## Detached nodes and `document`
 
-`document` (`require('@blender-ui/native').document`) is a window-less document, as DOM frameworks expect one. Its `createElement`, `createTextNode`, `createComment` and `createDocumentFragment` make **detached** nodes: they live in JavaScript until you insert them into a window's tree, which then creates them and their subtree natively in one go. So one template can be cloned (`cloneNode(true)`) into any window.
+`document` (`require('@blender-ui/native').document`) is a window-less document, as DOM frameworks expect one. Its `createElement`, `createTextNode`, `createComment` and `createDocumentFragment` make **detached** nodes: they live in JavaScript until you insert them into a window's tree, which then creates them and their subtree natively in one go. One template can therefore be cloned (`cloneNode(true)`) into any window.
 
 - **Fragments** insert their children, as in the DOM.
 - **Comments** are anchors: natively an empty text node, which takes no space in layout.
@@ -132,7 +132,7 @@ The events are `click`, `dblclick`, `auxclick`, `contextmenu`, `mousedown`, `mou
 
 ## Framework bindings
 
-The React, Svelte and Vue packages are thin adapters over this API, and a binding for another framework plugs in the same way:
+The React, Svelte and Vue packages are thin adapters over this API. A binding for another framework would plug in the same way.
 
 - **`@blender-ui/native/host`** holds what every binding shares: `open(options)` (the `App` and window behind a `render(..., options)`), `blenderWidgets(wrap)` (Blender's widgets as the framework's components) `styleRegistry()` (components' scoped `<style>` blocks, added to each window once) and `applyProps(el, prev, next)` (JSX-style props such as `className`, `style` objects, `onClick` and signals, onto an element). A renderer that works with props (React's reconciler, Vue's `createRenderer`, Solid's custom renderer) calls these.
 - **`@blender-ui/native/globals`** installs `document`, `window`, the node classes and `requestAnimationFrame` as globals, for frameworks whose compiled code calls the DOM (Svelte; Solid's or Lit's DOM output too).
@@ -156,7 +156,7 @@ win.requestAnimationFrame(tick)
 
 ## Tray, notifications and the taskbar
 
-The desktop shell has Electron's names: `app.createTray({ icon, tooltip, menu })` (a `Tray` with
+The desktop shell uses Electron's names: `app.createTray({ icon, tooltip, menu })` (a `Tray` with
 `setContextMenu`, `setToolTip`, `setImage`, `on('click')`, `destroy`), `app.notify({ title, body,
 onClick })`, `win.setProgressBar(0.4, { mode })` and `app.addRecentDocument(path)`. See
 [Desktop shell](/docs/concepts/desktop-shell) for each platform.
@@ -196,9 +196,9 @@ On macOS, use `headless: true` for now. macOS only allows windows on the main th
 
 ## How it stays fast
 
-- **Its own UI thread.** BUI runs its message loop on a thread of its own. JavaScript is never blocked, and an idle window uses no CPU.
+- **Its own UI thread.** The message loop runs on a separate thread, so JavaScript is never blocked, and an idle window uses no CPU.
 - **Only changes cross.** Your script keeps the tree. Each tick, a window sends one `Int32Array` of operations plus a small string table to the UI thread.
-- **A retained mirror.** The UI thread keeps its own copy of the tree, so layout caches and form state persist, and a `style` string is parsed once, when you set it.
+- **A retained mirror.** The UI thread holds its own copy of the tree. Layout caches and form state persist, and a `style` string is parsed once, when you set it.
 
 The numbers, with their context, are on the [standalone executables](../standalone-executables/) page.
 

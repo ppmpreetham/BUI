@@ -9,9 +9,9 @@ badges: ["20 minutes", "Intermediate"]
 sources: ["docs/c-api.md", "examples/kit_hello.c", "examples/CMakeLists.txt", "kit/include/BUI_kit.h", "docs/getting-started.md"]
 ---
 
-Every BUI app, whatever language it's written in, ends up as calls into one small C library: the **kit**. Using it directly is the most hands-on way to see how BUI works, and it's what you'd use to bring BUI to a new language.
+Every BUI app, whatever language it's written in, ends up as calls into one small C library, the **kit**. Calling it directly is the quickest way to see how BUI works, and it's also how you'd bring BUI to a new language.
 
-This tutorial reads `examples/kit_hello.c` from top to bottom. It's about 60 lines, and it shows the five ideas the whole kit is built on.
+This tutorial walks through `examples/kit_hello.c` from top to bottom. The file is about 60 lines long and covers the five ideas the rest of the kit is built on.
 
 <Callout type="note" title="What you need">
 A clone of the repository, CMake 3.20 or newer and a C11 / C++20 compiler (MSVC, GCC or MinGW-w64, or Clang). On Linux, also the X11 headers. See [installation](../../start/installation/).
@@ -24,7 +24,7 @@ cmake -S . -B build -DBUI_BUILD_EXAMPLES=ON
 cmake --build build --target bui_kit_hello
 ```
 
-Then run `bui_kit_hello` from the build folder. A small window opens with a **Size** slider and an **Apply** button. Drag the slider and watch your terminal: every change prints a line, and so does each click.
+Run `bui_kit_hello` from the build folder. A small window opens with a **Size** slider and an **Apply** button. Drag the slider and look at your terminal. Every change prints a line, and so does every click.
 
 <Figure
   src="images/c-kit-hello.png"
@@ -45,7 +45,7 @@ Then run `bui_kit_hello` from the build folder. A small window opens with a **Si
    #include "BUI_kit.h"
    ```
 
-   `BUI_kit.h` is the whole public API, and it doubles as the reference: every function has a one-line comment. In CMake, linking `bui::kit` gives you the header and the library.
+   `BUI_kit.h` is the whole public API. It's also the reference, since every function has a one-line comment. In CMake, linking `bui::kit` gets you both the header and the library.
 
 2. **Write an event callback.**
 
@@ -61,7 +61,7 @@ Then run `bui_kit_hello` from the build folder. A small window opens with a **Si
    }
    ```
 
-   The kit tells you about everything through **one function**. `node` is the widget it's about, and `kind` says what happened: `BK_EV_CLICK` for a button, `BK_EV_CHANGE` when a value changed. Others include `BK_EV_CALL` (a menu item or hotkey), `BK_EV_RENAME` and `BK_EV_SUBMIT`. `a`, `b` and `ref` carry extra details for some kinds.
+   The kit reports everything through **one function**. `node` is the widget the event is about, and `kind` says what happened: `BK_EV_CLICK` for a button, `BK_EV_CHANGE` when a value changed. There are more, such as `BK_EV_CALL` (a menu item or hotkey), `BK_EV_RENAME` and `BK_EV_SUBMIT`. For some kinds, `a`, `b` and `ref` carry extra details.
 
 3. **Create the root node.**
 
@@ -70,9 +70,9 @@ Then run `bui_kit_hello` from the build folder. A small window opens with a **Si
    BK_set_num(root, "padding", 8);
    ```
 
-   Idea one, **nodes**: everything on screen is a node, made by type name. A `frame` is a container. Others are `slider`, `button`, `checkbox`, `text`, `panel`, `tree`, `canvas` and many more; the header lists them all.
+   Idea one, **nodes**: everything on screen is a node, and you create one by its type name. A `frame` is a container. Other types include `slider`, `button`, `checkbox`, `text`, `panel`, `tree` and `canvas`; the header lists them all.
 
-   Idea two, **properties**: you configure nodes by name, with `BK_set_num`, `BK_set_str`, `BK_set_color` and `BK_set_strs`, and read them back with `BK_get_*`. Here, 8 pixels of padding.
+   Idea two, **properties**: you configure a node by property name with `BK_set_num`, `BK_set_str`, `BK_set_color` and `BK_set_strs`, and read values back with `BK_get_*`. Here that's 8 pixels of padding.
 
 4. **Add a slider, packed.**
 
@@ -88,7 +88,7 @@ Then run `bui_kit_hello` from the build folder. A small window opens with a **Si
    ```
 
    - `BK_node_add(parent, child, index)` puts the slider in the frame; `-1` appends.
-   - Idea three, **geometry managers**: a child of a frame is placed by a manager, exactly as in Tk. `BK_GEOM_PACK` is a C port of Tk's packer; `BK_GEOM_GRID` and `BK_GEOM_PLACE` are the other two.
+   - Idea three, **geometry managers**: a manager places each child of a frame, exactly as in Tk. `BK_GEOM_PACK` is a C port of Tk's packer. `BK_GEOM_GRID` and `BK_GEOM_PLACE` are the other two.
    - `BK_geom_set` sets the manager's options by name. For the packer, `fill` is 1 for x, 2 for y and 3 for both.
 
 5. **Add a button.**
@@ -102,7 +102,7 @@ Then run `bui_kit_hello` from the build folder. A small window opens with a **Si
    BK_geom_set(apply, "pady0", 6);
    ```
 
-   The same pattern. `pady0` is the padding above the button (`pady1` would be below), so it sits 6 pixels under the slider.
+   Same pattern as the slider. `pady0` is the padding above the button (`pady1` would be below), so the button sits 6 pixels under the slider.
 
 6. **Make a context and connect your callback.**
 
@@ -113,9 +113,9 @@ Then run `bui_kit_hello` from the build folder. A small window opens with a **Si
    BK_context_set_host(ctx, &host);
    ```
 
-   Idea four, **the context and the host**. A `BKContext` owns a tree's live state: input, hover, focus, popups and undo. The `BKHost` is how the context talks back to whoever runs it: `emit` for events, plus `request` (please render), `set_cursor`, `warp`, the clipboard and `schedule` for timers.
+   Idea four, **the context and the host**. A `BKContext` holds the live state of a tree: input, hover, focus, popups and undo. The `BKHost` is how the context talks back to whatever runs it. It has `emit` for events, `request` (please render), `set_cursor`, `warp`, the clipboard and `schedule` for timers.
 
-   You only fill in `emit`. The window you're about to open supplies the rest, and keeps your `emit`.
+   You only fill in `emit`. The window you're about to open supplies the rest and keeps your `emit`.
 
 7. **Open a window and run the loop.**
 
@@ -128,7 +128,7 @@ Then run `bui_kit_hello` from the build folder. A small window opens with a **Si
    }
    ```
 
-   Idea five, **the window loop**. `BK_window_new` puts the context in a native window: Win32 on Windows, X11 on Linux, Cocoa on macOS. `BK_window_run` handles messages until every window is closed. From then on, input goes in, frames come out, and only the changed parts of the window are redrawn, all without leaving C.
+   Idea five, **the window loop**. `BK_window_new` puts the context in a native window: Win32 on Windows, X11 on Linux, Cocoa on macOS. `BK_window_run` handles messages until every window is closed. From there, input goes in and frames come out, and only the changed parts of the window are redrawn. None of it leaves C.
 
 8. **Or render without a window.**
 
@@ -140,7 +140,7 @@ Then run `bui_kit_hello` from the build folder. A small window opens with a **Si
    }
    ```
 
-   Where there's no window system, the example renders one frame into a **raster**, an image in memory. `BK_render(ctx, raster, w, h, full)` returns how many regions it redrew; 0 means nothing changed. This is also how you'd test a UI or take a screenshot.
+   When there's no window system, the example renders one frame into a **raster**, which is just an image in memory. `BK_render(ctx, raster, w, h, full)` returns how many regions it redrew, and 0 means nothing changed. You'd use the same call to test a UI or take a screenshot.
 
 9. **Clean up.**
 
@@ -156,9 +156,9 @@ Then run `bui_kit_hello` from the build folder. A small window opens with a **Si
 
 ## Going further
 
-- **Drive input yourself.** Without a window, feed the context with `BK_press`, `BK_motion`, `BK_release`, `BK_key` and `BK_wheel`, then call `BK_render`. That's how BUI's own tests work.
-- **Use the GPU.** Call `BUI_gpu_set_default(1)` before opening windows, or `BK_window_set_gpu(win, 1)` for one window. Or set `BUI_GPU=1` without changing code.
-- **Draw your own widget.** A `custom` node draws and handles input itself. Dear ImGui runs on BUI that way.
+- **Drive input yourself.** Without a window, feed the context with `BK_press`, `BK_motion`, `BK_release`, `BK_key` and `BK_wheel`, then call `BK_render`. BUI's own tests do exactly this.
+- **Use the GPU.** Call `BUI_gpu_set_default(1)` before opening windows, or `BK_window_set_gpu(win, 1)` for a single window. You can also set `BUI_GPU=1` and leave the code alone.
+- **Draw your own widget.** A `custom` node draws itself and handles its own input. That's how Dear ImGui runs on BUI.
 
 ## Next steps
 

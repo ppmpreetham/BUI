@@ -8,9 +8,9 @@ languages: ["csharp"]
 sources: ["bindings/csharp/README.md", "bindings/csharp/CMakeLists.txt", "bindings/csharp/gen/generate.rsp", "bindings/csharp/src/Bui/Node.cs", "bindings/csharp/src/Bui/Context.cs", "bindings/csharp/src/Bui/Window.cs", "bindings/csharp/tests/Bui.Tests/Program.cs"]
 ---
 
-**`bindings/csharp` gives .NET programs Blender's widget drawing, layout and interaction rules.** It has two layers: every `BK_*` function of `BUI_kit.h`, generated with no marshalling stubs; and C# components (`Node`, `Button`, `Context`, `Window`) on top.
+**`bindings/csharp` gives .NET programs Blender's widget drawing, layout and interaction rules.** It comes in two layers. The bottom one is every `BK_*` function of `BUI_kit.h`, generated with no marshalling stubs. On top of that sit the C# components (`Node`, `Button`, `Context`, `Window`).
 
-It is a first slice. It runs on Linux, macOS and Windows, and installs as a NuGet package, `dotnet add package BlenderUI`, with the native kit for Linux x64, macOS arm64 and x64, and Windows x64 in the package. It is on nuget.org; to use a build of your own, pack it from the repository and add the folder as a package source ([In your app](../in-your-app/)).
+This is a first slice. It runs on Linux, macOS and Windows. You install it as a NuGet package from nuget.org with `dotnet add package BlenderUI`, and the package carries the native kit for Linux x64, macOS arm64 and x64, and Windows x64. If you'd rather use your own build, pack it from the repository and add the folder as a package source ([In your app](../in-your-app/)).
 
 ## Build it
 
@@ -40,4 +40,4 @@ window.Show();
 Window.Run();
 ```
 
-`new Node("slider")` makes any kit type, and `Set` / `GetNumber` / `GetString` reach every property by name. A parent keeps its children's wrappers alive, so handlers work without a reference of your own. The kit is a UI-thread API, and a handler's exception is thrown from the call that caused it.
+`new Node("slider")` makes any kit type, and `Set`, `GetNumber` and `GetString` read and write every property by name. A parent keeps its children's wrappers alive, so your handlers keep working even if you hold no reference to the node. The kit is a UI-thread API. If a handler throws, the exception comes out of the call that triggered it.

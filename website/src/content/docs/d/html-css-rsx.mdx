@@ -8,7 +8,7 @@ languages: ["d"]
 sources: ["bindings/d/source/bui/html/element.d", "bindings/d/source/bui/html/tags.d", "bindings/d/source/bui/html/realize.d", "bindings/d/source/bui/css/style.d", "bindings/d/source/bui/rsx.d", "bindings/d/examples/rsx_page.d", "bindings/d/tests/run.d", "bindings/d/README.md"]
 ---
 
-**You can write a BUI interface in D as HTML and CSS.** `rsx!` parses markup at compile time, `Document` cascades the styles and realises the tree as kit nodes, and the result opens in a native window like any other BUI root. There is no webview and no browser.
+**You can write a BUI interface in D as HTML and CSS.** `rsx!` parses the markup at compile time, `Document` cascades the styles and realises the tree as kit nodes, and the result opens in a native window like any other BUI root. There's no webview and no browser involved.
 
 ## A counter page
 
@@ -46,11 +46,11 @@ void main() {
 }
 ```
 
-`rsx!` runs in CTFE and lowers every element to ordinary `Element` calls, so the markup has the same types and event handlers as the hand-written API. `{count}` interpolates a D expression; `onclick` takes a D delegate. Raw (`r"..."`, `x"..."`) and delimited (`q"[...]"`, `q"(...)"`, `q"{...}"`, `q"<...>"`) strings inside `{...}` are scanned with their own rules, so quotes and braces in them do not close the expression and bracket delimiters nest. `Document` runs the user-agent stylesheet, the page's `<style>` elements and an optional CSS string passed to its constructor.
+`rsx!` runs in CTFE and lowers every element to ordinary `Element` calls, so the markup has the same types and event handlers as the hand-written API. `{count}` interpolates a D expression, and `onclick` takes a D delegate. Inside `{...}`, raw (`r"..."`, `x"..."`) and delimited (`q"[...]"`, `q"(...)"`, `q"{...}"`, `q"<...>"`) strings are scanned with their own rules. Quotes and braces in them don't close the expression, and bracket delimiters nest. `Document` applies the user-agent stylesheet, the page's `<style>` elements and an optional CSS string passed to its constructor.
 
 ## The same tree without rsx
 
-Tag constructors and chainable methods build exactly the same document:
+Tag constructors and chainable methods build the same document:
 
 ```d
 auto page = body_(
@@ -67,7 +67,7 @@ auto page = body_(
 
 ## What the CSS does
 
-`bui.css` parses a practical subset and cascades it with standard specificity, source order and inline-style precedence. `Document` maps the computed values onto the kit:
+`bui.css` parses a subset of CSS and cascades it with standard specificity, source order and inline-style precedence. `Document` maps the computed values onto the kit:
 
 | CSS | Kit |
 | --- | --- |
@@ -80,7 +80,7 @@ auto page = body_(
 | `cursor`, `visibility`, `object-fit` | cursor, visibility, image fit |
 | `table`, `tr`, `td`, `caption` | a frame grid with the caption above it |
 
-Selectors include type, `#id`, `.class`, attributes, descendant, child and sibling combinators, and dynamic states such as `:hover` and `:active`. Custom properties and `var()` resolve. Lengths can be `px`, `em`, `rem`, `vw` or `vh`.
+Selectors cover type, `#id`, `.class`, attributes, descendant, child and sibling combinators, and dynamic states such as `:hover` and `:active`. Custom properties and `var()` resolve. Lengths can be in `px`, `em`, `rem`, `vw` or `vh`.
 
 ```css
 .card { background: #202020; padding: 8px; border: 2px solid #ff8800; }
@@ -89,7 +89,7 @@ Selectors include type, `#id`, `.class`, attributes, descendant, child and sibli
 input[type=text] { margin: 4px 0; }
 ```
 
-Standard widgets become their kit controls: `input` (text, search, checkbox, radio, number, range, color, file, submit), `select`, `textarea`, `button`, `progress` and `meter`. `img`, `canvas` and `video` become the replaced nodes.
+Standard widgets turn into their kit controls: `input` (text, search, checkbox, radio, number, range, color, file, submit), `select`, `textarea`, `button`, `progress` and `meter`. `img`, `canvas` and `video` become the replaced nodes.
 
 ## Tag names and markup
 
@@ -102,9 +102,9 @@ Tag constructors keep their HTML spelling except for four names:
 | `<object>` | `object_` | D's implicit `object` module |
 | `<select>` | `select_` | `bui.tree.select` already exists |
 
-Markup is unaffected: `<body>`, `<select>` and the rest keep their HTML names inside `rsx!`. Custom elements such as `<my-widget>` work and are laid out as boxes.
+Markup itself isn't affected: inside `rsx!`, `<body>`, `<select>` and the rest keep their HTML names. Custom elements such as `<my-widget>` work and are laid out as boxes.
 
-`rsx!` also handles quoted and unquoted attributes, `{expression}` values, boolean attributes (`checked`, `disabled`, `hidden`), HTML entities, comments, void tags, raw `<style>` text and self-closing tags. A dynamic boolean attribute toggles through `Element.flagAttr`:
+`rsx!` also handles quoted and unquoted attributes, `{expression}` values, boolean attributes (`checked`, `disabled`, `hidden`), HTML entities, comments, void tags, raw `<style>` text and self-closing tags. To toggle a boolean attribute dynamically, use `Element.flagAttr`:
 
 ```d
 bool enabled = true;
@@ -113,7 +113,7 @@ auto field = mixin(rsx!`<input type="text" disabled={enabled}>`);
 
 ## Dynamic updates
 
-Layout structure is fixed when a `Document` is built. Visual properties can change afterwards: `Document.restyle` re-runs the cascade, and the kit's `ENTER`/`LEAVE`/`PRESS`/`RELEASE` events set `Element` states for `:hover` and `:active` automatically. `Element.setText` replaces the direct text of a realised leaf in place.
+The layout structure is fixed once a `Document` is built, but visual properties can change afterwards. `Document.restyle` re-runs the cascade, and the kit's `ENTER`/`LEAVE`/`PRESS`/`RELEASE` events set the `Element` states for `:hover` and `:active` automatically. `Element.setText` replaces the direct text of a realised leaf in place.
 
 ```d
 auto document = new Document(page);
@@ -125,11 +125,11 @@ document.restyle();
 document.find("#count").setText("Done");
 ```
 
-A different element structure needs a new `Document` and a new `Context`.
+If the element structure changes, build a new `Document` and a new `Context`.
 
 ## Limits
 
-The subset is deliberately smaller than a browser's CSS: no flex wrapping, media queries, pseudo-elements, animations, transforms or Tailwind. Text is one label per leaf and does not wrap around floats. There is no `<link rel=stylesheet>` loading; `<style>` elements and CSS strings are the inputs. Structure-based selectors are evaluated when the document is built; `Document.restyle` re-runs the cascade for visual properties, but it does not rebuild the layout.
+The subset is deliberately smaller than a browser's CSS. There is no flex wrapping, no media queries, no pseudo-elements, no animations, no transforms and no Tailwind. Text is one label per leaf and doesn't wrap around floats. `<link rel=stylesheet>` isn't loaded; the only inputs are `<style>` elements and CSS strings. Structure-based selectors are evaluated when the document is built. `Document.restyle` re-runs the cascade for visual properties, but it doesn't rebuild the layout.
 
 <CardGrid>
   <Card title="The D package" href="docs/d/overview/" icon="book">The raw kit declarations and the D wrappers this layer sits on.</Card>

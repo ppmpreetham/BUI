@@ -9,12 +9,12 @@ badges: ["10 minutes", "Beginner"]
 sources: ["bindings/go/README.md", "docs/go.md", "bindings/go/examples/counter/main.go", "bindings/go/examples/counter/main_test.go", "bindings/go/examples/hello/main.go", "bindings/go/ui/ui.go", "bindings/go/ui/element.go", "bindings/go/ui/widgets.go", "bindings/go/ui/style.go", "bindings/go/ui/tester.go", "bindings/go/bui/bui.go", "bindings/go/bui/window.go", "bindings/go/bui/theme.go"]
 ---
 
-BUI's Go module has two packages. **`bui`** is the C kit: nodes, contexts and windows. **`ui`** builds the same Blender widgets the way [MyGo](https://github.com/egoist/mygo)'s `ui` package does: a view is a function of your state, and BUI runs it again after input.
+BUI's Go module has two packages. **`bui`** wraps the C kit: nodes, contexts and windows. **`ui`** builds the same Blender widgets in the style of [MyGo](https://github.com/egoist/mygo)'s `ui` package. A view is a function of your state, and BUI runs it again after input.
 
-This tutorial reads `bindings/go/examples/counter/main.go` from top to bottom. It's about 80 lines: a number, three buttons, two arrow-key shortcuts, and a way to take a screenshot without a window.
+This tutorial walks through `bindings/go/examples/counter/main.go` from top to bottom. The file is about 80 lines long. It has a number, three buttons, two arrow-key shortcuts and a way to take a screenshot without a window.
 
 <Callout type="note" title="What you need">
-Go 1.22 or newer with cgo, CMake (and Ninja if you have it), and a C compiler cgo can use: gcc or clang. On Windows that means MinGW-w64 gcc, such as MSYS2's `ucrt64`; MSVC and `clang-cl` don't work with cgo. On Linux, also the X11 development headers (`libx11-dev`, or `libX11-devel`). If `CC` names another compiler, set `CC=gcc CXX=g++` for the build. You don't install BUI separately.
+Go 1.22 or newer with cgo, CMake (and Ninja if you have it), and a C compiler that cgo can use, meaning gcc or clang. On Windows that's MinGW-w64 gcc, such as MSYS2's `ucrt64`. MSVC and `clang-cl` don't work with cgo. On Linux you also need the X11 development headers (`libx11-dev`, or `libX11-devel`). If `CC` names another compiler, set `CC=gcc CXX=g++` for the build. BUI has no separate install.
 </Callout>
 
 ## Build and run it
@@ -27,9 +27,9 @@ go generate ./bui            # builds the C kit into .bui/ (once, and after upda
 go run ./examples/counter
 ```
 
-`go generate` configures CMake in `.bui/build` with the compiler cgo uses, builds the kit, and copies the libraries and headers to `.bui/lib` and `.bui/include`. It takes a while the first time. After that, `go run` is quick.
+`go generate` configures CMake in `.bui/build` with the compiler cgo uses, builds the kit, and copies the libraries and headers to `.bui/lib` and `.bui/include`. The first run takes a while. After that, `go run` is quick.
 
-A 360 × 260 window opens with a big number and three buttons. Click **+** and **−**, or press <Kbd>↑</Kbd> and <Kbd>↓</Kbd>. **Reset** is grayed out while the count is 0.
+A 360 × 260 window opens with a big number and three buttons. Click **+** and **−**, or press <Kbd>↑</Kbd> and <Kbd>↓</Kbd>. **Reset** stays grayed out while the count is 0.
 
 <Figure
   shot="go-counter"
@@ -55,7 +55,7 @@ A 360 × 260 window opens with a big number and three buttons. Click **+** and *
    )
    ```
 
-   `bui` opens the window and runs the loop. `ui` builds what's inside it. The other imports are only for the screenshot option in step 7.
+   `bui` opens the window and runs the loop, and `ui` builds what's inside it. The other imports exist only for the screenshot option in step 7.
 
 2. **Keep the state in a struct.**
 
@@ -64,7 +64,7 @@ A 360 × 260 window opens with a big number and three buttons. Click **+** and *
    type counter struct{ n int }
    ```
 
-   That's all the state there is. There are no signals and no hooks: the view reads `s.n` and writes it, like any Go field.
+   That's all the state there is. No signals, no hooks. The view reads `s.n` and writes it like any other Go field.
 
 3. **Write the view, and read shortcuts first.**
 
@@ -78,9 +78,9 @@ A 360 × 260 window opens with a big number and three buttons. Click **+** and *
    	}
    ```
 
-   A **view** is a method of your state that takes the window's `*ui.Context`. It builds one frame of the interface. BUI calls it on the main thread whenever the window needs a frame, and again after input.
+   A **view** is a method on your state that takes the window's `*ui.Context` and builds one frame of the interface. BUI calls it on the main thread whenever the window needs a frame, and again after input.
 
-   `c.Shortcut(mods, key)` reports that a key was pressed since the last build. `0` means no modifiers; `c.Shortcut(ui.Ctrl, ui.KeyS)` would be <Kbd>Ctrl</Kbd>+<Kbd>S</Kbd>.
+   `c.Shortcut(mods, key)` reports that a key was pressed since the last build. `0` means no modifiers, and `c.Shortcut(ui.Ctrl, ui.KeyS)` would be <Kbd>Ctrl</Kbd>+<Kbd>S</Kbd>.
 
 4. **Lay out a centered column.**
 
@@ -90,10 +90,10 @@ A 360 × 260 window opens with a big number and three buttons. Click **+** and *
    		ui.Textf(c, "%d", s.n).FontSize(56).Bold()
    ```
 
-   - `c.Theme()` gives the active Blender theme's colors under MyGo's names: `Background`, `Surface`, `Border`, `Text`, `TextMuted`, `Accent` and `AccentText`. It's used in step 6.
-   - Every constructor takes the context first and returns a `ui.Element`. Its methods style it and return it, so calls chain.
-   - `Fill()` takes the parent's box (here, the whole window). `Center()` centers the children both ways. `Gap(16)` puts 16 DIPs between them.
-   - Containers take their children in a callback. Inside it, `c` builds into the container.
+   - `c.Theme()` returns the active Blender theme's colors under MyGo's names: `Background`, `Surface`, `Border`, `Text`, `TextMuted`, `Accent` and `AccentText`. Step 6 uses it.
+   - Every constructor takes the context first and returns a `ui.Element`. Its methods style the element and return it, so calls chain.
+   - `Fill()` takes the parent's box, which here is the whole window. `Center()` centers the children both ways. `Gap(16)` puts 16 DIPs between them.
+   - A container takes its children in a callback, and inside that callback `c` builds into the container.
    - `ui.Textf` works like `fmt.Sprintf`. Blender's UI text is size 11, so 56 is big.
 
 5. **Add three buttons in a row.**
@@ -112,10 +112,10 @@ A 360 × 260 window opens with a big number and three buttons. Click **+** and *
    		})
    ```
 
-   - `Clicked()` reports a click in the build that took it. So handling a click is an `if`, and the next line already sees the new count. A build that took input runs once more before the frame is drawn, so the window shows the result.
-   - `c.Key(...)` gives the next element a key. An element keeps its node, and its state, by its place among siblings of its kind, or by its key. Keys matter most for items of a list that changes; here they just name each button.
-   - `Label("Decrement")` names a button whose text is only a symbol. The button keeps it for the `Tester` in step 8.
-   - `Disabled(s.n == 0)` grays Reset out while there's nothing to reset. The view runs again after every change, so this stays true without extra code.
+   - `Clicked()` reports a click in the build that took it. Handling a click is therefore an `if`, and the next line already sees the new count. A build that took input runs once more before the frame is drawn, so the window shows the result.
+   - `c.Key(...)` gives the next element a key. An element keeps its node, and its state, by its place among siblings of its kind or by its key. Keys matter most for items in a list that changes. Here they just name each button.
+   - `Label("Decrement")` names a button whose text is only a symbol. The button keeps the name for the `Tester` in step 8.
+   - `Disabled(s.n == 0)` grays Reset out while there's nothing to reset. The view runs again after every change, so this stays right without extra code.
    - `PrimaryButton` is Blender's default button, drawn in the theme's accent color.
 
 6. **Add a hint, in a muted color.**
@@ -137,7 +137,7 @@ A 360 × 260 window opens with a big number and three buttons. Click **+** and *
    	s := &counter{}
    ```
 
-   The real example has a `-screenshot` flag. That branch scales the UI, sets the count to 3, renders the view with `ui.NewTester` and saves it with `SavePNG`; it's how the picture above was made. Skip it on a first read. The rest of `main` is the app:
+   The real example has a `-screenshot` flag. That branch scales the UI, sets the count to 3, renders the view with `ui.NewTester` and saves it with `SavePNG`, which is how the picture above was made. Skip it on a first read. The rest of `main` is the app:
 
    ```go
    	bui.App.WhenReady(func() {
@@ -156,14 +156,14 @@ A 360 × 260 window opens with a big number and three buttons. Click **+** and *
    }
    ```
 
-   - `bui.App.WhenReady(fn)` runs `fn` on the main thread once the app runs. Make your first windows there.
-   - `ui.View(s.view)` turns your view into the window's `Content`. A window can show a `Root` node, a `Context` or a `Content`; this one uses the view.
+   - `bui.App.WhenReady(fn)` runs `fn` on the main thread once the app is running. Create your first windows there.
+   - `ui.View(s.view)` turns your view into the window's `Content`. A window can show a `Root` node, a `Context` or a `Content`, and this one uses the view.
    - `NewWindow` returns `nil` when there are no native windows.
    - `bui.App.Run()` runs the ready functions, then the loop, until the last window closes. It returns an error (`bui.ErrNoWindows`) when native windows don't work at all.
 
 8. **Test it without a window.**
 
-   The example comes with a test, in `examples/counter/main_test.go`. Here is its start:
+   The example ships with a test in `examples/counter/main_test.go`. This is the start of it:
 
    ```go
    func TestCounter(t *testing.T) {
@@ -180,23 +180,23 @@ A 360 × 260 window opens with a big number and three buttons. Click **+** and *
    	}
    ```
 
-   `ui.NewTester` runs the same view on a software raster. `Click` finds a button by its text or its `Label`, which is why the symbol buttons have one. Run it with `go test ./examples/counter`.
+   `ui.NewTester` runs the same view on a software raster. `Click` finds a button by its text or its `Label`, which is why the symbol buttons have one. Run the test with `go test ./examples/counter`.
 
 </Steps>
 
 ## Threads
 
-The kit belongs to the main thread. Package `bui` locks the main goroutine to it, so `main`, the view and every callback run there. From another goroutine, change the state with `window.Update(fn)`: it runs `fn` on the main thread and draws a frame. `bui.RunOnMain(fn)` runs a function there without drawing.
+The kit belongs to the main thread. Package `bui` locks the main goroutine to it, so `main`, the view and every callback run there. To change the state from another goroutine, call `window.Update(fn)`, which runs `fn` on the main thread and draws a frame. `bui.RunOnMain(fn)` also runs a function on the main thread, but doesn't draw.
 
 ## Honest limits
 
-- The look is Blender's. MyGo's box styling (radius, borders, shadows, gradients, transforms), overlays, virtual lists, grids, `Margin` and `Absolute` positioning are not in package `ui`. Using them is a compile error, not a silent difference.
-- The module isn't fetched on its own: it needs the C sources next to it. From your own module, use a `replace` that points at a checkout, then run `go generate github.com/ppmpreetham/BUI/bindings/go/bui` once. The [Go overview](../../go/overview/) shows the `go.mod` lines.
-- It runs in native windows on Windows (tested with MSYS2 gcc), and CI runs the headless tests on Ubuntu and Windows. Linux uses X11 or Wayland. macOS links the right frameworks but hasn't been built yet.
+- The look is Blender's. MyGo's box styling (radius, borders, shadows, gradients, transforms), overlays, virtual lists, grids, `Margin` and `Absolute` positioning are not in package `ui`. Using one is a compile error, not a silent difference.
+- The module can't be fetched on its own, because it needs the C sources next to it. From your own module, use a `replace` that points at a checkout, then run `go generate github.com/ppmpreetham/BUI/bindings/go/bui` once. The [Go overview](../../go/overview/) shows the `go.mod` lines.
+- Native windows run on Windows (tested with MSYS2 gcc), and CI runs the headless tests on Ubuntu and Windows. Linux uses X11 or Wayland. macOS links the right frameworks but hasn't been built yet.
 
 ## Going further
 
-- **Try the other examples.** `go run ./examples/todos` adds text inputs, check boxes and keyed rows. `go run ./examples/hello` is the same kind of window made from the kit's nodes, with `bui.NewNode` and `OnClick`. `go run ./examples/headless` renders and clicks without a window.
+- **Try the other examples.** `go run ./examples/todos` adds text inputs, check boxes and keyed rows. `go run ./examples/hello` makes the same kind of window from the kit's nodes, using `bui.NewNode` and `OnClick`. `go run ./examples/headless` renders and clicks without a window.
 - **Bind controls to your state.** `ui.Checkbox(c, &app.sync, "Sync")`, `ui.Slider(c, &app.volume, 0, 100)` and `ui.TextInput(c, &app.name)` take a pointer and write the user's edit through it. See [MyGo-style views](../../go/mygo-syntax/).
 - **Use the rest of the kit.** Menus, trees, canvases, the file browser and Blender's editors are in package `bui`.
 

@@ -7,10 +7,10 @@ languages: ["c", "rust", "javascript", "python"]
 sources: ["features.json", "features.cmake", "kit/CMakeLists.txt", "gpu/CMakeLists.txt", "bindings/rust/blenderui-sys/build.rs", "bindings/rust/blenderui-sys/Cargo.toml", "bindings/rust/blenderui/Cargo.toml", "bindings/rust/blenderui/tests/suite/features.rs", "bindings/node/features.js", "bindings/node/cli.js", "bindings/node/scripts/build.js", "bindings/node/bench/size/hello.jsx"]
 ---
 
-A feature should cost binary size only if you use it. BUI's optional parts are one table, [`features.json`](https://github.com/ppmpreetham/BUI/blob/main/features.json), and three tools read it:
+You should only pay in binary size for features you use. BUI's optional parts live in one table, [`features.json`](https://github.com/ppmpreetham/BUI/blob/main/features.json), and three tools read it.
 
 - **CMake** (`features.cmake`): one option each, `ON` by default unless the table says otherwise (`-DBUI_VIDEO=OFF`, `-DBUI_IMAGE_AVIF=ON`). See [CMake options](/docs/reference/cmake-options#optional-parts-featuresjson).
-- **cargo**: the same names are features of `blenderui-sys` and `blenderui`, on by default but the large image decoders (`exr`, `avif`, `jxl`) and `imgui`. `blenderui-sys/build.rs` maps each to its CMake option and stops the build if `Cargo.toml` misses one; a test checks `blenderui` forwards them all.
+- **cargo**: the same names are features of `blenderui-sys` and `blenderui`, on by default except the large image decoders (`exr`, `avif`, `jxl`) and `imgui`. `blenderui-sys/build.rs` maps each to its CMake option and stops the build if `Cargo.toml` misses one; a test checks `blenderui` forwards them all.
 - **`bui build`**: links the smallest prebuilt runtime that has what the app uses.
 
 Off, a part's sources aren't compiled at all. Its API stays, so code compiles either way: a missing format doesn't decode, a video reports an error state, `BK_file_dialog` returns -1, and windows draw with the software raster.
@@ -44,7 +44,7 @@ blenderui = { version = "0.5", default-features = false, features = ["slug", "pn
 
 ## bui build
 
-Rebuilding the runtime per app would need a Rust and C toolchain on every machine that runs `bui build`. Splitting it into a core and loadable modules would cost a dynamic-library boundary (no whole-program LTO across it) and more files to ship. So the package ships a few prebuilt runtimes, listed in `features.json`, and `bui build` appends the app to the smallest one that has every feature the app needs: no compiler, and the same one-file executable.
+Rebuilding the runtime for each app would mean a Rust and C toolchain on every machine that runs `bui build`. Splitting it into a core plus loadable modules would add a dynamic-library boundary (so no whole-program LTO across it) and more files to ship. Instead the package ships a few prebuilt runtimes, listed in `features.json`. `bui build` appends the app to the smallest one that has every feature the app needs. You need no compiler, and you still get a one-file executable.
 
 | Runtime | Has |
 | --- | --- |
@@ -52,7 +52,7 @@ Rebuilding the runtime per app would need a Rust and C toolchain on every machin
 | `media` | base + every image format + video |
 | `full` | media + the GPU renderer + the file browser + the desktop shell |
 
-How `bui build` decides, explicit first:
+`bui build` decides in this order, explicit choices first:
 
 1. `--features png,video` on the command line;
 2. `"bui": { "features": ["png", "video"] }` in the app's `package.json`;

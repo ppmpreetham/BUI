@@ -8,7 +8,7 @@ languages: ["ruby"]
 sources: ["bindings/ruby/README.md", "bindings/ruby/blenderui.gemspec", "bindings/ruby/ext/bui/extconf.rb", "bindings/ruby/ext/bui/bui_ext.h", "bindings/ruby/ext/bui/bui_ext.c", "bindings/ruby/ext/bui/bui_node.c", "bindings/ruby/ext/bui/bui_context.c", "bindings/ruby/ext/bui/bui_window.c", "bindings/ruby/lib/bui.rb", "bindings/ruby/lib/bui/node.rb", "bindings/ruby/lib/bui/window.rb", "bindings/ruby/lib/bui/context.rb", "bindings/ruby/examples/hello.rb", "bindings/ruby/examples/headless.rb", "bindings/ruby/test/test_events.rb", "bindings/ruby/test/test_window.rb"]
 ---
 
-**The `blenderui` gem gives Ruby programs Blender's interface: its widgets, its layout and the way they feel to use.** It is a C extension (no FFI) over BUI's kit, the C runtime that draws Blender's widgets. You get native windows on Windows, Linux and macOS, and the same interface rendered without a window for tests and screenshots.
+**The `blenderui` gem brings Blender's interface to Ruby: its widgets, its layout and the way they feel to use.** It's a C extension (no FFI) over BUI's kit, the C runtime that draws Blender's widgets. You get native windows on Windows, Linux and macOS, and you can render the same interface without a window for tests and screenshots.
 
 ```ruby title="hello.rb"
 require "bui"
@@ -32,9 +32,9 @@ end
 
 ## Install it
 
-The gem builds the kit from source, so it needs Ruby 3.1 or newer, CMake 3.20 or newer and a C and C++20 compiler. On Linux, install the X11 development headers too (`libx11-dev` on Debian and Ubuntu). On Windows, use RubyInstaller with its MSYS2 development kit.
+The gem builds the kit from source, so you need Ruby 3.1 or newer, CMake 3.20 or newer and a C and C++20 compiler. On Linux, install the X11 development headers as well (`libx11-dev` on Debian and Ubuntu). On Windows, use RubyInstaller with its MSYS2 development kit.
 
-Add it to your project (`bundle add blenderui`, or `gem install blenderui`). To build it from a checkout of the repository instead, for a change of your own:
+Add it to your project with `bundle add blenderui`, or run `gem install blenderui`. If you want to build from a checkout of the repository instead, say to make a change of your own:
 
 ```sh
 cd bindings/ruby
@@ -44,11 +44,11 @@ rake test         # headless: no window needed
 ruby -Ilib examples/counter.rb
 ```
 
-`rake gem` makes `blenderui-<version>.gem` with the kit's sources inside, which `gem install` builds anywhere.
+`rake gem` produces `blenderui-<version>.gem` with the kit's sources inside, so `gem install` can build it anywhere.
 
 ## Nodes and properties
 
-Everything on screen is a **node**: a layout (`"column"`, `"row"`, `"frame"`), a widget (`"button"`, `"slider"`, `"text"`) or a view (`"list"`, `"tree"`, `"canvas"`). You make one by type name and set its properties by name:
+Everything on screen is a **node**. A node is a layout (`"column"`, `"row"`, `"frame"`), a widget (`"button"`, `"slider"`, `"text"`) or a view (`"list"`, `"tree"`, `"canvas"`). You create one by its type name and set its properties by name:
 
 ```ruby
 size = BUI::Node.new("slider").set(label: "Size", min: 0, max: 10, value: 2.5)
@@ -56,28 +56,28 @@ size[:enabled] = false
 size.num("value")   # => 2.5
 ```
 
-A property takes a String, a number, `true` or `false`, a `BUI::Color` or a list of Strings (a drop-down's `items`). A key the node doesn't have raises `ArgumentError`, so a typo fails where you made it.
+A property takes a String, a number, `true` or `false`, a `BUI::Color`, or a list of Strings (a drop-down's `items`). If the node doesn't have the key, you get an `ArgumentError`, so a typo fails right where you made it.
 
-Nodes you make are yours until they join a tree. `node.free` frees a node and everything under it. A window made without a `root:` makes its own tree and frees it when you free the window.
+A node you create is yours until it joins a tree. `node.free` frees it and everything under it. A window made without a `root:` builds its own tree and frees it when you free the window.
 
 ## Events
 
-`on(kind) { |event| ... }` handles one kind of event. `on_click`, `on_change` and `on_submit` are short forms:
+`on(kind) { |event| ... }` handles one kind of event, and `on_click`, `on_change` and `on_submit` are shorthand for the common ones:
 
 ```ruby
 apply = BUI::Node.new("button").set(text: "Apply")
 apply.on_click { |e| puts "#{e.node.text} was clicked" }
 ```
 
-The block gets a `BUI::Event` with the node, the kind (`:click`, `:change`, `:submit`, `:key`...), two numbers that depend on the kind, and the text and keysym of a key. A handler may free the node it belongs to, as a "Delete" button removing its own row does.
+The block receives a `BUI::Event`. It carries the node, the kind (`:click`, `:change`, `:submit`, `:key`...), two numbers whose meaning depends on the kind, and the text and keysym of a key. A handler may free the node it belongs to, which is what a "Delete" button does when it removes its own row.
 
-An exception raised in a handler comes out of the call that ran it: `ctx.click(...)` in a test, or `BUI.run` in an app, which stops the loop first.
+If a handler raises, the exception comes out of the call that ran it. In a test that's `ctx.click(...)`; in an app it's `BUI.run`, which stops the loop first.
 
 ## Windows and threads
 
-`BUI.run` handles input and draws until the last window closes; `BUI.app` builds the windows in its block, runs, and frees them after. While the loop waits, other Ruby threads keep running.
+`BUI.run` handles input and draws until the last window closes. `BUI.app` builds the windows in its block, runs, and frees them afterwards. Other Ruby threads keep running while the loop waits.
 
-The kit belongs to one thread, the one that runs the loop. From another thread, change a window with `update`:
+The kit belongs to a single thread, the one running the loop. To change a window from another thread, go through `update`:
 
 ```ruby
 Thread.new do
@@ -92,7 +92,7 @@ end
 
 ## Without a window
 
-A `BUI::Context` lays a tree out, takes input and renders into a `BUI::Raster`, with no window. Tests drive it like a user would:
+A `BUI::Context` lays out a tree, takes input and renders into a `BUI::Raster`, all with no window. A test can drive it the way a user would:
 
 ```ruby title="test/test_apply.rb"
 require "minitest/autorun"
@@ -115,7 +115,7 @@ class TestApply < Minitest::Test
 end
 ```
 
-`Raster#save_png` writes the frame to a file, which is how the screenshot on this page was made.
+`Raster#save_png` writes the frame to a file. That's how the screenshot on this page was made.
 
 ## What is there
 
@@ -130,7 +130,7 @@ end
 | Look | Blender's dark and light themes, theme files, the UI scale, Blender's icons |
 | Windows | Native windows, timers, frames, the window manager's requests, the file browser dialog |
 
-Not there yet: video, custom-drawn nodes, the animation engine and Dear ImGui. Ruby's Ractors can't use the gem: the kit has one thread.
+Not there yet: video, custom-drawn nodes, the animation engine and Dear ImGui. Ruby's Ractors can't use the gem either, since the kit is single-threaded.
 
 ## Next steps
 

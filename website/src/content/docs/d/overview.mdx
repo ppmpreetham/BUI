@@ -8,15 +8,15 @@ languages: ["d"]
 sources: ["bindings/d/README.md", "bindings/d/dub.json", "bindings/d/source/bui/node.d", "bindings/d/source/bui/context.d", "bindings/d/source/bui/window.d", "bindings/d/source/bui/menu.d", "bindings/d/source/bui/raster.d", "bindings/d/source/bui/theme.d", "bindings/d/source/bui/tree.d", "bindings/d/source/bui/html/realize.d", "bindings/d/source/bui/rsx.d", "bindings/d/tests/run.d", "kit/intern/kit_views.c"]
 ---
 
-**The `bindings/d` package gives D programs Blender's widget drawing, layout and interaction rules.** It is a DUB package with three layers: raw `extern(C)` declarations that match the C headers one to one, D classes and delegates for the common paths, and an HTML/CSS/RSX authoring layer. All of them come from `import bui;`.
+**The `bindings/d` package gives D programs Blender's widget drawing, layout and interaction rules.** It's a DUB package, and it has three layers. At the bottom are raw `extern(C)` declarations that match the C headers one to one. Above them are D classes and delegates for the common paths, and on top is an HTML/CSS/RSX authoring layer. `import bui;` brings in all three.
 
-It is on [code.dlang.org](https://code.dlang.org/packages/blenderui). Add it to a DUB project:
+The package is on [code.dlang.org](https://code.dlang.org/packages/blenderui). To add it to a DUB project, run:
 
 ```sh
 dub add blenderui
 ```
 
-or write the dependency yourself:
+or write the dependency by hand:
 
 ```json title="dub.json"
 {
@@ -28,15 +28,17 @@ or write the dependency yourself:
 }
 ```
 
-DUB downloads BUI's repository at that version (the C kit is built from its sources, so the download is the whole repository). The first build runs CMake and builds the C kit into the package's `bindings/d/.bui/` folder in DUB's package cache; later builds reuse it. You need a D compiler with DUB, CMake and a C compiler.
+DUB downloads BUI's repository at that version. The C kit is built from source, so the download is the whole repository. The first build runs CMake and builds the C kit into the package's `bindings/d/.bui/` folder in DUB's package cache, and later builds reuse it. You need a D compiler with DUB, CMake and a C compiler.
 
-To use a checkout instead (to try a change, or a version that is not released), clone the repository and use a path dependency on the repository root or on `bindings/d`:
+If you'd rather use a checkout, either to try a change or for a version that isn't released, clone the repository and add a path dependency on the repository root or on `bindings/d`:
 
 ```json title="dub.json"
 "dependencies": {
     "blenderui": { "path": "../BUI" }
 }
-``` The binding is tested with LDC 1.43 (the DMD 2.113 front end); on Windows, the build script finds Visual Studio's CMake when it is not on `PATH`.
+```
+
+The binding is tested with LDC 1.43 (the DMD 2.113 front end). On Windows, the build script finds Visual Studio's CMake when it isn't on `PATH`.
 
 ## A first window
 
@@ -75,13 +77,13 @@ void main() {
 }
 ```
 
-`new Node("frame")` creates a node in the kit's retained tree. `set`, `num`, `str`, `color`, `setStrs` and `strs` read and write properties by name. `pack`, `grid` and `place` select Tk's geometry managers.
+`new Node("frame")` creates a node in the kit's retained tree. `set`, `num`, `str`, `color`, `setStrs` and `strs` read and write properties by name, and `pack`, `grid` and `place` pick one of Tk's geometry managers.
 
-`Context` owns input state, focus, popups and undo. `Window` is one native top-level window that drives a context. `run` enters the platform message loop and `quit` leaves it.
+`Context` owns the input state, focus, popups and undo. `Window` is a native top-level window that drives a context. `run` enters the platform message loop, and `quit` leaves it.
 
 ## Headless rendering
 
-A window is optional. A `Raster` is a frame buffer, and `Context.render` draws the tree into it:
+You don't need a window. A `Raster` is a frame buffer, and `Context.render` draws the tree into it:
 
 ```d
 auto root = new Node("column");
@@ -99,7 +101,7 @@ context.press(r[0] + r[2] / 2, r[1] + r[3] / 2, 0);
 context.release(r[0] + r[2] / 2, r[1] + r[3] / 2, 0);
 ```
 
-`render` returns the number of damaged regions it redrew; `full = true` forces a complete frame. `press`, `release`, `motion`, `wheel`, `scroll`, `key`, `keyRelease` and `contextMenu` drive widgets without a platform window. The integration suite uses the same path.
+`render` returns the number of damaged regions it redrew, and `full = true` forces a complete frame. `press`, `release`, `motion`, `wheel`, `scroll`, `key`, `keyRelease` and `contextMenu` drive the widgets with no platform window. The integration suite takes the same path.
 
 ## What the package covers
 
@@ -128,7 +130,7 @@ Node types include layouts (`frame`, `column`, `row`, `grid`, `box`, `panel`, `t
 
 ## HTML, CSS and RSX
 
-`bui.html` builds an `Element` tree and realises it as kit nodes. `bui.css` cascades a CSS subset over it. `bui.rsx` parses markup into the same calls at compile time:
+`bui.html` builds an `Element` tree and realises it as kit nodes. `bui.css` cascades a CSS subset over that tree. `bui.rsx` turns markup into the same calls at compile time:
 
 ```d
 import bui;
@@ -150,7 +152,11 @@ auto document = new Document(page);
 auto context = new Context(document.node());
 ```
 
-Tag constructors work without the mixin: `body_(div("text").class_("card"))`. `Document.find` queries the tree by CSS selector, `Element.setText` updates a realised text leaf, and `Document.restyle` re-runs the cascade after a state change. `Document.dispose()` releases the realised kit tree, clears every element's node wrappers (hidden elements included) and detaches the state hooks, so the element tree can be mounted again. A second `dispose()` is a no-op, and an older document only clears wrappers it still owns, so disposing it cannot disturb a newer mount of the same element tree. A mount that fails (for example a root with `display: none`) restores the previous document's state hooks before it throws. The supported CSS subset, tag naming rules and limits have [their own page](../html-css-rsx/).
+You can use the tag constructors without the mixin: `body_(div("text").class_("card"))`. `Document.find` queries the tree by CSS selector, `Element.setText` updates a realised text leaf, and `Document.restyle` re-runs the cascade after a state change.
+
+`Document.dispose()` releases the realised kit tree, clears every element's node wrappers (hidden elements included) and detaches the state hooks, so the element tree can be mounted again. Calling `dispose()` a second time does nothing. An older document only clears the wrappers it still owns, so disposing it can't disturb a newer mount of the same element tree. If a mount fails (for example, a root with `display: none`), it restores the previous document's state hooks before it throws.
+
+The supported CSS subset, the tag naming rules and the limits have [their own page](../html-css-rsx/).
 
 ## Events
 
@@ -165,26 +171,30 @@ slider.onChange((NodeEvent e) {
 });
 ```
 
-`on(handler)` sees every event, `on(kind, handler)` sees one `BK_EV_*` kind, and `onClick`, `onChange`, `onSubmit`, `onActivate`, `onToggle` and `onBrowse` are shorthands. Events carry the node, the kind, the payload reference, two doubles and, for raw key events, the key text.
+`on(handler)` sees every event and `on(kind, handler)` sees one `BK_EV_*` kind. `onClick`, `onChange`, `onSubmit`, `onActivate`, `onToggle` and `onBrowse` are shorthands. An event carries the node, the kind, the payload reference, two doubles and, for raw key events, the key text.
 
-Callbacks run inside C frames. The wrappers catch exceptions and store the first one: `Context.pendingError()` returns it and `Context.check()` rethrows it. Every context input and render method calls `check()` for you, so a throwing host callback surfaces at the next input or render call. Window callbacks (timers, close, frame and focus) store their exceptions the same way; `Window.pendingError()` and `Window.check()` expose them, even when the handler frees the window. `Custom` and `Video` callbacks use the same pattern.
+Callbacks run inside C frames. The wrappers catch exceptions and keep the first one. `Context.pendingError()` returns it and `Context.check()` rethrows it. Every context input and render method calls `check()` for you, which means an exception from a host callback shows up at the next input or render call. Window callbacks (timers, close, frame and focus) store their exceptions the same way, and `Window.pendingError()` and `Window.check()` expose them, even when the handler frees the window. `Custom` and `Video` callbacks follow the same pattern.
 
 ## Ownership
 
-A `Node` created in D owns its C node. `free()` releases it and is idempotent; the destructor calls it too. Nodes the kit returns (`parent`, `child`, `hover`, `focus`, `popup`, `pickerPart`) are borrowed and never free their C node. When the node has a D wrapper, that wrapper is returned, so identity survives the round trip.
+A `Node` created in D owns its C node. `free()` releases it, and calling it twice is harmless; the destructor calls it too. Nodes the kit hands back (`parent`, `child`, `hover`, `focus`, `popup`, `pickerPart`) are borrowed and never free their C node. If the node has a D wrapper, you get that wrapper back, so identity survives the round trip.
 
-A C-owned node gets one cached borrowed wrapper, retained by the kit for the node's lifetime. Handlers added through `parent().child(i)` therefore keep receiving that node's events. The handlers are stored on the topmost D-owned wrapper, not on a rooted borrowed one, so a handler closure cannot keep the owning panel alive and an attached child cannot root its ancestor through one. `free()` on a borrowed wrapper only drops its handlers; a later `on()` starts a fresh list, so old handlers do not revive. An owned child that survives its parent's free keeps its subtree's handlers; when the owning wrapper is freed each survivor takes only its own subtree's entries, so one sibling's handlers cannot pin another sibling through a captured handler. Movement and cleanup walk the native tree, so an entry left by a node the kit destroyed (a closed popup) is never read back as a live node; it goes away with the store that holds it, and an old entry never fires because dispatch compares the epoch it was registered under. Address reuse is the wrinkle: if the kit hands a new node the address of a destroyed one, a subtree move can carry the stale entry to that node's wrapper, where it still does not fire and only keeps its handler closures alive for as long as the wrapper's store lives.
+A C-owned node gets one cached borrowed wrapper, which the kit retains for the node's lifetime. Handlers added through `parent().child(i)` therefore keep receiving that node's events.
 
-Attaching a node to a parent makes the kit retain its D wrapper through the reference hooks. Dropping your last reference to an attached node is therefore safe. Freeing an owned child detaches it first, then frees it.
+Those handlers are stored on the topmost D-owned wrapper, not on a rooted borrowed one. That way a handler closure can't keep the owning panel alive, and an attached child can't root its ancestor through one. Calling `free()` on a borrowed wrapper only drops its handlers, and a later `on()` starts a fresh list, so old handlers don't come back to life. An owned child that outlives its parent's free keeps its subtree's handlers. When the owning wrapper is freed, each survivor takes only its own subtree's entries, so one sibling's handlers can't pin another sibling through a captured handler.
+
+Movement and cleanup walk the native tree. An entry left behind by a node the kit destroyed (a closed popup) is never read back as a live node. It goes away with the store that holds it, and it never fires, because dispatch compares the epoch it was registered under. Address reuse is the one wrinkle. If the kit gives a new node the address of a destroyed one, a subtree move can carry the stale entry to that node's wrapper. It still doesn't fire, and it only keeps its handler closures alive for as long as the wrapper's store lives.
+
+Attaching a node to a parent makes the kit retain its D wrapper through the reference hooks, so dropping your last reference to an attached node is safe. Freeing an owned child detaches it first and then frees it.
 
 The same split applies elsewhere:
 
-- `Window.raster()` is borrowed; `new Raster(w, h)` owns its raster.
-- `Node.setImage` and `Node.setVideo` borrow the buffer or player and keep the D wrapper alive. A `CanvasItem` only borrows its `Image` or `Video`; keep the wrapper alive yourself while the item can be drawn. The canvas keeps a `CanvasItem.family` string alive.
-- A `TreeItem` is retained when it is added to a parent or made a root. Its parent comes from the kit, and making it a root detaches it from its old parent. A tree's selection and an open rename retain their item too, so promoting a selected or renamed item into another tree is safe. A rename keeps editing the item that started it after the source rows shift or shrink; when the item has left the source, its new label sticks but the source emits no rename event. Promoting invalidates the source tree so it redraws, and removing roots clears the whole removed subtree's cached ownership before the tree can go away. `free()` does nothing while a parent, a tree, a selection or an edit still holds it; replace the roots first.
+- `Window.raster()` is borrowed, while `new Raster(w, h)` owns its raster.
+- `Node.setImage` and `Node.setVideo` borrow the buffer or player and keep the D wrapper alive. A `CanvasItem` only borrows its `Image` or `Video`, so keep the wrapper alive yourself while the item can be drawn. The canvas keeps a `CanvasItem.family` string alive.
+- A `TreeItem` is retained when you add it to a parent or make it a root. Its parent comes from the kit, and making it a root detaches it from its old parent. A tree's selection and an open rename retain their item too, so promoting a selected or renamed item into another tree is safe. A rename keeps editing the item that started it after the source rows shift or shrink. If the item has left the source, its new label sticks but the source emits no rename event. Promoting invalidates the source tree so it redraws, and removing roots clears the cached ownership of the whole removed subtree before the tree can go away. `free()` does nothing while a parent, a tree, a selection or an edit still holds the item, so replace the roots first.
 - Menu descriptions are copied and their callbacks retained, so the `MenuItem` objects can be temporary.
 
-`Context` keeps its root `Node` alive, and `Window` keeps its `Context` alive. `free()` is safe to call more than once on all of them.
+`Context` keeps its root `Node` alive, and `Window` keeps its `Context` alive. You can call `free()` more than once on any of them.
 
 ## Menus, images and custom nodes
 
@@ -199,9 +209,9 @@ context.openMenu(root, [
 ]);
 ```
 
-`Context.openPie` opens a pie menu at the pointer or at explicit window pixels, `Context.hitAt` finds the interactive node under a point, and `Node.setMenu` fills a menu button. For tests, `popupCount`, `popup`, `popupOwner`, `menuRowCount`, `menuRowText` and `menuRowRect` inspect the open menu.
+`Context.openPie` opens a pie menu at the pointer or at explicit window pixels. `Context.hitAt` finds the interactive node under a point, and `Node.setMenu` fills a menu button. In tests, `popupCount`, `popup`, `popupOwner`, `menuRowCount`, `menuRowText` and `menuRowRect` let you inspect the open menu.
 
-`Image.load` decodes a file through the kit's shared decoders; `Image.fromRgba` builds pixels you generated. `Video` opens a file or URL and plays it on an `image` or `video` node or into a texture. `bui.canvas` adds `CanvasItem` rectangles, ovals, lines, text, images and video to a `canvas` node, with ids for replace, delete, insert and z-order.
+`Image.load` decodes a file through the kit's shared decoders, and `Image.fromRgba` builds an image from pixels you generated. `Video` opens a file or URL and plays it on an `image` or `video` node, or into a texture. `bui.canvas` adds `CanvasItem` rectangles, ovals, lines, text, images and video to a `canvas` node, with ids for replace, delete, insert and z-order.
 
 `bui.custom` gives a `custom` node its own event, frame and draw callbacks:
 
@@ -213,12 +223,12 @@ auto custom = setCustom(node, CustomHandlers(
 ));
 ```
 
-The node keeps the `Custom` object alive, and `custom.pendingError()` / `custom.check()` report exceptions from its callbacks.
+The node keeps the `Custom` object alive, and `custom.pendingError()` and `custom.check()` report exceptions from its callbacks.
 
 ## Trees
 
 A `"tree"` node draws rows of `TreeItem`s. The kit lays the rows out, keeps the
-labels and draws its own icons; the host can take the two marks over:
+labels and draws its own icons, but the host can take over the two marks:
 
 ```d
 import bui;
@@ -243,11 +253,11 @@ auto raster = new Raster(320, 200);
 context.render(raster, true);
 ```
 
-The kit still places the label, so the text does not move: only the marks
-differ, and they carry the icon id the kit would have used, so a tree keeps
+The kit still places the label, so the text doesn't move. Only the marks
+differ, and each carries the icon id the kit would have used, so a tree keeps
 its icon vocabulary. The raw API is `BK_tree_set_row_icon`.
 
-A tree's metrics are node properties, and each one defaults to Blender's:
+A tree's metrics are node properties, and each defaults to Blender's value:
 
 ```d
 auto tree = new Node("tree"); /* or the tree from the example above */
@@ -257,13 +267,13 @@ tree.set("indent", 18); /* how far one level steps in */
 tree.set("guides", 0);  /* the hierarchy lines under expanded parents */
 ```
 
-`row_h` is the row view's, not the painter's: visibility, the row under the
+`row_h` belongs to the row view, not the painter. Visibility, the row under the
 pointer, `BK_tree_row_rect` and the reader's row rects all read it, so
-scrolling and hit tests follow the number the rows are drawn at.
+scrolling and hit tests follow the same number the rows are drawn at.
 
 ## Raw declarations
 
-When a wrapper does not cover something, use the raw module directly:
+When a wrapper doesn't cover something, use the raw module directly:
 
 ```d
 import bui.kit;
@@ -277,7 +287,7 @@ auto r = BUI_raster_create(320, 200);
 BUI_raster_free(r);
 ```
 
-The declarations match `kit/include/BUI_kit.h`, `gpu/include/GPU_raster.h`, `gpu/include/GPU_backend_sink.h` and `api/bui_c_api.h`. Opaque handles are `struct` declarations, enums keep the C values, and function pointer parameters use `extern(C)` aliases. The two names that collide with D keywords are renamed: `ref` becomes `ref_`, `align` becomes `align_`.
+The declarations match `kit/include/BUI_kit.h`, `gpu/include/GPU_raster.h`, `gpu/include/GPU_backend_sink.h` and `api/bui_c_api.h`. Opaque handles are `struct` declarations, enums keep the C values, and function pointer parameters use `extern(C)` aliases. Two names collide with D keywords and are renamed: `ref` becomes `ref_` and `align` becomes `align_`.
 
 ## Build and test
 
@@ -289,7 +299,7 @@ dub run --config=rsx        # an HTML/CSS page in a window
 dub run --config=test       # the integration suite
 ```
 
-The build script runs from DUB's `preGenerateCommands`, so every build checks the C sources even when DUB considers the package up to date. It configures CMake with the other language bindings off, builds `bui_kit` and `bui_api` in Release, and copies the four static libraries into `.bui/lib` only when their content changes. The libraries are listed in `extraDependencyFiles` (per platform), so a changed native library triggers a relink and an unchanged one does not. Set `BUI_SOURCE_DIR` to build another BUI checkout. On Windows the C kit uses the dynamic UCRT, so the package passes `-mscrtlib=msvcrt` to LDC to keep one CRT in the process.
+The build script runs from DUB's `preGenerateCommands`, so every build checks the C sources, even when DUB thinks the package is up to date. It configures CMake with the other language bindings off, builds `bui_kit` and `bui_api` in Release, and copies the four static libraries into `.bui/lib` only when their content changes. The libraries are listed in `extraDependencyFiles` (per platform), so a changed native library triggers a relink and an unchanged one doesn't. Set `BUI_SOURCE_DIR` to build a different BUI checkout. On Windows the C kit uses the dynamic UCRT, so the package passes `-mscrtlib=msvcrt` to LDC, which keeps a single CRT in the process.
 
 <CardGrid>
   <Card title="D binding source" href="https://github.com/ppmpreetham/BUI/tree/main/bindings/d" icon="github" kicker="GitHub">

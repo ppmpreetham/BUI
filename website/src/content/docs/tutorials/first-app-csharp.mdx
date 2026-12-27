@@ -9,12 +9,12 @@ badges: ["10 minutes", "Beginner"]
 sources: ["bindings/csharp/README.md", "bindings/csharp/examples/Hello/Program.cs", "bindings/csharp/examples/Hello/Hello.csproj", "bindings/csharp/examples/Widgets/Program.cs", "bindings/csharp/src/Bui/Node.cs", "bindings/csharp/src/Bui/Button.cs", "bindings/csharp/src/Bui/Frame.cs", "bindings/csharp/src/Bui/Context.cs", "bindings/csharp/src/Bui/Window.cs", "bindings/csharp/src/Bui/NodeEvent.cs", "bindings/csharp/src/Bui/Raster.cs", "docs/csharp.md"]
 ---
 
-The C# binding puts .NET classes over BUI's C library, the **kit**. You make nodes, set their properties, listen for events, and hand the tree to a native window. The kit does the drawing, the layout and Blender's interaction rules.
+The C# binding is a set of .NET classes over BUI's C library, the **kit**. You create nodes, set their properties, listen for events and hand the tree to a native window. The kit handles drawing, layout and Blender's interaction rules.
 
-This tutorial reads `bindings/csharp/examples/Hello/Program.cs` from top to bottom. It's 14 lines: one button that counts its clicks.
+This tutorial walks through `bindings/csharp/examples/Hello/Program.cs` from top to bottom. It's 14 lines long and holds one button that counts its clicks.
 
 <Callout type="note" title="What you need">
-The .NET SDK. The `Bui` library targets `net8.0`, and the Hello example targets `net9.0`, so running the example needs the .NET 9 SDK. To build the native kit yourself, also a clone of the repository, CMake and a C compiler; see [installation](../../start/installation/). The app runs as 64-bit only.
+The .NET SDK. The `Bui` library targets `net8.0` and the Hello example targets `net9.0`, so you need the .NET 9 SDK to run the example. If you build the native kit yourself, you also need a clone of the repository, CMake and a C compiler; see [installation](../../start/installation/). The app runs as 64-bit only.
 </Callout>
 
 ## Build and run it
@@ -28,13 +28,13 @@ cd bindings/csharp
 dotnet run --project examples/Hello
 ```
 
-The first command turns on the C# bindings. The second builds `bui_kit_shared` into `build/bindings/csharp/`: `bui_kit.dll` on Windows, `libbui_kit.dylib` on macOS, `libbui_kit.so` on Linux. The example project copies that library next to the app.
+The first command turns on the C# bindings. The second builds `bui_kit_shared` into `build/bindings/csharp/`, which gives you `bui_kit.dll` on Windows, `libbui_kit.dylib` on macOS and `libbui_kit.so` on Linux. The example project copies that library next to the app.
 
-A small window opens with a **Click me** button. Click it and the label changes to **Clicked 1x**, then **Clicked 2x**, and so on.
+A small window opens with a **Click me** button. Click it and the label changes to **Clicked 1x**. Click again for **Clicked 2x**, and so on.
 
 ### In your own project
 
-You don't need the repository for your own app. The binding is on nuget.org as `BlenderUI`, with the native kit for Linux x64, macOS arm64 and x64, and Windows x64 inside:
+Your own app doesn't need the repository. The binding is on nuget.org as `BlenderUI`, and the package carries the native kit for Linux x64, macOS arm64 and x64, and Windows x64:
 
 ```sh
 dotnet add package BlenderUI
@@ -52,7 +52,7 @@ dotnet add package BlenderUI
    using Bui;
    ```
 
-   Everything in this tutorial lives in the `Bui` namespace: `Frame`, `Button`, `Context`, `Window` and `GeometryManager`. The raw `BK_*` functions are there too, in `Bui.Interop.Native`, but you don't need them here.
+   Every type used here lives in the `Bui` namespace: `Frame`, `Button`, `Context`, `Window` and `GeometryManager`. The raw `BK_*` functions are in `Bui.Interop.Native`, but this tutorial doesn't need them.
 
 2. **Make the root node.**
 
@@ -60,7 +60,7 @@ dotnet add package BlenderUI
    var root = new Frame();
    ```
 
-   Everything on screen is a **node**. A `Frame` is a container whose children are placed by a geometry manager, the same way Tk does it. It becomes the root of the tree.
+   Everything on screen is a **node**. A `Frame` is a container, and a geometry manager places its children, the way Tk does. This one becomes the root of the tree.
 
 3. **Make a button.**
 
@@ -71,7 +71,7 @@ dotnet add package BlenderUI
    - `new Button("Click me")` makes Blender's push button, with that label.
    - `Geometry` says how the parent frame places this node. `GeometryManager.Pack` is the kit's port of Tk's packer. The other choices are `Grid` and `Place`.
 
-   `Frame` and `Button` are thin classes over `Node`. For any other kit type, use `Node` itself: `new Node("slider")`, then set properties by name with `Set("max", 10)` and read them with `GetNumber` and `GetString`. An unknown type or property throws `ArgumentException`.
+   `Frame` and `Button` are thin classes over `Node`. For any other kit type, use `Node` itself. Write `new Node("slider")`, set properties by name with `Set("max", 10)`, and read them with `GetNumber` and `GetString`. An unknown type or property throws `ArgumentException`.
 
 4. **Handle clicks.**
 
@@ -80,9 +80,9 @@ dotnet add package BlenderUI
    button.Click += (_, _) => button.Text = $"Clicked {++clicks}x";
    ```
 
-   `Click` is an ordinary .NET event, raised when the button is pressed. The handler bumps the counter and sets `Text`, the button's label. The kit sees the change and redraws the button.
+   `Click` is an ordinary .NET event, raised when the button is pressed. The handler bumps the counter and sets `Text`, the button's label. The kit notices the change and redraws the button.
 
-   `Click` is the easy case. Every node also has `Event`, which delivers every kit event as a `NodeEvent` with a `Kind` (`EventKind.Change`, `EventKind.Click` and others) and two numbers, `A` and `B`.
+   `Click` is the easy case. Every node also has `Event`, which delivers each kit event as a `NodeEvent` with a `Kind` (`EventKind.Change`, `EventKind.Click` and others) and two numbers, `A` and `B`.
 
 5. **Add the button to the root.**
 
@@ -92,7 +92,7 @@ dotnet add package BlenderUI
 
    `Add(child)` appends the button to the frame. Pass an index as the second argument to insert it somewhere else.
 
-   Once a parent holds a node, it also keeps the node's C# wrapper alive. So your handler keeps working even if you drop your own reference to `button`.
+   Once a parent holds a node, it also keeps the node's C# wrapper alive, so your handler keeps working even if you drop your own reference to `button`.
 
 6. **Make a context.**
 
@@ -100,7 +100,7 @@ dotnet add package BlenderUI
    using var context = new Context(root);
    ```
 
-   A `Context` owns the tree's live state: input, hover, focus, popups and undo. It routes the kit's events to your handlers. `using` disposes it when the program ends.
+   A `Context` holds the tree's live state: input, hover, focus, popups and undo. It also routes the kit's events to your handlers. The `using` disposes it when the program ends.
 
 7. **Open a window.**
 
@@ -117,9 +117,9 @@ dotnet add package BlenderUI
    Window.Run();
    ```
 
-   `Run` handles messages until every window is closed. Input, layout, rendering and presenting all stay in C; your code runs only inside handlers.
+   `Run` handles messages until every window is closed. Input, layout, rendering and presenting all stay in C, and your code runs only inside handlers.
 
-   If a handler throws, the exception doesn't cross into native code. `Run` stops and throws it here instead.
+   If a handler throws, the exception doesn't cross into native code. `Run` stops and rethrows it here.
 
 </Steps>
 
@@ -129,11 +129,11 @@ The kit is a UI-thread API. Call everything, `Window.Quit` included, from the th
 
 ## Going further
 
-- **More widgets.** `examples/Widgets` builds panels, number fields, a slider, a dropdown, checkboxes, toggles and a progress bar, wired together through `Event`. Run it with `dotnet run --project examples/Widgets`. `Panel.Body` is where a panel's content goes.
-- **Render without a window.** `context.Render(raster)` draws into a `Raster` (`new Raster(320, 120)`), and `Raster.Pixels` reads the result. The headless test suite works that way: `dotnet run --project tests/Bui.Tests`.
+- **More widgets.** `examples/Widgets` builds panels, number fields, a slider, a dropdown, checkboxes, toggles and a progress bar, all wired together through `Event`. Run it with `dotnet run --project examples/Widgets`. A panel's content goes in `Panel.Body`.
+- **Render without a window.** `context.Render(raster)` draws into a `Raster` (`new Raster(320, 120)`), and `Raster.Pixels` gives you the result. The headless test suite does this: `dotnet run --project tests/Bui.Tests`.
 - **Call the kit directly.** Anything the components don't wrap yet is in `Bui.Interop.Native`, generated from `BUI_kit.h`. The [C tutorial](../first-app-c/) explains those functions.
 
-The binding is a first slice: only a few node types have their own class so far. Everything else goes through `Node` and property names.
+The binding is a first slice, so only a few node types have their own class so far. For everything else, use `Node` and property names.
 
 ## Next steps
 

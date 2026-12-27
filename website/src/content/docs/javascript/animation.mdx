@@ -8,13 +8,13 @@ languages: ["javascript"]
 sources: ["examples/animation/README.md", "examples/animation/hero.js", "examples/animation/cards.js", "examples/animation/magnetic.js", "examples/animation/playground.js", "docs/animation-api.md", "bindings/node/README.md", "bindings/node/gsap.d.ts", "bindings/node/gsap.js", "bindings/node/motion.d.ts", "bindings/node/motion.js", "bindings/node/anim.js", "bindings/node/validate.js", "bindings/node/waapi.js", "bindings/node/dom.js", "bindings/node/host.js", "bindings/node/index.js", "bindings/node/index.d.ts", "bindings/node/test/anim.test.js", "bindings/svelte/test/svelte.test.js", "bindings/react/README.md", "bindings/react/motion.js", "bindings/react/motion.d.ts", "bindings/react/index.js", "bindings/react/test/motion.test.js", "bindings/rust/blenderui/src/motion/object.rs", "bindings/rust/blenderui/src/motion/vars.rs", "bindings/rust/blenderui/src/motion/value.rs", "bindings/rust/blenderui/src/motion/ease.rs", "bindings/rust/blenderui-jsview/src/lib.rs", "kit/include/BUI_anim.h", "kit/intern/anim/motion.c"]
 ---
 
-A box that slides in with an elastic ease, a timeline of three steps, a card that springs when you hover it: **GSAP's and Motion's APIs, run by BUI.** You import `gsap` or `motion`, call them as you would anywhere, and the animation runs in BUI's engine. JavaScript hands over each call's values once, and hears from the engine only for the callbacks you ask for.
+A box slides in with an elastic ease, a timeline plays three steps, a card springs when you hover it. **BUI runs GSAP's and Motion's APIs for all of it.** You import `gsap` or `motion` and call them as usual, and the animation runs in BUI's engine. JavaScript passes each call's values over once, and the engine contacts it again only for callbacks you asked for.
 
-This page is the full reference: every function, option, control and callback the JavaScript side has for animation, with its defaults and units.
+This page is the full reference. It lists every function, option, control and callback the JavaScript side has for animation, with defaults and units.
 
 ## Pick an API
 
-All five run on the same engine, so they mix freely: a `gsap` tween can take over a property that a Motion prop set.
+All five run on the same engine, so you can mix them. A `gsap` tween can take over a property that a Motion prop set.
 
 | You want | Use | Import |
 | --- | --- | --- |
@@ -28,7 +28,7 @@ Every one needs an `App` first. Selectors and new motion values belong to the ne
 
 ## Units and values
 
-These hold for every API on this page:
+These rules apply to every API on this page:
 
 - **Times** are in **seconds** (`duration: 0.5`). The one exception is Web Animations, which uses milliseconds, as the browser does.
 - **Lengths** given as a number are pixels. **Angles** (`rotate`) are degrees. `opacity` is 0 to 1. `scale` is a factor (1 is its size).
@@ -38,7 +38,7 @@ These hold for every API on this page:
 
 The properties with their own fast path are `x`, `y`, `z`, `scale`, `scaleX`, `scaleY`, `rotate`, `rotateX`, `rotateY`, `skewX`, `skewY`, `opacity`, `width`, `height`, `color`, `backgroundColor` and `value`. Any other CSS property that interpolates works too, in camelCase or kebab-case.
 
-`x`, `y`, `scale`, `rotate` and `opacity` are draw-time transforms: they move what is drawn, not the layout, so nothing is laid out again while they change. They apply to HTML elements. A Blender widget has no draw transform; it animates its own values (`value`, colors, sizes).
+`x`, `y`, `scale`, `rotate` and `opacity` are draw-time transforms. They move what is drawn, not the layout, so nothing is laid out again while they change. They apply to HTML elements. A Blender widget has no draw transform; it animates its own values (`value`, colors, sizes).
 
 ## GSAP
 
@@ -180,7 +180,7 @@ function log (name, what) { console.log(name, what, this.progress()) } // this: 
 gsap.timeline(vars?: TimelineVars): Timeline
 ```
 
-A timeline places tweens in time. It takes every tween option above (`repeat`, `yoyo`, `paused`, `timeScale`, the callbacks) plus `defaults`: options that its children's vars leave out.
+A timeline places tweens in time. It takes every tween option above (`repeat`, `yoyo`, `paused`, `timeScale`, the callbacks) plus `defaults`, which supplies options that its children's vars leave out.
 
 <AnimPreview demo="javascript/timeline">
 
@@ -239,7 +239,7 @@ Runs `fn(...params)` after `delay` seconds. It returns a timeline, so you can `p
 gsap.ticker.lagSmoothing(threshold = 500, adjusted = 33): void
 ```
 
-A frame that comes more than `threshold` milliseconds after the last one counts as `adjusted` milliseconds. A stall (a slow load, a breakpoint) then doesn't jump every animation to its end. `lagSmoothing(0)` turns it off. It applies to every animation of the newest `App`, not only GSAP's.
+A frame that arrives more than `threshold` milliseconds after the last one counts as `adjusted` milliseconds. That way a stall (a slow load, a breakpoint) doesn't throw every animation to its end. `lagSmoothing(0)` turns it off. It applies to every animation of the newest `App`, not only GSAP's.
 
 ### CustomEase and registerPlugin
 
@@ -398,7 +398,7 @@ As `delay: stagger(0.05)`, each target starts `each` seconds after the one befor
 
 ### Motion values
 
-A motion value is a number (or a CSS value) the engine animates. Bind it to a style property and the element follows it every frame, with no JavaScript per frame.
+A motion value is a number (or a CSS value) that the engine animates. Bind it to a style property and the element follows it every frame, with no JavaScript running per frame.
 
 <AnimPreview demo="javascript/follow">
 
@@ -521,7 +521,7 @@ import { motion, useMotionValue, useSpring, useTransform } from '@blender-ui/rea
 
 </AnimPreview>
 
-Every host element takes the props of the [table above](#motion-props-on-every-element) as JSX props, with `"jsxImportSource": "@blender-ui/react"` for their types. `motion.div` is only a name for `div`: there is no wrapper component, and a render sends only the props that changed.
+Every host element takes the props of the [table above](#motion-props-on-every-element) as JSX props, and `"jsxImportSource": "@blender-ui/react"` gives them their types. `motion.div` is just another name for `div`. There's no wrapper component, and a render sends only the props that changed.
 
 | Export | What it is |
 | --- | --- |
@@ -557,7 +557,7 @@ function Progress () {
 
 ## Springs and eases
 
-`type: 'spring'` is a real spring: the engine solves the damped spring equation in closed form, for the underdamped, critically damped and overdamped cases. A frame reads the value at its time, so the frame rate doesn't change the result, and interrupting a spring hands its position and velocity to the next motion. A spring in a timeline lasts until it settles, at most 20 s. `type: 'inertia'` decays from a velocity.
+`type: 'spring'` is a real spring. The engine solves the damped spring equation in closed form, for the underdamped, critically damped and overdamped cases. Each frame reads the value at its own time, so the frame rate doesn't change the result, and interrupting a spring hands its position and velocity to the next motion. A spring in a timeline lasts until it settles, at most 20 s. `type: 'inertia'` decays from a velocity.
 
 ### Eases
 
@@ -577,7 +577,7 @@ A name the engine doesn't know falls back to `linear`, as GSAP does. It doesn't 
 
 ## Web Animations
 
-`el.animate(keyframes, options)` runs for real, on the same engine. It returns an `Animation`.
+`el.animate(keyframes, options)` runs on the same engine and returns an `Animation`.
 
 <AnimPreview demo="javascript/waapi">
 
@@ -702,11 +702,11 @@ A step longer than 500 ms counts as a stall and moves the clock only 33 ms. Call
 
 ## Examples
 
-`examples/animation/` has four small windows, each run with `node examples/animation/<name>.js`, or saved as frames with `BUI_SHOT=out.png BUI_SHOT_MS=100,500,3000`. Each one is shown here beside a live version: the same elements and the same `gsap` and `motion` calls, run in your browser by the real GSAP and Motion libraries.
+`examples/animation/` holds four small windows. Run each with `node examples/animation/<name>.js`, or save frames with `BUI_SHOT=out.png BUI_SHOT_MS=100,500,3000`. Each is shown here next to a live version, which uses the same elements and the same `gsap` and `motion` calls, run in your browser by the real GSAP and Motion libraries.
 
 ### Hero intro
 
-A headline whose letters rise one by one: one GSAP timeline with position strings.
+A headline whose letters rise one by one, built from one GSAP timeline with position strings.
 
 <AnimExample name="hero" />
 
@@ -770,7 +770,7 @@ React and Svelte: `bindings/react/test/motion.test.js` and `bindings/svelte/test
 - **View transitions:** the promises from `startViewTransition` resolve when the update is committed, not when the animation ends. `skipTransition()` does nothing.
 - **Types:** `MotionProps` has no `style`, though `setMotion('style', ...)` works.
 
-The [status table](https://github.com/ppmpreetham/BUI/blob/main/docs/animation-api.md#status-of-each-entry-point) covers every language.
+The [status table](https://github.com/ppmpreetham/BUI/blob/main/docs/animation-api.md#status-of-each-entry-point) lists every entry point.
 
 </ComingSoon>
 
