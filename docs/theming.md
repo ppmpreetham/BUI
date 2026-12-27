@@ -47,7 +47,7 @@ A theme:
 | `name` | Required. What you pass to `set_theme`, in any case. A name already loaded is replaced. |
 | `mode` | `"dark"` (default) or `"light"`: the built-in theme this one starts from. A theme lists only what it changes. |
 | `colors` | The colors and numbers, below. |
-| `font.family` | The UI font (`BK_set_font`). |
+| `font.family` | The UI font (`BK_set_font`). Text fields are separate: `BK_set_text_font` gives them the code face an editor wants, and `""` follows this one. |
 | `font.size` | The UI text size in points (11 is Blender's). Browser-look controls keep their 13.33 px. |
 | `shadow` | `false` turns the shadow behind UI text off. |
 | `radius` | 0 to 1: the roundness of every widget (Blender's `roundness`). The keys below override it. |

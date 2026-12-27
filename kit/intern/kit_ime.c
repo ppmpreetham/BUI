@@ -43,28 +43,30 @@ void bk_ime_comp_set(BKImeComp *c, const BKImeEvent *e)
   c->sel_end = (n && e) ? e->sel_end : -1;
 }
 
-float bk_ime_caret_offset(const BKImeComp *c, bool bold)
+float bk_ime_caret_offset(const BKImeComp *c, bool bold, const char *fam)
 {
   /* Blender: the cursor moves by `cursor_pos` into the inserted composite */
   if (c->len == 0 || c->cursor < 0) {
     return 0.0f;
   }
-  return bk_text_width(c->text, BK_MIN(c->cursor, c->len), bold);
+  /* In the face the composition is drawn in: a text field's own, the UI family
+   * for every other widget (fam NULL). */
+  return bk_text_width_fam(fam, c->text, BK_MIN(c->cursor, c->len), bold);
 }
 
 void bk_ime_draw_underline(const BKImeComp *c, float x, float bottom, float clip_w,
-                           const uchar color[4], bool bold)
+                           const uchar color[4], bool bold, const char *fam)
 {
   if (c->len == 0) {
     return;
   }
   const float y = bottom - 6.0f; /* rect->ymin + 6 * U.pixelsize, measured from the top here */
-  const float w = BK_MIN(bk_text_width(c->text, c->len, bold), clip_w - 2.0f);
+  const float w = BK_MIN(bk_text_width_fam(fam, c->text, c->len, bold), clip_w - 2.0f);
   bk_fill(floorf(x), y - 1.0f, w, 1.0f, color);
   if (c->sel_start >= 0 && c->sel_end > c->sel_start && c->sel_end <= c->len) {
     /* the thick line: the clause being converted */
-    const float sx = x + bk_text_width(c->text, c->sel_start, bold);
-    const float sw = bk_text_width(c->text + c->sel_start, c->sel_end - c->sel_start, bold);
+    const float sx = x + bk_text_width_fam(fam, c->text, c->sel_start, bold);
+    const float sw = bk_text_width_fam(fam, c->text + c->sel_start, c->sel_end - c->sel_start, bold);
     bk_fill(floorf(sx), y - 2.0f, BK_MIN(sw, clip_w - 2.0f), 2.0f, color);
   }
 }
