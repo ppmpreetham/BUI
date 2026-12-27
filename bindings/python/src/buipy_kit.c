@@ -13,6 +13,7 @@
 
 #include "buipy.h"
 
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -2198,6 +2199,22 @@ static PyObject *kit_set_scale(PyObject *m, PyObject *arg)
   Py_RETURN_NONE;
 }
 
+static PyObject *kit_set_menu_wheel_rows(PyObject *m, PyObject *arg)
+{
+  const long rows = PyLong_AsLong(arg);
+  if (rows == -1 && PyErr_Occurred()) {
+    return NULL;
+  }
+  const long clamped = rows > INT_MAX ? INT_MAX : (rows < INT_MIN ? INT_MIN : rows);
+  BK_set_menu_wheel_rows((int)clamped);
+  Py_RETURN_NONE;
+}
+
+static PyObject *kit_menu_wheel_rows(PyObject *m, PyObject *unused)
+{
+  return PyLong_FromLong(BK_menu_wheel_rows());
+}
+
 static PyObject *kit_set_text_shadow(PyObject *m, PyObject *arg)
 {
   const int on = PyObject_IsTrue(arg);
@@ -2638,6 +2655,10 @@ static PyMethodDef kit_functions[] = {
     {"image_set_budget", kit_image_set_budget, METH_O, "Image cache budget in bytes."},
     {"kit_set_scale", kit_set_scale, METH_O, "UI scale (1.0 = 20 px widgets)."},
     {"kit_scale", kit_scale, METH_NOARGS, ""},
+    {"kit_set_menu_wheel_rows", kit_set_menu_wheel_rows, METH_O,
+     "Rows one wheel notch walks a scrolling menu (1 = UI_UNIT_Y, Blender's step)."},
+    {"kit_menu_wheel_rows", kit_menu_wheel_rows, METH_NOARGS,
+     "Rows one wheel notch walks a scrolling menu."},
     {"kit_set_text_shadow", kit_set_text_shadow, METH_O,
      "Blender's UI text shadows (off in Python by default)."},
     {"kit_unit", kit_unit, METH_NOARGS, "U.widget_unit in pixels."},

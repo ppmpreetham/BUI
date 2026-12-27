@@ -79,11 +79,48 @@ static BKPopupPlace *popup_place_of(BKNode *p)
   return (BKPopupPlace *)p->ext; /* every popup's ext starts with BKPopupPlace */
 }
 
+extern const BKClass bk_cls_menu;
+
 static void place_init(BKPopupPlace *pl)
 {
   pl->at_x = pl->at_y = PLACE_NONE;
   pl->side_x = pl->side_y = pl->side_xl = PLACE_NONE;
 }
+
+static BKMenuSpec *menu_items(BKNode *n, int *r_count);
+static void menu_popup_clip(BKNode *p, int *h);
+static void menu_fit_height(BKNode *p, int y, int win_h, int *h);
+static int menu_min_height(BKNode *p);
+static int menu_place_min(BKNode *p, int h);
+static int menu_content_height(BKNode *n);
+static int menu_arrow_band(void);
+static void menu_ensure_hot(BKNode *n);
+
+typedef struct MenuData {
+  BKPopupPlace place;
+  BKMenuSpec *all;
+  int nall;
+  BKMenuSpec *filtered; /* search results (owned) */
+  int nfiltered;
+  char *title, *current;
+  char query[128];
+  int from_row; /* row of the parent menu that opened this submenu */
+  int content_h; /* the full menu height, before the window clamped it */
+  int viewport_h; /* the height arranged last, to notice a resize */
+  bool fresh;    /* placed since the popup opened: start at the top row */
+  bool scrollable; /* the menu is taller than the window: it scrolls */
+  bool scrollbar; /* opt-in: a thin scrollbar instead of Blender's clip arrows */
+  int arrow_hot;  /* the hovered clip arrow: 0 none, 1 top, 2 bottom */
+  double scroll_next; /* next hover auto-scroll tick (bk_time), 0 none */
+  bool sb_drag;    /* the thumb is held */
+  bool sb_track_press; /* the track was pressed, not the thumb */
+  bool sb_hot;     /* the pointer is over the scrollbar */
+  bool arrow_press; /* the press started on a clip arrow: its release picks no row */
+  int sb_grab;     /* pointer offset from the thumb's top while held */
+  float wheel_frac; /* sub-pixel wheel distance kept between events */
+} MenuData;
+
+#define MENU(n) ((MenuData *)(n)->ext)
 
 void bk_popup_place(BKNode *p, int win_w, int win_h)
 {
@@ -94,6 +131,7 @@ void bk_popup_place(BKNode *p, int win_w, int win_h)
   BKPopupPlace *pl = popup_place_of(p);
   int w, h;
   bk_natural(p, &w, &h);
+  menu_popup_clip(p, &h);
   int x, y;
   const BKNode *o = p->parent;
   if (pl->side_x != PLACE_NONE) { /* submenu beside its row */
@@ -104,7 +142,17 @@ void bk_popup_place(BKNode *p, int win_w, int win_h)
     x = BK_MAX(0, BK_MIN(pl->at_x, win_w - w));
     y = pl->at_y;
     if (y + h > win_h) {
-      y = BK_MAX(0, y - h);
+      /* Flip above when the whole menu fits there; otherwise a scrollable menu
+       * can keep its anchor and clip in place, which is better than jumping to
+       * the top of the window. Only flip when there is no room below for even
+       * one row. */
+      const int below = win_h - y;
+      const int need = (p->cls == &bk_cls_menu && !BK_HTML(p)) ? menu_place_min(p, h) : h;
+      if (y >= h) {
+        y -= h;
+      } else if (below < need) {
+        y = 0;
+      }
     }
   }
   else { /* below the owner; flipped above when there is no room */
@@ -116,7 +164,36 @@ void bk_popup_place(BKNode *p, int win_w, int win_h)
     }
     x = BK_MAX(0, BK_MIN(ox, win_w - w));
   }
+  /* A menu that fits in the window but not below its owner opens upward
+   * instead of being clipped to a strip. */
+  if (p->cls == &bk_cls_menu && !BK_HTML(p) && h <= win_h && y + h > win_h) {
+    y = win_h - h;
+  }
+  /* A menu with room for less than one row cannot be used: slide it up until
+   * one row, its padding, and its title fit. */
+  if (p->cls == &bk_cls_menu && !BK_HTML(p)) {
+    const int minh = menu_place_min(p, h);
+    if (win_h - y < minh) {
+      y = BK_MAX(0, win_h - minh);
+    }
+  }
+  menu_fit_height(p, y, win_h, &h);
+  const int old_x = p->x, old_y = p->y;
   bk_arrange(p, x, y, w, h);
+  if (old_x != p->x || old_y != p->y) {
+    BKContext *ctx = bk_ctx(p);
+    if (ctx) {
+      bk_close_popups_after(ctx, p); /* a child's side_y was anchored to the old position */
+    }
+  }
+  if (p->cls == &bk_cls_menu && !BK_HTML(p)) {
+    MenuData *m = MENU(p);
+    const bool resized = m->viewport_h > 0 && m->viewport_h != h;
+    m->viewport_h = h;
+    if (resized) {
+      menu_ensure_hot(p); /* the focused row may have fallen outside the new viewport */
+    }
+  }
 }
 
 /** \} */
@@ -127,18 +204,91 @@ void bk_popup_place(BKNode *p, int win_w, int win_h)
 
 static BKRect pie_item_rect_pub(BKNode *n, int i);
 
-typedef struct MenuData {
-  BKPopupPlace place;
-  BKMenuSpec *all;
-  int nall;
-  BKMenuSpec *filtered; /* search results (owned) */
-  int nfiltered;
-  char *title, *current;
-  char query[128];
-  int from_row; /* row of the parent menu that opened this submenu */
-} MenuData;
+static int menu_max_scroll(const BKNode *n)
+{
+  return BK_MAX(0, MENU((BKNode *)n)->content_h - n->h);
+}
 
-#define MENU(n) ((MenuData *)(n)->ext)
+static void menu_scroll_to(BKNode *n, int scroll)
+{
+  const int next = BK_CLAMP(scroll, 0, menu_max_scroll(n));
+  if (next != n->scroll) {
+    BKContext *ctx = bk_ctx(n);
+    n->scroll = next;
+    /* A child menu points at the row it came from; that row moved. */
+    if (ctx) {
+      bk_close_popups_after(ctx, n);
+    }
+    bk_invalidate(n);
+  }
+}
+
+/* A menu taller than the window is clipped to the window. Like Blender it
+ * shows scroll arrows at the clipped ends (UI_BLOCK_CLIPTOP / CLIPBOTTOM) and
+ * scrolls while one is hovered; the wheel, the keyboard and the optional thin
+ * scrollbar scroll it too. The browser-look popup keeps Chrome's own behaviour. */
+static void menu_popup_clip(BKNode *p, int *h)
+{
+  if (p->cls != &bk_cls_menu || BK_HTML(p)) {
+    return;
+  }
+  MenuData *m = MENU(p);
+  /* The scroll range is the extent the rows are actually drawn at: `bk_natural`
+   * may include a font scale the row geometry does not. */
+  *h = m->content_h = menu_content_height(p);
+  if (!m->fresh) {
+    p->scroll = 0;
+    m->wheel_frac = 0.0f;
+    m->arrow_hot = 0;
+    m->scroll_next = 0.0;
+    m->sb_drag = false;
+    m->sb_track_press = false;
+    m->sb_hot = false;
+    m->arrow_press = false;
+    m->fresh = true;
+  }
+}
+
+static void menu_fit_height(BKNode *p, int y, int win_h, int *h)
+{
+  if (p->cls != &bk_cls_menu || BK_HTML(p)) {
+    return;
+  }
+  MenuData *m = MENU(p);
+  const int edge = win_h - y;
+  if (edge < 1) {
+    m->scrollable = false;
+    if (p->scroll > 0) {
+      p->scroll = 0;
+      BKContext *ctx = bk_ctx(p);
+      if (ctx) {
+        bk_close_popups_after(ctx, p); /* a child pointed at a row that moved */
+      }
+      bk_invalidate(p);
+    }
+    return;
+  }
+  const int reserve = BK_MAX(24, (int) (1.2f * u()));
+  if (*h <= edge) {
+    m->scrollable = false; /* it fits: the bottom reserve is not taken */
+  }
+  else {
+    /* It overflows: keep a gap at the window edge, but always at least one
+     * row plus its padding and title. */
+    const int avail = edge - reserve;
+    m->scrollable = true;
+    *h = BK_MIN(edge, BK_MAX(menu_min_height(p), avail));
+  }
+  const int max = BK_MAX(0, m->content_h - *h);
+  if (p->scroll > max) {
+    p->scroll = max;
+    BKContext *ctx = bk_ctx(p);
+    if (ctx) {
+      bk_close_popups_after(ctx, p); /* the parent's rows shifted under its child */
+    }
+    bk_invalidate(p);
+  }
+}
 
 static BKMenuSpec *menu_items(BKNode *n, int *r_count)
 {
@@ -176,11 +326,245 @@ static int menu_title_h(BKNode *n)
   return (MENU(n)->title || MENU(n)->query[0]) ? u() : 0;
 }
 
+/* The height the menu draws: padding, title, then every row or separator. This
+ * is also the extent the scrollbar travels over. */
+static int menu_content_height(BKNode *n)
+{
+  int count;
+  BKMenuSpec *items = menu_items(n, &count);
+  int h = 2 * menu_pad_blender() + menu_title_h(n);
+  for (int i = 0; i < count; i++) {
+    h += bk_menuspec_is_sep(&items[i]) ? menu_sep_h_n(n) : menu_row_h(n);
+  }
+  if (count == 0 && MENU(n)->query[0]) {
+    h += menu_row_h(n); /* "No results found" */
+  }
+  return h;
+}
+
+/* At least one complete row at any scroll alignment between both arrows, with
+ * its padding and title. A scrolled menu shows an arrow band at each clipped
+ * end; reserving 2 * row - 1 px of viewport means no offset can leave only
+ * partial rows between the bands. */
+static int menu_min_height(BKNode *n)
+{
+  return 2 * menu_pad_blender() + menu_title_h(n) + 2 * menu_arrow_band() +
+         2 * menu_row_h(n) - 1;
+}
+
+/* Placement only needs the reserve for menus that actually clip; a menu whose
+ * natural height is smaller fits at its requested anchor and stays there. */
+static int menu_place_min(BKNode *p, int h)
+{
+  return BK_MIN(menu_min_height(p), h);
+}
+
+/* Blender clips a menu taller than the window and draws a scroll arrow at each
+ * clipped end; hovering the arrow band scrolls it one row (UI_UNIT_Y) every
+ * MENU_SCROLL_INTERVAL. The thin scrollbar is the option ("scrollbar" on the
+ * menu node), for the VS Code menu shape. */
+#define MENU_SCROLL_INTERVAL_S 0.1
+
+static bool menu_scroll_arrows(const BKNode *n)
+{
+  const MenuData *m = MENU((BKNode *)n);
+  return !BK_HTML(n) && m->scrollable && !m->scrollbar && menu_max_scroll(n) > 0;
+}
+
+/* UI_MENU_SCROLL_MOUSE: 14 px at scale 1. */
+static int menu_arrow_band(void)
+{
+  return BK_MAX(1, bk_iround(0.7f * (float)u()));
+}
+
+/* Which clip arrows the scrolled view shows: the top one once rows above are
+ * hidden, the bottom one while rows below remain. */
+static void menu_clip_flags(const BKNode *n, bool *r_top, bool *r_bottom)
+{
+  bool top = false, bottom = false;
+  if (menu_scroll_arrows(n)) {
+    const int max = menu_max_scroll(n);
+    top = n->scroll > 0;
+    bottom = n->scroll < max;
+  }
+  *r_top = top;
+  *r_bottom = bottom;
+}
+
+/* The rows' visible band: below the title, above the bottom padding, and
+ * under the arrow bands of the clipped ends. */
+static void menu_viewport(const BKNode *n, int *r_top, int *r_bot)
+{
+  const int p = menu_pad_n(n);
+  int top = n->y + p + menu_title_h((BKNode *)n);
+  int bot = n->y + n->h - p;
+  bool at_top, at_bottom;
+  menu_clip_flags(n, &at_top, &at_bottom);
+  const int band = menu_arrow_band();
+  if (at_top) {
+    top += band;
+  }
+  if (at_bottom) {
+    bot -= band;
+  }
+  *r_top = top;
+  *r_bot = bot;
+}
+
+/* 1: the top arrow, 2: the bottom arrow, 0: elsewhere. Blender tests the block
+ * rect up to UI_MENU_SCROLL_MOUSE from the clipped edge. */
+static int menu_arrow_at(const BKNode *n, int x, int y)
+{
+  if (!menu_scroll_arrows(n) || !bk_contains((BKNode *)n, x, y)) {
+    return 0;
+  }
+  bool at_top, at_bottom;
+  menu_clip_flags(n, &at_top, &at_bottom);
+  const int band = menu_arrow_band();
+  const int top = n->y + menu_pad_n(n) + menu_title_h((BKNode *)n);
+  const int bot = n->y + n->h - menu_pad_n(n);
+  if (at_top && y >= n->y && y < top + band) {
+    return 1;
+  }
+  if (at_bottom && y >= bot - band && y < n->y + n->h) {
+    return 2;
+  }
+  return 0;
+}
+
+double bk_menu_scroll_due(const BKContext *ctx)
+{
+  double due = 0.0;
+  for (int i = 0; i < ctx->npopups; i++) {
+    const BKNode *p = ctx->popups[i];
+    if (p->cls != &bk_cls_menu || BK_HTML(p) || !p->ext) {
+      continue;
+    }
+    const MenuData *m = MENU((BKNode *)p);
+    if (m->scroll_next > 0.0 && (due == 0.0 || m->scroll_next < due)) {
+      due = m->scroll_next;
+    }
+  }
+  return due;
+}
+
+bool bk_menu_scroll_tick(BKContext *ctx)
+{
+  const double now = bk_time() + 0.002;
+  BKNode *target = NULL;
+  int arrow = 0;
+  for (int i = 0; i < ctx->npopups; i++) {
+    BKNode *p = ctx->popups[i];
+    if (p->cls != &bk_cls_menu || BK_HTML(p) || !p->ext) {
+      continue;
+    }
+    MenuData *m = MENU(p);
+    if (m->scroll_next <= 0.0 || m->scroll_next > now) {
+      continue;
+    }
+    m->scroll_next = 0.0;
+    if (m->arrow_hot == 0 || !menu_scroll_arrows(p) ||
+        menu_arrow_at(p, ctx->pointer_x, ctx->pointer_y) != m->arrow_hot)
+    {
+      m->arrow_hot = 0; /* the pointer left the arrow without a move reaching it */
+      continue;
+    }
+    if (target) {
+      MENU(target)->arrow_hot = 0; /* only the topmost menu owns the pointer */
+    }
+    target = p;
+    arrow = m->arrow_hot;
+  }
+  if (!target) {
+    return false;
+  }
+  MenuData *m = MENU(target);
+  const int dir = arrow == 1 ? -1 : 1;
+  const int before = target->scroll;
+  const int max = menu_max_scroll(target);
+  if ((dir < 0 && before <= 0) || (dir > 0 && before >= max)) {
+    m->arrow_hot = 0;
+    return false;
+  }
+  menu_scroll_to(target, before + dir * menu_row_h(target));
+  if (target->scroll == before) {
+    m->arrow_hot = 0;
+    return false;
+  }
+  m->scroll_next = bk_time() + MENU_SCROLL_INTERVAL_S;
+  bk_invalidate(target);
+  return true;
+}
+
+/* VS Code's thin scrollbar, opt-in: it sits inside the menu's right padding,
+ * the track is the list's full height and the thumb is proportional to what is
+ * visible. The default look is Blender's clip arrows above. */
+static int menu_sb_w(const BKNode *n)
+{
+  const MenuData *m = MENU((BKNode *)n);
+  return (m->scrollable && m->scrollbar) ? BK_MAX(4, bk_iround(0.35f * u())) : 0;
+}
+
+static int menu_sb_x(const BKNode *n)
+{
+  return n->x + n->w - menu_pad_n(n) - menu_sb_w(n);
+}
+
+static void menu_sb_geom(const BKNode *n, int *r_top, int *r_track, int *r_thumb_y,
+                         int *r_thumb_h)
+{
+  const int top = n->y + menu_pad_n(n) + menu_title_h((BKNode *)n);
+  const int track = BK_MAX(1, n->y + n->h - menu_pad_n(n) - top);
+  const int max = menu_max_scroll(n);
+  int thumb = max > 0 ? (int)((float)track * track / (track + max)) : track;
+  const int cap = max > 0 ? BK_MAX(1, track - 1) : track;
+  thumb = BK_MIN(cap, BK_MAX(BK_MAX(16, menu_row_h(n)), thumb));
+  *r_top = top;
+  *r_track = track;
+  *r_thumb_y = top + (max > 0 ? (int)((float)(track - thumb) * n->scroll / max) : 0);
+  *r_thumb_h = thumb;
+}
+
+/* 1: the thumb, 2: the track above it, 3: the track below it, 0: elsewhere. */
+static int menu_sb_hit(const BKNode *n, int x, int y)
+{
+  const MenuData *m = MENU((BKNode *)n);
+  if (!m->scrollable || !m->scrollbar) {
+    return 0;
+  }
+  const int sbx = menu_sb_x(n), sbw = menu_sb_w(n);
+  if (x < sbx || x >= sbx + sbw) {
+    return 0;
+  }
+  int top, track, ty, th;
+  menu_sb_geom(n, &top, &track, &ty, &th);
+  if (y < top || y >= top + track) {
+    return 0;
+  }
+  if (y >= ty && y < ty + th) {
+    return 1;
+  }
+  return y < ty ? 2 : 3;
+}
+
+static void menu_sb_drag_to(BKNode *n, int y)
+{
+  int top, track, ty, th;
+  menu_sb_geom(n, &top, &track, &ty, &th);
+  const int max = menu_max_scroll(n);
+  if (max <= 0 || track <= th) {
+    return;
+  }
+  const int target = y - MENU(n)->sb_grab;
+  const int next = (int)((float)(target - top) * max / (track - th) + 0.5f);
+  menu_scroll_to(n, next);
+}
+
 static void menu_row_geom(BKNode *n, int row, int *r_y, int *r_h)
 {
   int count;
   BKMenuSpec *items = menu_items(n, &count);
-  int y = menu_pad() + menu_title_h(n);
+  int y = menu_pad() + menu_title_h(n) - n->scroll;
   for (int i = 0; i < count; i++) {
     const int h = bk_menuspec_is_sep(&items[i]) ? menu_sep_h() : menu_row_h(n);
     if (i == row) {
@@ -196,6 +580,11 @@ static void menu_row_geom(BKNode *n, int row, int *r_y, int *r_h)
 
 static int menu_row_at(BKNode *n, int y)
 {
+  int top, bottom;
+  menu_viewport(n, &top, &bottom);
+  if (y < top || y >= bottom) {
+    return -1;
+  }
   int count;
   BKMenuSpec *items = menu_items(n, &count);
   for (int i = 0; i < count; i++) {
@@ -216,6 +605,24 @@ static bool menu_has_icons(BKMenuSpec *items, int count)
     }
   }
   return false;
+}
+
+/* Keep the row the keyboard landed on visible. */
+static void menu_ensure_hot(BKNode *n)
+{
+  if (n->hot < 0) {
+    return;
+  }
+  int top, bottom;
+  menu_viewport(n, &top, &bottom);
+  int ry, rh;
+  menu_row_geom(n, n->hot, &ry, &rh);
+  if (ry < top) {
+    menu_scroll_to(n, n->scroll - (top - ry));
+  }
+  else if (ry + rh > bottom) {
+    menu_scroll_to(n, n->scroll + (ry + rh - bottom));
+  }
 }
 
 /* -- browser look: a <select> popup -- */
@@ -518,6 +925,7 @@ static void menu_filter(BKNode *n)
     free(all);
   }
   n->hot = (m->query[0] && m->nfiltered) ? 0 : -1;
+  n->scroll = 0; /* a new filter starts at its first row */
   bk_relayout(n); /* before the placing: it reads the natural size */
   BKContext *ctx = bk_ctx(n);
   if (ctx) {
@@ -528,9 +936,54 @@ static void menu_filter(BKNode *n)
   bk_invalidate(n);
 }
 
+/* Point the hover auto-scroll at the clip arrow under (x, y), if any. */
+static void menu_arrow_hover(BKNode *n, int x, int y)
+{
+  MenuData *m = MENU(n);
+  const int arrow = menu_arrow_at(n, x, y);
+  if (arrow == 0) {
+    m->arrow_hot = 0;
+    m->scroll_next = 0.0;
+    return;
+  }
+  if (m->arrow_hot == arrow && m->scroll_next > 0.0) {
+    return;
+  }
+  m->arrow_hot = arrow;
+  m->scroll_next = bk_time() + MENU_SCROLL_INTERVAL_S;
+  BKContext *ctx = bk_ctx(n);
+  if (ctx) {
+    bk_ctx_arm_timer(ctx);
+  }
+}
+
+static int menu_leave(BKNode *n)
+{
+  MenuData *m = MENU(n);
+  if (!m) {
+    return 0;
+  }
+  const bool active = m->arrow_hot != 0 || m->scroll_next > 0.0;
+  m->arrow_hot = 0;
+  m->scroll_next = 0.0;
+  return active ? 1 : 0;
+}
+
 static int menu_move(BKNode *n, BKEvent *e)
 {
-  const int hot = menu_row_at(n, e->y);
+  MenuData *m = MENU(n);
+  if (m->sb_drag) {
+    menu_sb_drag_to(n, e->y);
+    return 1;
+  }
+  const int sbx = menu_sb_x(n), sbw = menu_sb_w(n);
+  const bool on_sb = sbw > 0 && e->x >= sbx && e->x < sbx + sbw;
+  if (on_sb != m->sb_hot) {
+    m->sb_hot = on_sb;
+    bk_invalidate(n);
+  }
+  menu_arrow_hover(n, e->x, e->y);
+  const int hot = on_sb ? -1 : menu_row_at(n, e->y);
   if (BK_HTML(n) && (hot < 0 || !bk_contains(n, e->x, e->y))) {
     return 0; /* the highlight stays on the last option (Chrome) */
   }
@@ -550,16 +1003,112 @@ static int menu_move(BKNode *n, BKEvent *e)
   return 1;
 }
 
+static int menu_drag(BKNode *n, BKEvent *e)
+{
+  if (MENU(n)->sb_drag) {
+    menu_sb_drag_to(n, e->y);
+    return 1;
+  }
+  return 0;
+}
+
 static int menu_press(BKNode *n, BKEvent *e)
 {
+  MenuData *m = MENU(n);
+  const int sb = menu_sb_hit(n, e->x, e->y);
+  m->sb_track_press = false;
+  if (sb == 1) {
+    int top, track, ty, th;
+    menu_sb_geom(n, &top, &track, &ty, &th);
+    m->sb_drag = true;
+    m->sb_grab = e->y - ty;
+    return 1;
+  }
+  if (sb >= 2) {
+    m->sb_track_press = true;
+    const int top = n->y + menu_pad() + menu_title_h(n);
+    const int bottom = n->y + n->h - menu_pad();
+    const int page = BK_MAX(menu_row_h(n), (bottom - top) - menu_row_h(n));
+    menu_scroll_to(n, n->scroll + (sb == 2 ? -page : page));
+    return 1;
+  }
+  m->arrow_press = menu_arrow_at(n, e->x, e->y) != 0; /* an arrow press only scrolls */
+  menu_arrow_hover(n, e->x, e->y); /* a press on an arrow band is no row */
   return 1;
 }
 
 static int menu_release(BKNode *n, BKEvent *e)
 {
+  MenuData *m = MENU(n);
+  if (m->sb_drag) {
+    m->sb_drag = false;
+    return 1; /* the thumb was dragged, not a row picked */
+  }
+  if (m->sb_track_press) {
+    m->sb_track_press = false;
+    return 1; /* the press began on the track, wherever it ended */
+  }
+  if (m->arrow_press) {
+    m->arrow_press = false;
+    return 1; /* the press began on a clip arrow, even if scrolling hid it */
+  }
+  if (menu_sb_hit(n, e->x, e->y)) {
+    return 1; /* a scrollbar click, not a row */
+  }
   const int row = menu_row_at(n, e->y);
   if (bk_contains(n, e->x, e->y) && row >= 0) {
     menu_pick(n, row);
+  }
+  return 1;
+}
+
+static int g_menu_wheel_rows = 1; /* BK_set_menu_wheel_rows: one row (UI_UNIT_Y) per notch */
+
+void BK_set_menu_wheel_rows(int rows)
+{
+  g_menu_wheel_rows = rows < 1 ? 1 : rows;
+}
+
+int BK_menu_wheel_rows(void)
+{
+  return g_menu_wheel_rows;
+}
+
+static int menu_wheel(BKNode *n, BKEvent *e)
+{
+  const int max = menu_max_scroll(n);
+  if (max <= 0) {
+    return 0;
+  }
+  MenuData *m = MENU(n);
+  if (e->mods & (BK_SHIFT | BK_CTRL | BK_ALT)) {
+    return 0; /* Blender leaves the wheel alone while a modifier is held */
+  }
+  if (e->wheel_x != 0.0f) {
+    return 0; /* sideways motion: the menu only scrolls vertically */
+  }
+  /* A notch walks whole rows: one (UI_UNIT_Y) by default, as Blender's
+   * scrolling does. A precise wheel or touchpad distance is already in pixels
+   * and moves exactly as far as it says. */
+  float step = e->wheel_y != 0.0f
+    ? e->wheel_y
+    : e->delta * (float)g_menu_wheel_rows * menu_row_h(n);
+  /* Moving further than the strip can scroll does not show more of it: clamp
+   * the step before it joins the accumulator, so an extreme value (a huge
+   * BK_set_menu_wheel_rows, a huge pixel delta) cannot overflow the int cast
+   * below. Small fractional distances still accumulate as before. */
+  const float limit = (float) max + (float) menu_row_h(n);
+  if (step > limit) {
+    step = limit;
+  }
+  else if (step < -limit) {
+    step = -limit;
+  }
+  m->wheel_frac += step;
+  const int whole = (int) m->wheel_frac;
+  if (whole != 0) {
+    m->wheel_frac -= whole;
+    menu_scroll_to(n, n->scroll - whole);
   }
   return 1;
 }
@@ -573,6 +1122,7 @@ static void menu_step(BKNode *n, int d)
     i = i >= 0 ? (i + d + count) % count : (d > 0 ? 0 : count - 1);
     if (!bk_menuspec_is_sep(&items[i]) && items[i].enabled) {
       n->hot = i;
+      menu_ensure_hot(n);
       bk_invalidate(n);
       return;
     }
@@ -690,11 +1240,20 @@ static void menu_draw(BKNode *n)
   }
   const bool icons = menu_has_icons(items, count);
   const int open_child = menu_child_row(n);
+  const int ctop0 = n->y + p + th;
+  const int cbot0 = n->y + n->h - p;
+  int ctop, cbot;
+  menu_viewport(n, &ctop, &cbot);
+  const int sbw = menu_sb_w(n);
+  bk_clip_push(n->x, ctop, n->w, BK_MAX(0, cbot - ctop));
   for (int i = 0; i < count; i++) {
     int ry, rh;
     menu_row_geom(n, i, &ry, &rh);
+    if (ry + rh <= ctop || ry >= cbot) {
+      continue; /* outside the scrolled view */
+    }
     BKMenuSpec *it = &items[i];
-    BKRect row = bk_rect(n->x + p, ry, n->w - 2 * p, rh);
+    BKRect row = bk_rect(n->x + p, ry, n->w - 2 * p - (sbw ? sbw + 2 : 0), rh);
     if (bk_menuspec_is_sep(it)) {
       float c[4];
       bk_rgba_alpha(mi->text, 0.15f, c);
@@ -745,6 +1304,33 @@ static void menu_draw(BKNode *n)
               0.6f * uu);
     }
   }
+  bk_clip_pop();
+
+  if (m->scrollable && m->scrollbar) {
+    int top, track, ty, th;
+    menu_sb_geom(n, &top, &track, &ty, &th);
+    const int x = menu_sb_x(n), w = menu_sb_w(n);
+    float c[4];
+    bk_rgba_alpha(mi->text, 0.08f, c);
+    bk_fill_f(x, top, w, track, c);
+    bk_rgba_alpha(mi->text, (m->sb_hot || m->sb_drag) ? 0.55f : 0.38f, c);
+    bk_fill_f(x + 1, ty + 1, BK_MAX(1, w - 2), BK_MAX(1, th - 2), c);
+  }
+  else if (menu_scroll_arrows(n)) {
+    /* Blender's scroll arrows at the clipped ends, in the menu's text colour. */
+    bool at_top, at_bottom;
+    menu_clip_flags(n, &at_top, &at_bottom);
+    const int band = menu_arrow_band();
+    const float cx = (float)n->x + (float)n->w * 0.5f;
+    float ac[4];
+    bk_rgba(bk_theme.menu_back.text, ac);
+    if (at_top) {
+      bk_tria(cx, (float)ctop0 + (float)band * 0.5f, 't', ac, 0.15f * uu);
+    }
+    if (at_bottom) {
+      bk_tria(cx, (float)cbot0 - (float)band * 0.5f, 'v', ac, 0.15f * uu);
+    }
+  }
 }
 
 /* Search results read "Menu > Item" (UI_MENU_ARROW_SEP). The UI font has no
@@ -780,9 +1366,52 @@ static void menu_free(BKNode *n)
   free(m);
 }
 
+void bk_menu_on_open(BKNode *menu)
+{
+  if (menu && menu->cls == &bk_cls_menu && MENU(menu)) {
+    menu->scroll = 0;
+    MENU(menu)->fresh = false;
+    MENU(menu)->arrow_hot = 0;
+    MENU(menu)->scroll_next = 0.0;
+    MENU(menu)->arrow_press = false;
+  }
+}
+
 void bk_menu_on_close(BKNode *menu)
 {
-  (void)menu;
+  if (menu && menu->cls == &bk_cls_menu && MENU(menu)) {
+    MENU(menu)->fresh = false;
+    MENU(menu)->arrow_hot = 0;
+    MENU(menu)->scroll_next = 0.0;
+    MENU(menu)->arrow_press = false;
+  }
+}
+
+/* A menu's own properties: "scrollbar" swaps Blender's clip arrows for a thin
+ * scrollbar (0, the default, keeps Blender's look). */
+static int menu_set_num(BKNode *n, const char *key, double v)
+{
+  if (n->cls != &bk_cls_menu || !MENU(n) || strcmp(key, "scrollbar") != 0) {
+    return 0;
+  }
+  MenuData *m = MENU(n);
+  const bool on = v != 0.0;
+  if (m->scrollbar != on) {
+    m->scrollbar = on;
+    m->arrow_hot = 0;
+    m->scroll_next = 0.0;
+    bk_invalidate(n);
+  }
+  return 1;
+}
+
+static int menu_get_num(BKNode *n, const char *key, double *r_v)
+{
+  if (n->cls != &bk_cls_menu || !MENU(n) || strcmp(key, "scrollbar") != 0) {
+    return 0;
+  }
+  *r_v = MENU(n)->scrollbar ? 1.0 : 0.0;
+  return 1;
 }
 
 /* Accessibility (a11y/a11y.c): the rows as menu items, and a reader picking or focusing one. */
@@ -828,6 +1457,7 @@ static int menu_a11y_do(BKNode *n, int item, int action)
   }
   if (action == BK_A11Y_FOCUS) {
     n->hot = item;
+    menu_ensure_hot(n);
     bk_invalidate(n);
     return 1;
   }
@@ -844,7 +1474,12 @@ const BKClass bk_cls_menu = {.name = "menu", .a11y_role = BK_ROLE_MENU,
                              .press = menu_press,
                              .release = menu_release,
                              .move = menu_move,
-                             .key = menu_key};
+                             .leave = menu_leave,
+                             .drag = menu_drag,
+                             .wheel = menu_wheel,
+                             .key = menu_key,
+                             .set_num = menu_set_num,
+                             .get_num = menu_get_num};
 
 BKNode *bk_menu_new(const BKMenuSpec *items, int n, const char *title, const char *current)
 {

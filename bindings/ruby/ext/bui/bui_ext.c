@@ -559,6 +559,23 @@ static VALUE m_set_animations(VALUE self, VALUE on)
   return on;
 }
 
+static VALUE m_menu_wheel_rows(VALUE self)
+{
+  bui_kit_thread();
+  return INT2NUM(BK_menu_wheel_rows());
+}
+
+static VALUE m_set_menu_wheel_rows(VALUE self, VALUE rows)
+{
+  bui_kit_thread();
+  const int n = NUM2INT(rows);
+  if (n < 1) {
+    rb_raise(rb_eArgError, "the menu wheel step is at least 1 row, not %d", n);
+  }
+  BK_set_menu_wheel_rows(n);
+  return rows;
+}
+
 static VALUE m_text_width(VALUE self, VALUE text)
 {
   bui_kit_thread();
@@ -842,6 +859,8 @@ RUBY_FUNC_EXPORTED void Init_bui_ext(void)
   rb_define_module_function(bui_mBUI, "text_shadow?", m_text_shadow, 0);
   rb_define_module_function(bui_mBUI, "text_shadow=", m_set_text_shadow, 1);
   rb_define_module_function(bui_mBUI, "animations=", m_set_animations, 1);
+  rb_define_module_function(bui_mBUI, "menu_wheel_rows", m_menu_wheel_rows, 0);
+  rb_define_module_function(bui_mBUI, "menu_wheel_rows=", m_set_menu_wheel_rows, 1);
   rb_define_module_function(bui_mBUI, "text_width", m_text_width, 1);
   rb_define_module_function(bui_mBUI, "eval_number", m_eval_number, 1);
   rb_define_module_function(bui_mBUI, "icon", m_icon, 1);

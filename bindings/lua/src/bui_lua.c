@@ -1,6 +1,7 @@
 /* BUI Lua binding: module entry point and constant registration.
  * SPDX-License-Identifier: GPL-2.0-or-later */
 #include <ctype.h>
+#include <limits.h>
 
 #include "bui_internal.h"
 
@@ -162,6 +163,23 @@ static int l_window_supported(lua_State *L) {
 static int l_set_animations(lua_State *L) {
   BK_set_animations(lua_toboolean(L, 1));
   return 0;
+}
+
+static int l_set_menu_wheel_rows(lua_State *L) {
+  lua_Integer rows = luaL_checkinteger(L, 1);
+  if (rows > INT_MAX) {
+    rows = INT_MAX;
+  }
+  else if (rows < INT_MIN) {
+    rows = INT_MIN;
+  }
+  BK_set_menu_wheel_rows((int)rows);
+  return 0;
+}
+
+static int l_menu_wheel_rows(lua_State *L) {
+  lua_pushinteger(L, BK_menu_wheel_rows());
+  return 1;
 }
 
 static int l_icon_names(lua_State *L) {
@@ -734,6 +752,8 @@ static const struct luaL_Reg bui_module[] = {
   {"set_animations", l_set_animations},
   {"set_scale", l_set_scale},
   {"scale",     l_scale},
+  {"set_menu_wheel_rows", l_set_menu_wheel_rows},
+  {"menu_wheel_rows", l_menu_wheel_rows},
   {"set_theme", l_set_theme},
   {"load_theme", l_load_theme},
   {"themes", l_themes},

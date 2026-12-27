@@ -22,4 +22,11 @@ public static unsafe class Kit
         get => BK_scale();
         set => BK_set_scale(value);
     }
+
+    /// <summary>How many rows one wheel notch walks a scrolling menu (1 by default, like Blender's UI_UNIT_Y).</summary>
+    public static int MenuWheelRows
+    {
+        get => BK_menu_wheel_rows();
+        set => BK_set_menu_wheel_rows(value);
+    }
 }

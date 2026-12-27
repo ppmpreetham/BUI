@@ -784,6 +784,11 @@ void bk_popup_place(BKNode *popup, int win_w, int win_h);
 BKNode *bk_menu_new(const BKMenuSpec *items, int n, const char *title, const char *current);
 BKNode *bk_picker_new(BKNode *swatch);
 void bk_menu_on_close(BKNode *menu);
+void bk_menu_on_open(BKNode *menu); /* a reused menu starts at its first row */
+/* Blender's clip arrows: a menu whose content overflows the window scrolls while its top or
+ * bottom arrow is hovered, one row every MENU_SCROLL_INTERVAL (kit_ctx.c's frame timer). */
+double bk_menu_scroll_due(const BKContext *ctx); /* next tick (bk_time), 0 none */
+bool bk_menu_scroll_tick(BKContext *ctx);        /* scroll hovered arrows due now; true if moved */
 void bk_eyedropper_start(BKContext *ctx, void (*pick)(void *data, const float rgb[3]), void *data);
 int bk_parse_hex(const char *s, float out[4], float alpha);
 BKNode *bk_popover_panel_new(BKNode *owner, BKNode *body);

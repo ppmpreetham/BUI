@@ -1505,6 +1505,12 @@ namespace Bui.Interop
         public static extern void BK_menu_row_rect(BKNode* menu, int i, [NativeTypeName("int[4]")] int* r_rect);
 
         [DllImport("bui_kit", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern void BK_set_menu_wheel_rows(int rows);
+
+        [DllImport("bui_kit", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern int BK_menu_wheel_rows();
+
+        [DllImport("bui_kit", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         public static extern BKNode* BK_picker_part(BKNode* picker, [NativeTypeName("const char *")] sbyte* name);
 
         [DllImport("bui_kit", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]

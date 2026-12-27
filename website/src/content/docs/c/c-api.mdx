@@ -255,7 +255,7 @@ BK_custom_set(node, &cls, my_data);
 
 | Area | API |
 | --- | --- |
-| Menus and pie menus | `BK_open_menu`, `BK_open_pie`, `BK_menubutton_set_items`, all from a `BKMenuSpec` array; both open at the pointer or at a given point |
+| Menus and pie menus | `BK_open_menu`, `BK_open_pie`, `BK_menubutton_set_items`, all from a `BKMenuSpec` array; both open at the pointer or at a given point. A menu taller than the window clips to it and shows Blender's scroll arrows (hover to auto-scroll); `BK_set_num(menu, "scrollbar", 1)` swaps them for a thin scrollbar, and `BK_set_menu_wheel_rows` sets how many rows a wheel notch walks |
 | Hit test | `BK_hit_at(ctx, x, y)`: the interactive node under a point, or `NULL` |
 | Canvas | `BK_canvas_set_item`, `add_item`, `put_item`, `truncate`, `delete`, `raise` |
 | Text areas | `BK_textarea_insert`, `delete`, `caret`, `selection`, `set_spans` (coloured ranges), `index_at`, `see` |

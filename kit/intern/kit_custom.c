@@ -284,6 +284,10 @@ void bk_ctx_arm_timer(BKContext *ctx)
   if (press > 0.0 && (due == 0.0 || press < due)) {
     due = press;
   }
+  const double menu = bk_menu_scroll_due(ctx); /* a hovered menu scroll arrow's next row */
+  if (menu > 0.0 && (due == 0.0 || menu < due)) {
+    due = menu;
+  }
   if (due == 0.0 || !ctx->host.schedule) {
     ctx->custom_timer_due = due;
     return;
@@ -304,7 +308,7 @@ void bk_custom_timer(BKContext *ctx)
   bk_touch_tick(ctx); /* a long press that is due */
   bk_image_tick(); /* animated images whose frame is due (they damage themselves) */
   const double now = bk_time() + 0.002; /* timers fire a little early */
-  bool any = false;
+  bool any = bk_menu_scroll_tick(ctx); /* a menu scrolling under a hovered clip arrow */
   for (BKCustom *c = g_customs; c; c = c->next) {
     if (c->wake_at > 0.0 && c->wake_at <= now && bk_ctx(c->node) == ctx) {
       c->wake_at = 0.0;
