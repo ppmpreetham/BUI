@@ -1,0 +1,52 @@
+/* Metal Shading Language prelude of shaders translated by gpu/shader_tool: the built-ins and
+ * sampler types of Blender's shader syntax in MSL. Adapted from Blender's
+ * source/blender/gpu/shaders/compat (gpu_shader_compat_msl.msl, gpu_shader_msl_builtin.msl,
+ * gpu_shader_msl_sampler.msl), keeping what the uber-shader uses.
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later */
+
+#include <metal_stdlib>
+
+using namespace metal;
+
+/* Don't let these go unnoticed as they are errors in GLSL. */
+#pragma clang diagnostic error "-Wreturn-type"
+
+/* Built-in functions (gpu_shader_msl_builtin.msl). */
+template<typename T> T atan(T y, T x)
+{
+  return atan2(y, x);
+}
+/* Overload for mix(vec<T>, vec<T>, float). */
+template<typename T, int S> vec<T, S> mix(vec<T, S> a, vec<T, S> b, float fac)
+{
+  return a * (1.0f - fac) + b * fac;
+}
+inline uint floatBitsToUint(float f)
+{
+  return as_type<uint>(f);
+}
+inline void gpu_discard_fragment()
+{
+  discard_fragment();
+}
+
+/* A texture and its sampler, as gpu_shader_msl_sampler.msl's _mtl_sampler: the entry points
+ * point them at their arguments. texelFetch reads a texel (no sampler, no filtering); texture
+ * samples. */
+template<typename T> struct _mtl_sampler_2d {
+  thread texture2d<T> *tex;
+  thread sampler *smp;
+};
+using sampler2D = _mtl_sampler_2d<float>;
+using usampler2D = _mtl_sampler_2d<uint>;
+using isampler2D = _mtl_sampler_2d<int>;
+
+template<typename T> vec<T, 4> texelFetch(_mtl_sampler_2d<T> s, int2 texel, int lod)
+{
+  return s.tex->read(uint2(texel), uint(lod));
+}
+inline float4 texture(sampler2D s, float2 uv)
+{
+  return s.tex->sample(*s.smp, uv);
+}

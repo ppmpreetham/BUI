@@ -528,8 +528,10 @@ static int eyedropper_press(BKNode *n, BKEvent *e)
   bool ok = false;
   if (ctx && ctx->raster) {
     const int w = BUI_raster_width(ctx->raster), h = BUI_raster_height(ctx->raster);
-    if (e->x >= 0 && e->y >= 0 && e->x < w && e->y < h) {
-      const uint32_t px = BUI_raster_pixels(ctx->raster)[(size_t)e->y * w + e->x];
+    const bool inside = e->x >= 0 && e->y >= 0 && e->x < w && e->y < h;
+    const uint32_t *pixels = inside ? BUI_raster_pixels(ctx->raster) : NULL;
+    if (pixels) {
+      const uint32_t px = pixels[(size_t)e->y * w + e->x];
       rgb[0] = ((px >> 16) & 255) / 255.0f;
       rgb[1] = ((px >> 8) & 255) / 255.0f;
       rgb[2] = (px & 255) / 255.0f;

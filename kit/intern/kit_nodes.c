@@ -518,14 +518,12 @@ static void draw_grid(BKNode *e)
     if (step < 1.0f) {
       continue;
     }
-    const float ox = fmodf(ed(e)->panx, step), oy = fmodf(ed(e)->pany, step);
-    for (float y = (float)e->y + oy - step; y < e->y + e->h + step; y += step) {
-      for (float x = (float)e->x + ox - step; x < e->x + e->w + step; x += step) {
-        if (x >= e->x && y >= e->y) {
-          bk_circle(x + offset, y - offset, drawn * 0.5f, dc); /* POINT_..._COLOR_AA */
-        }
-      }
-    }
+    /* the grid's points from the box's top left, offset as GPU_PRIM_POINTS of `drawn` size */
+    const float gx = (float)e->x + fmodf(ed(e)->panx, step) + offset;
+    const float gy = (float)e->y + fmodf(ed(e)->pany, step) - offset;
+    BUI_raster_dot_grid(bk_draw.r, gx, gy, step, drawn * 0.5f, (float)e->x + offset,
+                        (float)e->y - offset, (float)(e->x + e->w) + step + offset,
+                        (float)(e->y + e->h) + step - offset, dc); /* POINT_..._COLOR_AA */
   }
 }
 

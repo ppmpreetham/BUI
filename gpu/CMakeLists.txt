@@ -10,8 +10,9 @@ set(SRC
   intern/gpu_raster.c
   intern/gpu_fonts.c # font folders, families by name, fallback fonts per script
   intern/gpu_effect.c # the registry and dialect of application shaders (BUI_effect_*)
-  # the GPU renderer on Windows: the API-independent core (without BUI_GPU, features.json, the
-  # stubs that keep rasters on the CPU) over a Direct3D 11 or 12 backend, picked per device
+  # the GPU renderer on Windows and macOS: the API-independent core (without BUI_GPU,
+  # features.json, the stubs that keep rasters on the CPU) over a Direct3D 11 or 12 backend,
+  # picked per device, or Metal
   intern/gpu_device.c
   intern/gpu_dx.c # what the Direct3D backends share
   intern/gpu_d3d11.c
@@ -73,6 +74,25 @@ endif()
 if(WIN32)
   # gpu_raster.c: GDI glyph-run text engine + native window present.
   target_link_libraries(bui_gpu PUBLIC gdi32 user32)
+elseif(APPLE AND BUI_GPU)
+  # GPU renderer: Metal (gpu_metal.m). The uber-shader is translated to MSL by shader_tool at
+  # build time and compiled at run time: no Metal compiler (Xcode) is needed to build.
+  add_executable(bui_shader_tool shader_tool/shader_tool.cc)
+  set(_msl_prelude ${CMAKE_CURRENT_SOURCE_DIR}/shaders/compat/bui_compat_msl.msl)
+  set(_msl_source ${CMAKE_CURRENT_SOURCE_DIR}/shaders/bui_ui.bsl.hh)
+  set(_msl_header ${CMAKE_CURRENT_BINARY_DIR}/shaders/bui_ui_msl.h)
+  add_custom_command(OUTPUT ${_msl_header}
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_BINARY_DIR}/shaders
+    COMMAND bui_shader_tool --msl --prelude ${_msl_prelude} --embed bui_ui_msl
+            -o ${_msl_header} ${_msl_source}
+    DEPENDS bui_shader_tool ${_msl_prelude} ${_msl_source}
+    COMMENT "Translating the Metal shaders"
+    VERBATIM)
+  target_sources(bui_gpu PRIVATE intern/gpu_metal.m ${_msl_header})
+  set_source_files_properties(intern/gpu_metal.m PROPERTIES COMPILE_OPTIONS "-fno-objc-arc")
+  target_include_directories(bui_gpu PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/shaders)
+  target_link_libraries(bui_gpu PUBLIC "-framework Metal" "-framework QuartzCore"
+                                       "-framework CoreGraphics" "-framework Foundation")
 elseif(NOT APPLE AND BUI_GPU)
   # GPU renderer: OpenGL 3.3 (GLX windows, EGL offscreen) in gpu_gl.c instead
   # of Direct3D 11. libGL / libEGL / libX11 are dlopen()ed at run time, never

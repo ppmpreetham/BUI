@@ -2581,7 +2581,7 @@ static void check_damage(BKContext *ctx, BuiRaster *r, int w, int h)
   BUI_raster_end_frame(r);
   px = BUI_raster_pixels(r);
   size_t missed = 0;
-  for (size_t i = 0; i < n; i++) {
+  for (size_t i = 0; px && i < n; i++) {
     missed += partial[i] != px[i];
   }
   if (missed) {

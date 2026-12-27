@@ -140,6 +140,7 @@ pub const BUI_GPU_API_DEFAULT: c_int = 0;
 pub const BUI_GPU_API_D3D11: c_int = 1;
 pub const BUI_GPU_API_D3D12: c_int = 2;
 pub const BUI_GPU_API_OPENGL: c_int = 3;
+pub const BUI_GPU_API_METAL: c_int = 4;
 /// Which GPU renders on a machine with two (`BuiGpuAdapter`, `BUI_gpu_set_adapter`; Windows).
 pub const BUI_GPU_ADAPTER_DEFAULT: c_int = 0;
 pub const BUI_GPU_ADAPTER_HIGH_PERFORMANCE: c_int = 1;
@@ -617,7 +618,8 @@ unsafe extern "C" {
     pub fn BUI_gpu_slug() -> c_int;
     /// The graphics API new GPU devices start on (`BUI_GPU_API_*`; the `BUI_GPU_API` variable overrides).
     pub fn BUI_gpu_set_api(api: c_int);
-    /// What new devices start on: `BUI_GPU_API`, else `BUI_gpu_set_api`, else the baked default, else Direct3D 11.
+    /// What new devices start on: `BUI_GPU_API`, else `BUI_gpu_set_api`, else the baked default, else Direct3D 11
+    /// (macOS: always Metal).
     pub fn BUI_gpu_api() -> c_int;
     /// The API a raster's device runs on (after any fall back); `BUI_GPU_API_DEFAULT` on the CPU.
     pub fn BUI_raster_gpu_api(r: *const BuiRaster) -> c_int;

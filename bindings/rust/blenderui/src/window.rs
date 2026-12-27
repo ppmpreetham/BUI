@@ -304,9 +304,9 @@ impl Application {
         Application { headless: false, gpu: None, gpu_api: None, gpu_adapter: None, slug: None, keep_alive: false, theme: None }
     }
 
-    /// Draw every window on the GPU (Direct3D 11 on Windows, or 12: [`Application::gpu_api`]): the same
-    /// pixels as the software raster, with rasterization off the CPU. Falls
-    /// back to software where no device exists. The `BUI_GPU` environment
+    /// Draw every window on the GPU (Direct3D 11 on Windows, or 12: [`Application::gpu_api`]; Metal
+    /// on macOS; OpenGL 3.3 on Linux): the same pixels as the software raster, with rasterization
+    /// off the CPU. Falls back to software where no device exists. The `BUI_GPU` environment
     /// variable (1/0) overrides this.
     pub fn gpu(mut self, on: bool) -> Application {
         self.gpu = Some(on);
@@ -322,7 +322,7 @@ impl Application {
         self
     }
 
-    /// Which GPU the GPU renderer uses on a machine with two (Windows): [`GpuAdapter::Default`],
+    /// Which GPU the GPU renderer uses on a machine with two (Windows, macOS): [`GpuAdapter::Default`],
     /// the display's (the integrated GPU of most hybrid laptops), or
     /// [`GpuAdapter::HighPerformance`], the discrete one. The `BUI_GPU_ADAPTER` environment variable
     /// (`high-performance`/`default`) overrides this.

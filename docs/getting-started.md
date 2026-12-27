@@ -93,7 +93,7 @@ shared (`bui.host`).
 | `BUIPY_BUILD_DIR` | Directory containing the built `buipy` extension |
 | `BUI_HOST=tk` | Force the stdlib-Tk window host even where the native host exists |
 | `BUI_UI_SCALE` | Fix the UI scale (for example `1.5`) instead of following the monitor's DPI |
-| `BUI_GPU=1` | Draw native windows on the GPU (Direct3D 11 on Windows, or 12 with `BUI_GPU_API`; OpenGL 3.3 on Linux). Overrides the app-wide defaults `bui.set_gpu()`, `Application::gpu()` and `BUI_gpu_set_default()`. `BUI_GPU=0` turns those defaults off, but a window that asks for the GPU itself (`Tk(gpu=True)`, `WindowOptions { gpu: Some(true) }`, `BK_window_set_gpu`) still gets it. |
+| `BUI_GPU=1` | Draw native windows on the GPU (Direct3D 11 on Windows, or 12 with `BUI_GPU_API`; OpenGL 3.3 on Linux). Overrides the app-wide defaults `bui.set_gpu()`, `Application::gpu()` and `BUI_gpu_set_default()`. `BUI_GPU=0` turns those defaults off, but a window that asks for the GPU itself (`Tk(gpu=True)`, `WindowOptions { gpu: Some(true) }`, `BK_window_set_gpu`) still gets it, except on Linux's Wayland host, which is CPU only (`BUI_WINDOW_BACKEND=x11` avoids it). |
 | `BUI_GPU_DEBUG=1` | Print why the GPU renderer could not start; `2` also turns on the Direct3D 12 debug layer |
 | `BUI_GPU_API` | `d3d11` (default) or `d3d12` (Windows): the Direct3D the GPU renderer uses. Overrides `Application::gpu_api()`, `BUI_gpu_set_api()` and `bui build --gpu` |
 | `BUI_GPU_ADAPTER=high-performance` | Windows: render on the GPU DXGI picks for high performance (the discrete one of a hybrid laptop) instead of the display's |
@@ -148,9 +148,9 @@ Both renderers draw the same pixels. The GPU uses far less CPU per frame
 [benchmark](../bindings/rust/bench/README.md)), but the process needs about
 10 MB more RAM plus GPU memory. The device starts in the background, so the
 first frames are drawn on the CPU and the switch happens a few frames in.
-The GPU renderer is Direct3D 11 on Windows (Direct3D 12 opt-in: `BUI_GPU_API=d3d12`)
-and OpenGL 3.3 on Linux (libGL is loaded at run time). Without a GPU or OpenGL, and on macOS, windows stay
-on the software raster.
+The GPU renderer is Direct3D 11 on Windows (Direct3D 12 opt-in: `BUI_GPU_API=d3d12`),
+Metal on macOS and OpenGL 3.3 on Linux (libGL is loaded at run time). Without a GPU or OpenGL,
+windows stay on the software raster.
 
 `bui.host.run()` runs one loop for all windows, `bui.host.update()` processes
 pending events once, and `bui.host.quit()` stops the loop.

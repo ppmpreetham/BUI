@@ -1,8 +1,8 @@
 /* BUI GPU renderer: the Direct3D 12 backend of gpu_device.c (opt-in: BUI_gpu_set_api,
  * BUI_GPU_API; gpu_device.c falls back to Direct3D 11 when this one cannot start).
  *
- * The same pipeline as gpu_d3d11.c, drawn from the same shader bytecode (bui_ui.hlsl, shader model
- * 4.0, which Direct3D 12 takes with a root signature):
+ * The same pipeline as gpu_d3d11.c, drawn from the same shader bytecode (bui_ui.bsl.hh, shader
+ * model 4.0, which Direct3D 12 takes with a root signature):
  *  - one root signature for every program: b0 the frame's constants (root constants), b1 an
  *    effect's constants (a root CBV), t0..t5 the renderer's textures and t8.. an effect's inputs
  *    (two descriptor tables), s0 (a sampler table: linear or point);
@@ -637,12 +637,15 @@ static BuiGpuTex *tex_make(D12 *d, BuiGpuFormat fmt, int w, int h, int flags, co
   return t;
 }
 
-static void d12_tex_update(BuiGpu *g, BuiGpuTex *t, int x, int y, int w, int h, const void *data,
-                           int pitch)
+static int d12_tex_update(BuiGpu *g, BuiGpuTex *t, int x, int y, int w, int h, const void *data,
+                          int pitch)
 {
   D12 *d = DEV(g);
-  if (w <= 0 || h <= 0 || !d->open) {
-    return;
+  if (w <= 0 || h <= 0) {
+    return 1;
+  }
+  if (!d->open) {
+    return 0;
   }
   const UINT row = (UINT)(w * t->texel);
   const UINT rp = (row + D3D12_TEXTURE_DATA_PITCH_ALIGNMENT - 1) & ~(D3D12_TEXTURE_DATA_PITCH_ALIGNMENT - 1);
@@ -651,7 +654,7 @@ static void d12_tex_update(BuiGpu *g, BuiGpuTex *t, int x, int y, int w, int h, 
   }
   Upload u;
   if (!upload_alloc(d, (size_t)rp * h, D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT, &u)) {
-    return;
+    return 0;
   }
   for (int j = 0; j < h; j++) {
     memcpy(u.cpu + (size_t)rp * j, (const uint8_t *)data + (size_t)pitch * j, row);
@@ -676,6 +679,7 @@ static void d12_tex_update(BuiGpu *g, BuiGpuTex *t, int x, int y, int w, int h, 
   src.PlacedFootprint.Footprint.Depth = 1;
   src.PlacedFootprint.Footprint.RowPitch = rp;
   ID3D12GraphicsCommandList_CopyTextureRegion(d->list, &dst, (UINT)x, (UINT)y, 0, &src, NULL);
+  return 1;
 }
 
 static BuiGpuTex *d12_tex_create(BuiGpu *g, BuiGpuFormat fmt, int w, int h, const void *data,
@@ -683,8 +687,9 @@ static BuiGpuTex *d12_tex_create(BuiGpu *g, BuiGpuFormat fmt, int w, int h, cons
 {
   const float zero[4] = {0, 0, 0, 0};
   BuiGpuTex *t = tex_make(DEV(g), fmt, w, h, flags, zero);
-  if (t && data) {
-    d12_tex_update(g, t, 0, 0, w, h, data, pitch);
+  if (t && data && !d12_tex_update(g, t, 0, 0, w, h, data, pitch)) {
+    d12_tex_free(g, t);
+    return NULL;
   }
   return t;
 }
@@ -1267,12 +1272,14 @@ static void d12_draw(BuiGpu *g)
   }
 }
 
-static void d12_clear(BuiGpu *g, const RECT *r)
+static void d12_clear(BuiGpu *g, const BuiGpuRect *r)
 {
   D12 *d = DEV(g);
   const float clear[4] = {0, 0, 0, 0};
+  RECT rect;
+  bui_dx_rects(r, 1, &rect);
   use(d, d->target, D3D12_RESOURCE_STATE_RENDER_TARGET);
-  ID3D12GraphicsCommandList_ClearRenderTargetView(d->list, rtv_of(d, d->target), clear, 1, r);
+  ID3D12GraphicsCommandList_ClearRenderTargetView(d->list, rtv_of(d, d->target), clear, 1, &rect);
 }
 
 static int back_buffers(D12 *d)
@@ -1328,15 +1335,15 @@ static int d12_swap(BuiGpu *g, int cw, int ch)
     sd.AlphaMode = DXGI_ALPHA_MODE_PREMULTIPLIED;
     sd.Scaling = DXGI_SCALING_STRETCH;
     hr = IDXGIFactory4_CreateSwapChainForComposition(d->factory, (IUnknown *)d->queue, &sd, NULL, &s1);
-    if (SUCCEEDED(hr) && !dcomp_show(d, g->hwnd, s1)) {
+    if (SUCCEEDED(hr) && !dcomp_show(d, (HWND)g->handle, s1)) {
       hr = E_FAIL;
     }
   }
   else {
-    hr = IDXGIFactory4_CreateSwapChainForHwnd(d->factory, (IUnknown *)d->queue, g->hwnd, &sd, NULL,
+    hr = IDXGIFactory4_CreateSwapChainForHwnd(d->factory, (IUnknown *)d->queue, (HWND)g->handle, &sd, NULL,
                                               NULL, &s1);
     if (SUCCEEDED(hr)) {
-      IDXGIFactory4_MakeWindowAssociation(d->factory, g->hwnd, DXGI_MWA_NO_ALT_ENTER);
+      IDXGIFactory4_MakeWindowAssociation(d->factory, (HWND)g->handle, DXGI_MWA_NO_ALT_ENTER);
     }
   }
   if (SUCCEEDED(hr)) {
@@ -1367,8 +1374,8 @@ static void copy_box(D12 *d, ID3D12Resource *dst, const D3D12_BOX *b)
   ID3D12GraphicsCommandList_CopyTextureRegion(d->list, &to, b->left, b->top, 0, &from, b);
 }
 
-static int d12_present(BuiGpu *g, int whole, const RECT *copy, int n_copy, const RECT *dirty,
-                       int n_dirty)
+static int d12_present(BuiGpu *g, int whole, const BuiGpuRect *copy, int n_copy,
+                       const BuiGpuRect *dirty, int n_dirty)
 {
   D12 *d = DEV(g);
   if (d->lost || !d->open) {
@@ -1383,16 +1390,18 @@ static int d12_present(BuiGpu *g, int whole, const RECT *copy, int n_copy, const
     copy_box(d, back, &frame);
   }
   for (int i = 0; i < n_copy; i++) {
-    const D3D12_BOX b = {(UINT)copy[i].left, (UINT)copy[i].top, 0, (UINT)copy[i].right,
-                         (UINT)copy[i].bottom, 1};
+    const D3D12_BOX b = {(UINT)copy[i].x0, (UINT)copy[i].y0, 0, (UINT)copy[i].x1,
+                         (UINT)copy[i].y1, 1};
     copy_box(d, back, &b);
   }
   barrier(d, back, D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_PRESENT);
   use(d, d->target, D3D12_RESOURCE_STATE_RENDER_TARGET);
   ctx_submit(d);
+  RECT rects[16]; /* n_dirty <= BuiGpu.dmg's 16 */
+  bui_dx_rects(dirty, n_dirty, rects);
   DXGI_PRESENT_PARAMETERS pp = {0};
   pp.DirtyRectsCount = (UINT)n_dirty;
-  pp.pDirtyRects = n_dirty ? (RECT *)dirty : NULL;
+  pp.pDirtyRects = n_dirty ? rects : NULL;
   const int st = bui_dx_present_status(IDXGISwapChain3_Present1(d->swap, 0, 0, &pp));
   ctx_begin(d);
   return d->lost ? BUI_PRESENT_LOST : st;
@@ -1469,6 +1478,7 @@ const BuiGpuOps bui_gpu_d3d12_ops = {
     d12_present,
     d12_submit,
     d12_read,
+    NULL, /* state */
 };
 
 #endif /* _WIN32 && BUI_GPU */

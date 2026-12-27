@@ -1262,7 +1262,7 @@ static PyMethodDef buipy_methods[] = {
     {"measure_text", buipy_measure_text, METH_VARARGS, "measure_text(text, size, family='', flags=0) -> float | None."},
     {"has_native_text", buipy_has_native_text, METH_NOARGS, "True when draw_text renders natively into a Raster."},
     {"set_gpu", buipy_set_gpu, METH_O,
-     "set_gpu(on): new native windows draw on the GPU (Direct3D 11). BUI_GPU=1/0 overrides."},
+     "set_gpu(on): new native windows draw on the GPU (Direct3D 11 / Metal / OpenGL 3.3). BUI_GPU=1/0 overrides."},
     {"gpu_default", buipy_gpu_default, METH_NOARGS, "Whether new native windows use the GPU."},
     {"set_slug", buipy_set_slug, METH_O,
      "set_slug(on): GPU text from glyph outlines (Slug) or a glyph atlas. BUI_SLUG=1/0 overrides."},

@@ -2381,7 +2381,7 @@ class Tk(_WindowHost, Misc, Wm):
 
     def __init__(self, screenName=None, baseName=None, className="Tk", useTk=True, sync=False,
                  use=None, gpu=None):
-        """``gpu=True`` draws this window on the GPU (Direct3D 11 / OpenGL) instead of
+        """``gpu=True`` draws this window on the GPU (Direct3D 11 / Metal / OpenGL) instead of
         the software raster: same pixels, rasterization off the CPU. ``None``
         follows ``bui.set_gpu()`` / the ``BUI_GPU`` environment variable."""
         global _default_root

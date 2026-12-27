@@ -54,6 +54,16 @@ void bui_dx_report(const char *api, IDXGIAdapter *ad)
   }
 }
 
+void bui_dx_rects(const BuiGpuRect *in, int n, RECT *out)
+{
+  for (int i = 0; i < n; i++) {
+    out[i].left = in[i].x0;
+    out[i].top = in[i].y0;
+    out[i].right = in[i].x1;
+    out[i].bottom = in[i].y1;
+  }
+}
+
 int bui_dx_present_status(HRESULT hr)
 {
   if (hr == DXGI_ERROR_DEVICE_REMOVED || hr == DXGI_ERROR_DEVICE_RESET) {

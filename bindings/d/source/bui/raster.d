@@ -49,9 +49,11 @@ final class Raster {
         return BUI_raster_height(handle);
     }
 
-    /// The pixels as premultiplied 0xAARRGGBB, one row per `width()`.
+    /// The pixels as premultiplied 0xAARRGGBB, one row per `width()`. Null when a GPU frame could
+    /// not be read back (a lost device).
     const(uint)[] pixels() const {
-        return BUI_raster_pixels(handle)[0 .. width * height];
+        const p = BUI_raster_pixels(handle);
+        return p is null ? null : p[0 .. width * height];
     }
 
     void beginFrame(int width, int height) {
