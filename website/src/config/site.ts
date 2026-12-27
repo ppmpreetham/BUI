@@ -14,5 +14,7 @@ export const site = {
   npm: "https://www.npmjs.com/package/@blender-ui/react",
   crates: "https://crates.io/crates/blenderui",
   discord: "https://discord.gg/MWXZfdyM3D",
+  /** The list of projects built with BUI; the showcase page shows the same fields. */
+  awesome: "https://github.com/ppmpreetham/awesome-bui",
   license: "GPL-3.0-or-later",
 } as const;

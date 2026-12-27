@@ -67,6 +67,7 @@ export const topLinks = [
       { label: "Charts", href: "charts/", icon: "chart-bar", blurb: "80 charts, with the math and a live render" },
     ],
   },
+  { label: "Showcase", href: "showcase/", match: {} },
   { label: "Benchmarks", href: "benchmarks/", match: { sections: ["Performance"] } },
   { label: "Roadmap", href: "roadmap/", match: {} },
 ] as const;
