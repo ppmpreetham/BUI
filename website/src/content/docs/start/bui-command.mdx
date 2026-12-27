@@ -78,14 +78,14 @@ Each project also gets a `bui.toml` that records what you chose, so `bui` knows 
 
 | Command | What it does |
 | --- | --- |
-| `bui dev [-- ARGS]` | Runs the app, restarting on every save where the language can (`cargo run`, `bun --watch`, `uv run`, `dub run`, `dotnet run`, `go run .`, `bundle exec ruby app.rb`, ...) |
+| `bui dev [-- ARGS]` | Runs the app, restarting on every save where the language can (`cargo run`, `bun --watch`, `uv run`, `dub run`, `dotnet run`, `go run .`, `bundle exec ruby app.rb`, ...). A Rust app that turns on blenderui's `hot-reload` feature runs through `dx serve --hotpatch` instead, which patches your edits into the open window ([Hot reload](../../rust/hot-reload/)) |
 | `bui build [-- ARGS]` | A release build (`cargo build --release`, `dub build -b release`, `dotnet build -c Release`, `go build`; a JavaScript app becomes one small executable; a C app is built optimized in `build-release`, apart from `bui dev`'s Debug build in `build`). Lua and Ruby apps are not built: the command says to use `bui dev` |
 | `bui doctor` | Looks at what this project needs, says what is wrong in one line each and offers the fixes |
 | `bui update` | Updates `bui` itself, then the BUI packages of the project you are in |
 | `bui docs` | Opens the documentation in your browser |
 | `bui completions <shell>` | Shell completions for bash, zsh, fish, PowerShell and elvish |
 
-Everything after `--` in `bui dev` and `bui build` is given to the tool underneath: `bui dev -- --release` runs `cargo run --release`, and `bui build -- --features foo` runs `cargo build --release --features foo`. Run `bui` with no command to see every command and option, and `--help` on any command for its own.
+Everything after `--` in `bui dev` and `bui build` is given to the tool underneath: `bui dev -- --release` runs `cargo run --release`, and `bui build -- --features foo` runs `cargo build --release --features foo`. In a hot-reload project, `bui dev` needs the Dioxus CLI (`dx` 0.7 or newer), `bui doctor` checks for it and offers to install it, and what follows `--` goes to `dx serve`. Run `bui` with no command to see every command and option, and `--help` on any command for its own.
 
 ### bui doctor
 

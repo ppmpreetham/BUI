@@ -4,7 +4,7 @@ description: Edit a Rust view, save, and the open window draws the new code with
 section: Rust
 order: 82
 languages: ["rust"]
-sources: ["docs/rust.md", "bindings/rust/blenderui/src/hot.rs", "bindings/rust/blenderui/src/window.rs", "bindings/rust/blenderui/Cargo.toml"]
+sources: ["docs/rust.md", "tools/bui/src/flavours/rust.rs", "bindings/rust/blenderui/src/hot.rs", "bindings/rust/blenderui/src/window.rs", "bindings/rust/blenderui/Cargo.toml"]
 ---
 
 Restarting the app after every edit throws away what you were looking at: the open panel, the scroll position, the text you typed. **Hot reload** keeps the window open instead. You save, and the next frame draws the new code, with the state of your hooks and signals still there.
@@ -26,9 +26,13 @@ It's **experimental**. BUI doesn't do the patching itself: it uses [Subsecond](h
    cargo install dioxus-cli --locked
    ```
 
-3. Start the app with `dx serve --hotpatch --addr 127.0.0.1`, and name your platform: `--linux`, `--windows` or `--macos`. `dx` cannot tell on its own that this is a desktop app.
+   `bui doctor` checks for it and offers to run that for you.
 
-The address keeps the dev server on your machine: a patch is native code that runs inside your app.
+3. Start the app with `bui dev`.
+
+`bui dev` runs `dx serve --hotpatch --addr 127.0.0.1` for your platform. The address keeps the dev server on your machine: a patch is native code that runs inside your app.
+
+Without `bui`, run that command yourself and name the platform (`--linux`, `--windows` or `--macos`), because `dx` cannot tell on its own that this is a desktop app.
 
 Edit a `render` function or an `rsx!` block, save, and the window updates.
 
