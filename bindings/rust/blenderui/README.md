@@ -61,6 +61,8 @@ draws it with Slug on the GPU. The opt-in `gdi-text` feature uses Windows' GDI
 engine and system fonts instead. (`portable-text` is a deprecated no-op.)
 Register extra fonts with `blenderui::add_font`.
 
+**Hot reload** (experimental): with the `hot-reload` feature, `dx serve --hotpatch` patches your edits into the running window with its state intact, through [Subsecond](https://crates.io/crates/subsecond). See [docs/rust.md](https://github.com/ppmpreetham/BUI/blob/main/docs/rust.md#hot-reload).
+
 **Platforms:** Windows (Win32) and Linux (X11) native windows; macOS (Cocoa)
 is experimental. You need Rust 1.88+, CMake and a C compiler (the first build
 compiles BUI's C kit), and the X11 headers on Linux.

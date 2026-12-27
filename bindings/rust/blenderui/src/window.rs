@@ -415,6 +415,8 @@ impl Application {
             app.shutdown();
             return;
         }
+        #[cfg(feature = "hot-reload")]
+        crate::hot::connect(app.ui_sender());
         // the app stays on this stack frame; kit callbacks reach it through APP
         APP.with(|a| a.set(&mut app as *mut App));
         unsafe { sys::BK_window_set_keep_alive(self.keep_alive as c_int) };
@@ -613,7 +615,8 @@ impl App {
         w.view_entity = (entity.id, entity.generation);
         let view = entity;
         w.view = Some(Box::new(move |window: &mut Window, cx: &mut App| {
-            view.update(cx, |v, cx| v.render(window, cx).into_any_element())
+            // through the jump table: a hot patch (`hot-reload`) changes what the next render runs
+            crate::hot::call(|| view.update(cx, |v, cx| v.render(window, cx).into_any_element()))
         }));
         w.dirty = true;
         self.windows.push(Some(Box::new(w)));

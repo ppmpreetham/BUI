@@ -657,6 +657,22 @@ shell::add_recent_document("scene.blend");
 Keep the `Tray` alive (dropping it removes the icon). `shell::features()` says what this
 build (the `shell` feature, on by default) and system have. `cargo run --example tray`.
 
+## Hot reload
+
+Edit a view, save, and the open window draws the new code without restarting, so its state (hooks, signals, scroll positions) stays. It is **experimental**, and uses [Subsecond](https://crates.io/crates/subsecond), the hot-patching engine from Dioxus.
+
+1. Turn the `hot-reload` feature on: `blenderui = { version = "0.6", features = ["hot-reload"] }`.
+2. Install the Dioxus CLI, version 0.7 or newer, which builds the patches: `cargo binstall dioxus-cli` (or `cargo install dioxus-cli --locked`).
+3. Start the app with `dx serve --hotpatch --addr 127.0.0.1`, naming your platform (`--linux`, `--windows` or `--macos`), because `dx` cannot tell on its own that this is a desktop app. The address keeps the dev server on your machine: a patch is native code that runs inside your app.
+
+Each render goes through `subsecond::call`, and `Application::run` connects to the dev server `dx` started, applies every patch it sends to the running process and renders all windows again. Started any other way (plain `cargo run`), nothing connects and nothing changes. Release builds ignore the feature.
+
+Tested with `dx` 0.7.12 on Linux and on Windows (MSVC): successive edits reached the same running process, each patched in about half a second, with the app's state kept. macOS is untested.
+
+Subsecond never unloads a patch, because running code may still point into it, so a long session grows with every save. BUI prints a warning after the 256th patch; restart the app then. ([gpui's community hot reload](https://github.com/Graham-04/gpui-hot-reload) does the same count, and restarts for you.)
+
+Limits, from Subsecond: only the crate that holds `main.rs` is patched (a `main.rs` that imports a `lib.rs` of its own patches poorly); a changed struct layout (adding a field to your view) needs a restart; thread-locals in that crate start over after a patch.
+
 ## Headless rendering and tests
 
 `Application::headless()` runs the same code without a native window (and is

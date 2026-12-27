@@ -25,6 +25,9 @@ taffy = { version = "0.15", default-features = false, features = ["std", "taffy_
 paste = "1"
 foldhash = { version = "0.2", default-features = false }
 smallvec = { version = "1", features = ["union", "const_generics"] }
+# Hot patching a running debug app (`hot-reload`, src/hot.rs); the dev server is `dx serve --hotpatch`
+subsecond = { version = "0.7.10", optional = true }
+dioxus-devtools = { version = "0.7.10", optional = true }
 # UAX #14 line break opportunities (inline layout: `linebreak.rs`)
 unicode-linebreak = "0.1.5"
 # WOFF fonts' zlib tables (`woff.rs`)
@@ -35,6 +38,9 @@ miniz_oxide = "0.8"
 ndk-context = "0.1"
 
 [features]
+# Edit a Rust app and see it in the running window, without a restart: Subsecond patches the app's functions
+# from `dx serve --hotpatch` (docs/rust.md "Hot reload"). Debug builds only; release builds ignore it.
+hot-reload = ["dep:subsecond", "dep:dioxus-devtools"]
 # Draw text with Windows' native GDI engine (system fonts) instead of the
 # default portable engine (embedded Inter, like Blender; Slug on the GPU).
 gdi-text = ["blenderui-sys/gdi-text"]

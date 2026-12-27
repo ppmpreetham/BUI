@@ -319,6 +319,7 @@ Bigger pieces for the Rust binding, each its own crate in `addons/` with its own
 - **The desktop shell**: tray icons with menus, notifications, a progress on the taskbar button (or the Dock icon) and the system's recent documents, from every language ([Desktop shell](https://bui.preetham.top/docs/concepts/desktop-shell/)).
 - **Screen readers** on Windows: the widgets and the HTML page reach UI Automation through [AccessKit](https://accesskit.dev) (the `bui-a11y` crate in `platform/a11y/`), built only once a reader asks. macOS and Linux are next.
 - **Headless mode** for tests and screenshots, with a virtual clock that steps animations exactly.
+- **Hot reload for Rust** (experimental): edit a view, save, and the running window draws the new code with its state intact, through [Subsecond](https://crates.io/crates/subsecond) and `dx serve --hotpatch` (the `hot-reload` feature).
 - On Linux, libX11 and libGL are loaded at run time, so BUI imports on servers without them.
 
 ## 6. A gallery

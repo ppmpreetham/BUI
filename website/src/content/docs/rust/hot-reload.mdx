@@ -1,0 +1,58 @@
+---
+title: Hot reload
+description: Edit a Rust view, save, and the open window draws the new code without restarting, with its state kept. Experimental, through Subsecond and dx serve.
+section: Rust
+order: 82
+languages: ["rust"]
+sources: ["docs/rust.md", "bindings/rust/blenderui/src/hot.rs", "bindings/rust/blenderui/src/window.rs", "bindings/rust/blenderui/Cargo.toml"]
+---
+
+Restarting the app after every edit throws away what you were looking at: the open panel, the scroll position, the text you typed. **Hot reload** keeps the window open instead. You save, and the next frame draws the new code, with the state of your hooks and signals still there.
+
+It's **experimental**. BUI doesn't do the patching itself: it uses [Subsecond](https://crates.io/crates/subsecond), the hot-patching engine from the Dioxus project, and applies the patches that engine builds.
+
+## Turn it on
+
+1. Add the `hot-reload` feature to `blenderui`:
+
+   ```toml title="Cargo.toml"
+   [dependencies]
+   blenderui = { version = "0.6", features = ["hot-reload"] }
+   ```
+
+2. Install the Dioxus CLI, version 0.7 or newer. It builds the patches:
+
+   ```sh
+   cargo install dioxus-cli --locked
+   ```
+
+3. Start the app with `dx serve --hotpatch --addr 127.0.0.1`, and name your platform: `--linux`, `--windows` or `--macos`. `dx` cannot tell on its own that this is a desktop app.
+
+The address keeps the dev server on your machine: a patch is native code that runs inside your app.
+
+Edit a `render` function or an `rsx!` block, save, and the window updates.
+
+## Where it works
+
+It works on **Linux** and on **Windows** (MSVC). With `dx` 0.7.12, successive edits reached the same running process, each patched in about half a second, and the app's state (a counter's value) carried over.
+
+**macOS** is untested.
+
+## What BUI does
+
+Every render of a view goes through `subsecond::call`, so a patch changes what the next render runs. When `dx` starts the app, `Application::run` connects to its dev server. Each patch it sends is applied on the UI thread, and then every window renders again.
+
+If you start the app any other way, such as plain `cargo run`, nothing connects and nothing changes. A release build ignores the feature.
+
+## Memory
+
+Subsecond never unloads a patch, because running code may still point into it, so a long session grows with every save. BUI prints a warning after the 256th patch, and that is the time to restart the app.
+
+## Limits
+
+These come from Subsecond, not from BUI:
+
+- Only the crate that holds `main.rs` is patched. A `main.rs` that imports a `lib.rs` from the same package patches poorly.
+- A changed struct layout needs a restart. Adding a field to your view struct is the usual case.
+- Thread-locals in the patched crate start over after a patch.
+- It works in debug builds only.
