@@ -7,7 +7,7 @@ languages: ["rust"]
 sources: ["docs/rust.md", "bindings/rust/blenderui/src/style.rs", "bindings/rust/blenderui/src/styled.rs", "bindings/rust/blenderui/src/color.rs", "bindings/rust/blenderui/src/lib.rs", "bindings/rust/blenderui-macros/src/lib.rs", "bindings/rust/blenderui-macros/src/rsx.rs", "bindings/rust/blenderui-tailwind/src/lib.rs", "bindings/rust/blenderui/tests/suite/modern_css.rs", "bindings/rust/blenderui/tests/suite/rsx.rs", "bindings/rust/blenderui/tests/suite/parity.rs", "CHANGELOG.md"]
 ---
 
-Whatever way you like to style, it works here. Chain typed methods, write a CSS block, drop in a `<style>` sheet, or reach for Tailwind classes. **They all feed one cascade, the same way a browser's does**, so you can mix them without surprises. And when you make a typo, the compiler usually catches it before you run anything.
+You can style in whichever way you like: chain typed methods, write a CSS block, add a `<style>` sheet, or use Tailwind classes. **They all feed one cascade, the way a browser's does**, so mixing them is safe. If you make a typo, the compiler usually catches it before you run anything.
 
 ## Four ways to style, one cascade
 
@@ -141,7 +141,7 @@ div().style("width: calc(100% - 2 * var(--gap)); background: color-mix(in oklch,
 
 ## Tailwind CSS v4
 
-Class names work as Tailwind v4 utilities out of the box. There's no build step and no config file: each class compiles to CSS the first time it's used, like Tailwind's JIT engine, with the v4 default theme, and utilities sort the way Tailwind sorts them.
+Class names work as Tailwind v4 utilities with no setup. There's no build step and no config file. Each class compiles to CSS the first time it's used, like Tailwind's JIT engine, using the v4 default theme, and utilities sort the way Tailwind sorts them.
 
 ```rust
 div().class("grid grid-cols-3 gap-4 md:grid-cols-6 hover:bg-sky-500/50")
@@ -229,7 +229,7 @@ The first row counts every name the engine knows, including aliases such as `-we
 | Paged media, regions, rhythm and others | ~25 |
 | Everything else | ~100 |
 
-The everyday screen CSS is much further along: Flexbox 12/12, Grid 23/23 and CSS 2.1 90/90.
+The CSS people use every day on screen is much further along: Flexbox 12/12, Grid 23/23 and CSS 2.1 90/90.
 
 ### What renders
 
@@ -250,7 +250,7 @@ Every property in this list changes layout or drawing (`style.rs`'s handler tabl
 
 ### What parses, but has no effect yet
 
-These 135 are accepted and ignored for now, so stylesheets written for browsers still load:
+BUI accepts these 135 and ignores them for now, so stylesheets written for browsers still load:
 
 - **Fonts:** OpenType features and synthesis: `font-feature-settings`, `font-variant-numeric`, `font-variant-ligatures` and the other `font-variant-*`, `font-kerning`, `font-stretch`, `font-variation-settings`, `font-synthesis*` …
 - **Multi-column:** `columns`, `column-count`, `column-width`, `column-rule*`, `column-span`, `column-fill`.

@@ -8,9 +8,9 @@ languages: ["c", "imgui"]
 sources: ["docs/imgui.md", "bindings/imgui/c/cimgui.h", "bindings/imgui/c/cimgui_impl_bui.h", "bindings/imgui/CMakeLists.txt", "bindings/imgui/gen/coverage.json", "examples/imgui_demo_c.c"]
 ---
 
-C has no namespaces, no overloads and no default arguments, and Dear ImGui uses all three. **`cimgui.h` gives you every one of ImGui's 399 functions anyway**, plus every struct with its real C++ layout, so `io->DisplaySize` and `style->Colors[ImGuiCol_Text]` work just as they do in C++.
+C has no namespaces, no overloads and no default arguments, and Dear ImGui uses all three. **`cimgui.h` still gives you all 399 of ImGui's functions**, along with every struct in its real C++ layout, so `io->DisplaySize` and `style->Colors[ImGuiCol_Text]` work just as they do in C++.
 
-It follows the conventions of cimgui and dear_bindings, so if you've used either, you already know the names. It's generated from `imgui.h`, which is why nothing is missing.
+The names follow the conventions of cimgui and dear_bindings, so if you've used either you already know them. The header is generated from `imgui.h`, which is why nothing is missing.
 
 ## Hello from C
 
@@ -47,7 +47,7 @@ add_executable(myapp main.c)
 target_link_libraries(myapp PRIVATE bui::cimgui)
 ```
 
-The backend calls `ImGui_NewFrame()`, your `frame(user)` and `ImGui_Render()` itself, and Blender's style and font are on by default. BUI's own C demo is the `bui_imgui_demo_c` target (`examples/imgui_demo_c.c`).
+The backend calls `ImGui_NewFrame()`, your `frame(user)` and `ImGui_Render()` for you, and Blender's style and font are on by default. BUI's own C demo is the `bui_imgui_demo_c` target (`examples/imgui_demo_c.c`).
 
 <Figure
   shot="imgui-cpp-blender"
@@ -57,7 +57,7 @@ The backend calls `ImGui_NewFrame()`, your `frame(user)` and `ImGui_Render()` it
 
 ## How the names work
 
-Six rules turn any C++ call into its C spelling:
+Six rules turn any C++ call into its C spelling.
 
 | C++ | C | Rule |
 | --- | --- | --- |
@@ -74,7 +74,7 @@ A few more details:
 - **Every struct has its C++ layout,** checked by `static_assert`s when BUI builds. Vectors are spelled out: `ImVector_ImDrawCmd` has `Size`, `Capacity` and `Data`.
 - **Vectors in literals:** `(ImVec2){ 20, 20 }` works anywhere an `ImVec2` goes.
 
-Here's a draw-list snippet from the C demo, to show the rules together:
+This draw-list snippet from the C demo shows the rules working together.
 
 ```c
 ImDrawList* dl = ImGui_GetWindowDrawList();
@@ -113,7 +113,7 @@ The fields are `BlenderStyle`, `BlenderFont`, `FontSize`, `FollowScale` and `Set
 
 ## Headless rendering and tests
 
-The C backend can run ImGui without a window: frames render into an off-screen raster, and you feed input the way a window would. It's how BUI tests its own bindings.
+The C backend can run ImGui without a window. Frames render into an off-screen raster, and you feed in input the way a window would. BUI tests its own bindings this way.
 
 ```c title="test_ui.c"
 cImGui_ImplBUI_App* app = cImGui_ImplBUI_CreateHeadlessApp(800, 600, frame, &state, NULL);
@@ -128,7 +128,7 @@ cImGui_ImplBUI_DestroyApp(app);
 - **Input:** `MouseMove`, `MouseDown`, `MouseUp` (button 0 left, 1 right, 2 middle), `Click`, `Scroll`, `KeyDown`, `KeyUp`, `Key` and `TypeText`. Key names are X11 keysyms (`"Return"`, `"BackSpace"`, `"Left"`, `"a"`). Modifiers are `BK_SHIFT` 1, `BK_CTRL` 2 and `BK_ALT` 4.
 - **Output:** `cImGui_ImplBUI_Pixels(app, &w, &h)` returns the last frame as `0xAARRGGBB` values, row by row. `SavePNG` writes it to a file.
 
-The C demo uses exactly this for `bui_imgui_demo_c --screenshot out.png`.
+The C demo uses this same path for `bui_imgui_demo_c --screenshot out.png`.
 
 ## Next steps
 

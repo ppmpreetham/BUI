@@ -17,21 +17,21 @@ sources:
   ]
 ---
 
-Short, honest answers to the questions people ask most. If yours isn't here, [open an issue](https://github.com/ppmpreetham/BUI/issues): if one person asks, others are wondering too.
+Short answers to the questions people ask most. If yours isn't here, [open an issue](https://github.com/ppmpreetham/BUI/issues). Someone else is probably wondering the same thing.
 
 ## Do I need Blender installed?
 
-**No.** BUI contains the parts of Blender's UI code it needs and builds on its own. You don't need Blender installed, and you don't need to know Blender to use BUI. If you do know it, everything will feel familiar.
+**No.** BUI carries the parts of Blender's UI code it needs and builds on its own. You don't need Blender installed, and you don't need to know Blender to use BUI. If you do know it, the widgets will look familiar.
 
 ## Is it really my unchanged tkinter app?
 
 **Yes.** Run it with `blenderui-tk app.py`, and `import tkinter` returns BUI's implementation, which covers every public tkinter and ttk name (7,846 of 7,846). Nine real programs are tested to behave identically on the standard library and on BUI.
 
-There are a few differences. Mainly, options that only change Tk's appearance (`relief`, `borderwidth`, `ttk.Style` …) are accepted but don't change the look, which always comes from Blender's theme. [tkinter compatibility](../../python/tkinter/) lists them.
+There are a few differences. The main one: options that only change Tk's appearance (`relief`, `borderwidth`, `ttk.Style` …) are accepted but don't change the look, which always comes from Blender's theme. [tkinter compatibility](../../python/tkinter/) lists them.
 
 ## Is it a web browser in Rust?
 
-**No.** There's no browser engine, no webview and no network. BUI takes HTML elements and CSS as a _UI language_: they're laid out with [taffy](https://github.com/DioxusLabs/taffy) and drawn by BUI's own engine, with Blender's widgets where you ask for them, in a native window.
+**No.** There's no browser engine, no webview and no network. BUI treats HTML elements and CSS as a _UI language_. They're laid out with [taffy](https://github.com/DioxusLabs/taffy) and drawn by BUI's own engine, with Blender's widgets where you ask for them, in a native window.
 
 JavaScript is optional, too: the Rust crate needs none, and the JavaScript packages drive the same engine.
 
@@ -45,7 +45,7 @@ JavaScript is optional, too: the Rust crate needs none, and the JavaScript packa
 - **Electrobun** runs on Bun and renders in the system's webview. It's small to download, but the UI is still a browser page.
 - **GPUIX**, like BUI, renders React natively: React drives Zed's GPUI.
 
-BUI also renders natively, with Blender's widgets, a much larger part of CSS, Tailwind, and hooks backed by signals. `bui build` makes a 6.3 to 6.9 MB executable that reaches its first frame in about 70 ms. (Measured on a Ryzen 7 5800U laptop; see [Benchmarks](../../performance/benchmarks/).)
+BUI also renders natively. On top of that it has Blender's widgets, a much larger part of CSS, Tailwind, and hooks backed by signals. `bui build` makes a 6.3 to 6.9 MB executable that reaches its first frame in about 70 ms. (Measured on a Ryzen 7 5800U laptop; see [Benchmarks](../../performance/benchmarks/).)
 
 ## Do the Rust macros cost performance?
 
@@ -53,7 +53,7 @@ BUI also renders natively, with Blender's widgets, a much larger part of CSS, Ta
 
 ## Is it fast?
 
-Yes, in the ways people notice. An idle window uses no CPU, because BUI redraws only what changes and otherwise sleeps. A Rust app shows its first frame in about 38 ms. A hover redraws one widget, in about 0.05 ms on the components demo. The [Benchmarks](../../performance/benchmarks/) page has the numbers and how they were measured.
+Yes, in the ways you'd notice. An idle window uses no CPU, because BUI redraws only what changes and otherwise sleeps. A Rust app shows its first frame in about 38 ms. A hover redraws one widget, in about 0.05 ms on the components demo. The [Benchmarks](../../performance/benchmarks/) page has the numbers and how they were measured.
 
 ## Which platforms does it run on?
 
@@ -75,7 +75,7 @@ BUI is young: its version is still 0.x. Much of it is complete and tested (the C
 
 All of the code was written by LLM coding agents. None was typed by hand. A human directs the work, sets the rules the agents follow (`AGENTS.md` in the repository) and reviews the results.
 
-Instead of asking an agent to write a UI toolkit from scratch, we started from Blender's own UI sources and asked it to remove everything that isn't UI logic. Agents are much more reliable at removing than at generating, and what stays is Blender's code. We call it Vibe-Pruning.
+We didn't ask an agent to write a UI toolkit from scratch. We started from Blender's own UI sources and asked it to remove everything that isn't UI logic. Agents are much more reliable at removing than at generating, and what's left is Blender's code. We call this Vibe-Pruning.
 
 ## Why GPL?
 
@@ -95,7 +95,7 @@ On Windows, yes: BUI exposes its widgets and HTML elements to screen readers thr
 
 ## Can I use BUI in a commercial app?
 
-The GPL allows commercial use. What it asks is that when you distribute a program that includes BUI, you distribute it under the GPL too, with its source code available. If that doesn't fit your project, talk to a lawyer before you ship. (This is a summary, not legal advice.) [License and credits](../license-and-credits/) has the details.
+The GPL allows commercial use. The condition is that when you distribute a program that includes BUI, you distribute it under the GPL too, with its source code available. If that doesn't fit your project, talk to a lawyer before you ship. (This is a summary, not legal advice.) [License and credits](../license-and-credits/) has the details.
 
 ## Next steps
 

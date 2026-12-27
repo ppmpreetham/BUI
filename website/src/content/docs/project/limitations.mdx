@@ -6,7 +6,7 @@ order: 15
 sources: ["README.md", "docs/macos-testing.md", "docs/getting-started.md", "ARCHITECTURE.md", "gpu/intern/gpu_d3d11.c", "gpu/intern/gpu_gl.c", "website/src/components/landing/FeelPanel.astro"]
 ---
 
-Read this page before you pick BUI for something you will ship. Everything here is true today; the [roadmap](../roadmap/) says what is planned.
+Read this before you pick BUI for something you'll ship. All of it is true today. The [roadmap](../roadmap/) covers what's planned.
 
 ## Accessibility
 
@@ -25,7 +25,7 @@ More in [Text and fonts](../../concepts/text-and-fonts/).
 
 ## It doesn't look native
 
-BUI looks like Blender. It has Blender's Dark and Light themes (other Blender theme files can't be loaded yet), and it doesn't follow your operating system's theme, accent color or fonts. If your users expect platform-native widgets, use the platform's toolkit.
+BUI looks like Blender. It has Blender's Dark and Light themes (other Blender theme files can't be loaded yet) and ignores your operating system's theme, accent color and fonts. If your users expect platform-native widgets, use the platform's own toolkit.
 
 ## Rendering
 
@@ -46,11 +46,11 @@ BUI keeps a tree of nodes, like Blender's own UI, and redraws only what changed.
 
 ## Where the numbers come from
 
-Every performance number on this site was measured on **one Windows 11 laptop** (Ryzen 7 5800U). Linux and macOS haven't been measured yet, so treat the comparisons as results for that machine.
+Every performance number on this site comes from **one Windows 11 laptop** (Ryzen 7 5800U). Linux and macOS haven't been measured yet, so read the comparisons as results for that machine.
 
 ## The home page demos are sketches
 
-The interactive panel on the home page is a **JavaScript imitation** that shows the feel of the widgets in a browser, and says so. The real widgets are native. Run a [Python, Rust or JavaScript example](../../start/installation/) to try them. A Rust app can also be built for a browser `<canvas>` ([WebAssembly](../../rust/webassembly/)).
+The interactive panel on the home page is a **JavaScript imitation**. It gives you a feel for the widgets in a browser and labels itself as such. The real widgets are native. Run a [Python, Rust or JavaScript example](../../start/installation/) to try them. A Rust app can also be built for a browser `<canvas>` ([WebAssembly](../../rust/webassembly/)).
 
 ## It's a port, not Blender unchanged
 

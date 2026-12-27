@@ -7,7 +7,7 @@ languages: ["ruby"]
 sources: ["bindings/ruby/lib/bui/builder.rb", "bindings/ruby/lib/bui/node.rb", "bindings/ruby/lib/bui.rb", "bindings/ruby/examples/counter.rb", "bindings/ruby/examples/todos.rb", "bindings/ruby/test/test_builder.rb", "kit/intern/kit_core.c"]
 ---
 
-**`BUI::Builder` turns nested Ruby blocks into a tree of Blender widgets.** A container's block builds its children; a widget's block is its handler. Each call returns the `BUI::Node` it made, so a handler can change another widget later.
+**`BUI::Builder` turns nested Ruby blocks into a tree of Blender widgets.** In a container, the block builds the children. In a widget, the block is the handler. Every call returns the `BUI::Node` it made, so a handler can change some other widget later.
 
 ```ruby title="counter.rb"
 require "bui"
@@ -26,13 +26,13 @@ BUI.app do
 end
 ```
 
-`window`'s block builds into the window's root, a column. `BUI::Builder.new(node).build { ... }` builds into any node you have.
+The block of `window` builds into the window's root, which is a column. To build into a node you already have, use `BUI::Builder.new(node).build { ... }`.
 
 ## Containers
 
-`column`, `row`, `box`, `grid`, `scroll` and `frame` take their children in a block. `panel(title, open: true)` is a Blender panel, with its header and open and close animation. `node(type)` makes any other node type, children and all.
+`column`, `row`, `box`, `grid`, `scroll` and `frame` take their children in a block. `panel(title, open: true)` gives you a Blender panel, with its header and its open and close animation. For any other node type, `node(type)` makes it along with its children.
 
-The children of a `frame` are placed with Tk's layout managers:
+Inside a `frame`, children are placed with Tk's layout managers:
 
 ```ruby
 frame do
@@ -55,15 +55,15 @@ end
 | `menu_button(text, items)` | `"menubutton"` | (each item's `action:` runs) |
 | `progress(value)`, `separator`, `image(path)`, `canvas`, `tree` | | |
 
-Return in a text field is `node.on_submit { ... }`. Menu items are Hashes: `{ text: "Open", shortcut: "Ctrl O", action: -> { open } }`, with `nil` for a separator and `items:` for a submenu.
+For Return in a text field, use `node.on_submit { ... }`. Menu items are Hashes: `{ text: "Open", shortcut: "Ctrl O", action: -> { open } }`, with `nil` for a separator and `items:` for a submenu.
 
 ## Options are properties
 
-Keyword options are the kit's properties by name, so anything a node has is one keyword away: `padding:`, `spacing:`, `enabled: false`, `description:` (the tooltip), `weight: 0` (keep the natural width instead of sharing the row), `bold: true`, `text_align: "center"`. A key the node doesn't have raises `ArgumentError`, and the half-made widget is freed.
+Keyword options are the kit's properties, under the same names, so whatever a node has you can set with a keyword. Examples are `padding:`, `spacing:`, `enabled: false`, `description:` (the tooltip), `weight: 0` (keep the natural width instead of sharing the row), `bold: true` and `text_align: "center"`. If the node doesn't have the key, you get an `ArgumentError`, and the half-made widget is freed.
 
 ## Self inside the blocks
 
-A block without arguments runs with the builder as `self`, which is what lets you write `button` instead of `ui.button`. Your own methods and instance variables aren't reachable from there. When you need them, take the builder as an argument and `self` stays yours:
+A block without arguments runs with the builder as `self`. That's why you can write `button` instead of `ui.button`, but it also means your own methods and instance variables aren't reachable inside. If you need them, take the builder as an argument and `self` stays yours:
 
 ```ruby
 class Counter
@@ -83,7 +83,7 @@ end
 
 ## Changing the tree later
 
-Blocks run once, when the tree is built. After that you change nodes directly: set `text`, `value` or any property, add rows with `<<`, and `free` the ones you don't need. A handler may free its own node, so a "Delete" button can remove the row it sits in:
+Blocks run once, when the tree is built. After that you work on the nodes directly: set `text`, `value` or any other property, add rows with `<<`, and `free` the ones you no longer need. A handler may free its own node, so a "Delete" button can remove the row it sits in:
 
 ```ruby
 row = BUI::Node.new("row")

@@ -8,7 +8,7 @@ languages: ["csharp"]
 sources: ["bindings/csharp/README.md", "bindings/csharp/Directory.Build.props", "bindings/csharp/src/Bui/Bui.csproj", "bindings/csharp/CMakeLists.txt"]
 ---
 
-**Your app needs two parts: the C# assembly (`Bui`) and the native kit.** The native kit is one shared library. .NET loads it by the name `bui_kit`:
+**Your app needs two parts: the C# assembly (`Bui`) and the native kit.** The kit is a single shared library, and .NET loads it by the name `bui_kit`:
 
 | Platform | File |
 |---|---|
@@ -16,7 +16,7 @@ sources: ["bindings/csharp/README.md", "bindings/csharp/Directory.Build.props", 
 | macOS | `libbui_kit.dylib` |
 | Linux | `libbui_kit.so` |
 
-Both procedures below start from the same native build. Do it in the BUI checkout:
+Both routes below start from the same native build. Run it in the BUI checkout:
 
 ```sh
 cmake -S . -B build -DBUI_BUILD_CSHARP_BINDINGS=ON
@@ -27,7 +27,7 @@ The library is in `build/bindings/csharp/`.
 
 ## Reference the project
 
-Use this while you change BUI itself: a change to the C# code is in your app at the next build, and the debugger steps into the binding.
+Pick this if you're changing BUI itself. Edits to the C# code show up in your app at the next build, and the debugger can step into the binding.
 
 Add a project reference to your app's `.csproj`:
 
@@ -37,28 +37,28 @@ Add a project reference to your app's `.csproj`:
 </ItemGroup>
 ```
 
-In Rider or Visual Studio, you can also add the project to your solution (**Add → Existing Project**), then add the reference in the app's dependencies.
+In Rider or Visual Studio you can instead add the project to your solution (**Add → Existing Project**) and then add the reference in the app's dependencies.
 
-At each build, `Bui.csproj` copies the native library from `build/bindings/csharp` into your app's output folder. If you built the kit in a different folder, `BuiNativeDir` has to reach `Bui.csproj` itself: a property in your app's `.csproj` doesn't, because MSBuild only passes global properties on to a referenced project. Either give it on the command line:
+On every build, `Bui.csproj` copies the native library from `build/bindings/csharp` into your app's output folder. If you built the kit somewhere else, `BuiNativeDir` has to reach `Bui.csproj` itself. A property in your app's `.csproj` won't get there, because MSBuild only passes global properties on to a referenced project. You can set it on the command line:
 
 ```sh
 dotnet build -p:BuiNativeDir=/absolute/path/to/your-build/bindings/csharp
 ```
 
-or put it on the project reference, so Rider and Visual Studio use it too:
+or on the project reference, which Rider and Visual Studio will pick up as well:
 
 ```xml
 <ProjectReference Include="path/to/BUI/bindings/csharp/src/Bui/Bui.csproj"
                   AdditionalProperties="BuiNativeDir=/absolute/path/to/your-build/bindings/csharp" />
 ```
 
-After a change to the C code, build `bui_kit_shared` again. The next build of your app copies the new library.
+When the C code changes, build `bui_kit_shared` again. Your app's next build copies the new library.
 
 ## Install a local package
 
-Use this to give an app a fixed build of BUI, the same as the package from a release.
+Pick this to give an app a fixed build of BUI, the way a released package would.
 
-Put each native library in a folder with the name of its platform (`linux-x64`, `osx-arm64`, `osx-x64` or `win-x64`). Then make the package:
+Put each native library in a folder named after its platform (`linux-x64`, `osx-arm64`, `osx-x64` or `win-x64`), then pack:
 
 ```sh
 mkdir -p natives/linux-x64
@@ -66,7 +66,7 @@ cp build/bindings/csharp/libbui_kit.so natives/linux-x64/
 dotnet pack bindings/csharp/src/Bui -c Release -p:BuiNatives=$PWD/natives -o feed
 ```
 
-The `feed` folder now holds `BlenderUI`. A package can hold libraries for more than one platform: put each one in its folder before you pack.
+The `feed` folder now holds `BlenderUI`. One package can carry libraries for several platforms; put each in its own folder before you pack.
 
 Add `feed` as a package source:
 
@@ -82,13 +82,13 @@ Add `feed` as a package source:
   </configuration>
   ```
 
-Then install `BlenderUI` from that source, or run `dotnet add package BlenderUI`. At build, .NET copies the library for your platform into the output folder.
+Then install `BlenderUI` from that source, or run `dotnet add package BlenderUI`. When you build, .NET copies the library for your platform into the output folder.
 
-NuGet keeps each version of a package in its cache. If you pack again with the same version, remove the old copy before you restore: delete `~/.nuget/packages/blenderui`.
+NuGet caches every version of a package it has seen. If you pack again under the same version, delete `~/.nuget/packages/blenderui` before you restore, or you'll get the old copy.
 
 ## Your app
 
-The app's project file. The packages target `net8.0`, so use `net8.0` or later:
+Here's the project file. The packages target `net8.0`, so your app should use `net8.0` or later:
 
 ```xml
 <Project Sdk="Microsoft.NET.Sdk">
@@ -99,7 +99,7 @@ The app's project file. The packages target `net8.0`, so use `net8.0` or later:
 </Project>
 ```
 
-A window, in `Program.cs`:
+And a window, in `Program.cs`:
 
 ```csharp
 using Bui;
@@ -117,5 +117,5 @@ Window.Run();
 
 ## If the app does not start
 
-- **`DllNotFoundException: bui_kit`:** the native library is not in the output folder (for example `bin/Debug/net8.0/`). Make sure that you built `bui_kit_shared`, and that `BuiNativeDir` or `natives/<platform>/` points to it.
-- **`BadImageFormatException`:** the app and the library are not for the same processor. The library is 64-bit: do not run the app as 32-bit (`x86`, or **Prefer 32-bit** in Visual Studio). On Apple silicon, use an `osx-arm64` library.
+- **`DllNotFoundException: bui_kit`:** the native library isn't in the output folder (for example `bin/Debug/net8.0/`). Check that you built `bui_kit_shared`, and that `BuiNativeDir` or `natives/<platform>/` points at it.
+- **`BadImageFormatException`:** the app and the library target different processors. The library is 64-bit, so don't run the app as 32-bit (`x86`, or **Prefer 32-bit** in Visual Studio). On Apple silicon, use an `osx-arm64` library.

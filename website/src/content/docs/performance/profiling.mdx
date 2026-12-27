@@ -8,9 +8,9 @@ languages: ["python", "rust", "javascript"]
 sources: ["README.md", "docs/javascript.md", "bindings/rust/blenderui/src/prof.rs", "bindings/rust/blenderui/src/window.rs", "bindings/rust/blenderui/src/layout.rs", "kit/intern/kit_window_win32.c", "kit/intern/kit_frame.c", "bindings/rust/bench/README.md", "CHANGELOG.md", "bindings/python/tests/test_components.py"]
 ---
 
-Most BUI apps never need tuning: an idle window costs nothing, and a typical frame takes well under a millisecond. When an app does feel slow, it's usually one of a handful of causes, and BUI can tell you which.
+Most BUI apps never need tuning. An idle window costs nothing, and a typical frame takes well under a millisecond. When an app does feel slow, the cause is usually one of a handful, and BUI can tell you which.
 
-This page shows how to measure, how to read the numbers, and what to change.
+This page covers how to measure, how to read the numbers and what to change.
 
 ## Measure with BUI_PROFILE
 
@@ -22,11 +22,11 @@ BUI_PROFILE=1 cargo run --release
 BUI_PROFILE=1 node app.js
 ```
 
-Any value turns it on, even `0`; unset it to turn it off. When it's off, it costs one check per phase.
+Any value turns it on, even `0`. Unset the variable to turn it off. While it's off, it costs one check per phase.
 
-**One slow frame hides in an average.** In Rust, `BUI_PROFILE=each` prints every frame on its own line, with its total, so a resize, a first open or a hitch shows as the frame it is.
+**An average hides one slow frame.** In Rust, `BUI_PROFILE=each` prints every frame on its own line with its total, so a resize, a first open or a hitch shows up as its own frame.
 
-There are two kinds of output, depending on your app.
+The output comes in two kinds, depending on your app.
 
 ### Rust and JavaScript: per-phase times
 
@@ -36,7 +36,7 @@ Rust apps, and JavaScript apps (which run on the Rust crate), print a line like 
 frame ms: frame interval …  render …  cascade …  build …  boxes …  taffy …  place …  paint …  flush …  widgets+hover …
 ```
 
-Each … is an average in milliseconds. Phases that took no time are left out. In frame order:
+Each … is an average in milliseconds, and phases that took no time are left out. The phases, in frame order:
 
 | Phase | What it times |
 | --- | --- |
@@ -54,60 +54,60 @@ Each … is an average in milliseconds. Phases that took no time are left out. I
 
 ### Windows native window: raster and present
 
-Apps on the native Windows host print the kit's own times too (Python, C and Dear ImGui print only these):
+Apps on the native Windows host also print the kit's own times. Python, C and Dear ImGui apps print only these:
 
 ```text
 kit ms: raster …  present …  (width x height)
 ```
 
-- **raster** is the time the kit spent rendering: any layout, then drawing the dirty regions.
-- **present** is the time to put the changed tiles on screen.
+- **raster** is the time the kit spent rendering, which covers any layout and then drawing the dirty regions.
+- **present** is the time it took to put the changed tiles on screen.
 
 On Linux and macOS, only Rust and JavaScript apps print profile lines.
 
 ## Choose a renderer with numbers
 
-Run the same interaction twice, once per renderer, and compare:
+Run the same interaction twice, once on each renderer, and compare:
 
 ```sh
 BUI_PROFILE=1 BUI_GPU=0 python my_app.py
 BUI_PROFILE=1 BUI_GPU=1 python my_app.py
 ```
 
-Rules of thumb, from the benchmarks:
+Rules of thumb, taken from the benchmarks:
 
-- **Small tool windows:** stay on the CPU. It's lighter on memory, and frames are already tiny.
-- **Large or HiDPI windows, or lots of animation:** try the GPU. The software raster's cost grows with the number of pixels; the GPU's barely does. At 3,000 animated cells, the GPU cut blenderui's CPU per frame from 22.0 to 11.6 ms.
+- **Small tool windows:** stay on the CPU. It's lighter on memory, and the frames are already tiny.
+- **Large or HiDPI windows, or lots of animation:** try the GPU. The software raster's cost grows with the number of pixels, and the GPU's barely does. At 3,000 animated cells, the GPU cut blenderui's CPU per frame from 22.0 to 11.6 ms.
 - **Memory-tight machines:** the GPU renderer needs about 10 MB more RAM, plus GPU memory.
 
-[Rendering](../../concepts/rendering/) explains the trade-offs in depth.
+[Rendering](../../concepts/rendering/) covers the trade-offs in more depth.
 
 ## Common slow paths
 
 ### Re-rendering big lists every frame (JavaScript)
 
-In React, a list held in `useState` re-renders every item when it changes. BUI's hooks hold **signals**: pass the signal itself into JSX (`{count}`), and a change updates that one node without re-rendering the component.
+In React, a list held in `useState` re-renders every item when it changes. BUI's hooks hold **signals**. Pass the signal itself into JSX (`{count}`) and a change updates that one node without re-rendering the component.
 
-At 3,000 cells with one changing per frame, React with signals costs about what the plain API does, while re-rendering costs more. On QuickJS, which has no JIT, re-rendering drops to 20 FPS (19.7 measured), against 58.7 with signals.
+At 3,000 cells with one changing per frame, React with signals costs about what the plain API does, and re-rendering costs more. On QuickJS, which has no JIT, re-rendering drops to 20 FPS (19.7 measured), against 58.7 with signals.
 
 - **Keep big lists on signals.**
 - **Or build with `--bun`** if you must re-render: Bun's JIT keeps it at 55.8 FPS.
 
 ### Measuring React's development build
 
-React's development build is much heavier: re-rendering 3,000 cells took about 184 MB. Always measure with `NODE_ENV=production`, which is what your users run.
+React's development build is much heavier. Re-rendering 3,000 cells took about 184 MB. Always measure with `NODE_ENV=production`, because that's what your users run.
 
 ### Layout changes instead of value changes
 
-Setting a widget's value redraws that widget. Adding, removing or resizing widgets runs a layout pass and redraws the whole window. Both are fast, but if something changes every frame, make it a value, not a structure.
+Setting a widget's value redraws that widget. Adding, removing or resizing widgets runs a layout pass and redraws the whole window. Both are fast, but if something changes every frame, make it a value and not a structure.
 
 ### Polling from your code
 
-A timer that sets the same value every few milliseconds keeps the event loop awake, even when nothing changes on screen. Prefer callbacks, `on_change`, and signals.
+A timer that sets the same value every few milliseconds keeps the event loop awake, even when nothing changes on screen. Use callbacks, `on_change` and signals instead.
 
 ### Big canvases on one thread
 
-On Windows, canvases with 64 or more items draw in parallel bands, using as few threads as meet the frame deadline (up to 8). If you suspect threading, compare with `BUI_RASTER_THREADS=1`: the pixels are identical either way, only the time changes. On Linux and macOS the canvas draws on one thread.
+On Windows, canvases with 64 or more items draw in parallel bands, using as few threads as meet the frame deadline (up to 8). If you suspect threading, compare with `BUI_RASTER_THREADS=1`. The pixels are identical either way, and only the time changes. On Linux and macOS the canvas draws on one thread.
 
 ### Debug builds
 
@@ -115,7 +115,7 @@ C and Rust debug builds are far slower than release builds. Profile with `--rele
 
 ## Headless checks in tests
 
-You can put a frame budget in your tests, so a slowdown fails the build. BUI's own Python suite does this: it renders the full components demo headlessly and requires full frames to fit a 120 Hz budget (under 8.3 ms). [Headless testing](../../python/headless-testing/) shows how.
+You can put a frame budget in your tests, so a slowdown fails the build. BUI's own Python suite does this. It renders the full components demo headlessly and requires full frames to fit a 120 Hz budget (under 8.3 ms). [Headless testing](../../python/headless-testing/) shows how.
 
 <Callout type="tip" title="Contributing a speed-up?">
 Run the benchmark in `bindings/rust/bench/` before and after, and include both numbers in your pull request. [Run the benchmarks](../run-benchmarks/) has the commands.

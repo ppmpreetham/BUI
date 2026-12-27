@@ -7,7 +7,7 @@ languages: ["c", "cpp", "imgui"]
 sources: ["CMakeLists.txt", "features.json", "features.cmake", "kit/CMakeLists.txt", "gpu/CMakeLists.txt", "ui/CMakeLists.txt", "bindings/imgui/CMakeLists.txt", "bindings/python/CMakeLists.txt", "backends/qt/CMakeLists.txt", "examples/CMakeLists.txt", "docs/getting-started.md", "pyproject.toml", "bindings/rust/blenderui-sys/build.rs"]
 ---
 
-When you build BUI from source, a handful of CMake options decide what gets built and how text is drawn. The defaults suit almost everyone, so you only need this page when you want something specific: C only, Windows' own fonts, or Dear ImGui with Blender's widgets.
+When you build BUI from source, a handful of CMake options decide what gets built and how text is drawn. The defaults suit most people. You'll only need this page for something specific, such as a C-only build, Windows' own fonts, or Dear ImGui with Blender's widgets.
 
 Pass options with `-D` when you configure:
 
@@ -78,7 +78,7 @@ The C code is built as C11 and the C++ code as C++20. MSVC builds get `/W3 /utf-
 
 ## Found automatically
 
-These aren't options, but they change what you get:
+These aren't options, but they change what you get.
 
 | What | Effect |
 | --- | --- |

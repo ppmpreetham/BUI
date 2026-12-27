@@ -7,7 +7,7 @@ languages: ["rust"]
 sources: ["docs/rust.md", "bindings/rust/blenderui/src/window.rs", "bindings/rust/blenderui/tests/suite/headless.rs", "bindings/rust/blenderui/tests/suite/animation.rs", "bindings/rust/blenderui/tests/suite/rsx.rs", "bindings/rust/blenderui/tests/suite/hooks.rs", "bindings/rust/blenderui/tests/suite/parity.rs", "bindings/rust/blenderui/tests/suite/touch.rs", "bindings/rust/blenderui/tests/wpt/main.rs", "bindings/rust/blenderui/examples/hello.rs"]
 ---
 
-The best UI bug is the one your test catches before anyone sees it. **BUI can run your whole app off-screen**: same code, same layout, same pixels, no window. Your tests click buttons, type text, scroll lists and check the result, in plain `cargo test`, on CI machines with no display.
+It's better when a test catches a UI bug before anyone sees it. **BUI can run your whole app off-screen**, with the same code, layout and pixels but no window. Your tests can click buttons, type text and scroll lists, then check the result, all in plain `cargo test` and on CI machines with no display.
 
 ## Your first UI test
 
@@ -173,11 +173,11 @@ To test resizing, `cx.resize_window(win.id, size(px(800.0), px(600.0)))` resizes
 
 ## One app at a time
 
-The C kit has global state, so **one `Application` runs at a time per process**. `run` takes a lock, so tests that run in parallel simply queue up; you don't need `--test-threads=1`.
+The C kit has global state, so **one `Application` runs at a time per process**. `run` takes a lock, so tests that run in parallel queue up, and you don't need `--test-threads=1`.
 
 ## The repository's own tests
 
-BUI's Rust tests are a good library of working examples. From `bindings/rust`:
+BUI's own Rust tests double as a collection of working examples. From `bindings/rust`:
 
 ```sh
 cargo test                                  # everything

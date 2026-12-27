@@ -8,9 +8,9 @@ languages: ["rust", "c", "javascript"]
 sources: ["CHANGELOG.md", "gpu/include/GPU_raster.h", "gpu/intern/gpu_raster.c", "gpu/intern/gpu_device.c", "gpu/intern/gpu_d3d11.c", "gpu/intern/gpu_d3d12.c", "gpu/intern/gpu_dx.c", "gpu/intern/gpu_gl.c", "bindings/rust/blenderui/src/window.rs", "bindings/node/cli.js", "bindings/node/windows.js"]
 ---
 
-[CPU and GPU rendering](../rendering/) says when to use the GPU. This page is about **which GPU, and which graphics API**, once you have turned it on. It matters most on Windows, where BUI can draw through Direct3D 11 or Direct3D 12 and a laptop often has two graphics cards.
+[CPU and GPU rendering](../rendering/) says when to use the GPU. This page covers **which GPU and which graphics API** to use once it's on. It matters most on Windows, where BUI can draw through Direct3D 11 or Direct3D 12 and a laptop often has two graphics cards.
 
-Everything here changes how the frame is *produced*, never what it looks like: all of the renderers draw the same pixels.
+Everything here changes how the frame is *produced*. None of it changes how the frame looks, because all the renderers draw the same pixels.
 
 ## The short version
 
@@ -27,14 +27,14 @@ Every row works for every language, because they are environment variables read 
 
 ## Direct3D 11 or 12 (Windows)
 
-**Direct3D 11 is the default**, and for most apps it is the right one: it costs the least CPU per frame. **Direct3D 12 is opt-in.**
+**Direct3D 11 is the default**, and for most apps it's the right choice because it costs the least CPU per frame. **Direct3D 12 is opt-in.**
 
 Both backends share one core (`gpu/intern/gpu_device.c`) and fill the same table of 15 device operations, and the frames they draw are byte-identical. Direct3D 12 costs about 0.4 to 1 ms more CPU per presented frame on the development machine, so choose it when:
 
 - your app embeds BUI next to other Direct3D 12 code, or
 - you profile it with a tool that wants Direct3D 12, such as NVIDIA Nsight's GPU Trace.
 
-A device that can't start on Direct3D 12 starts on Direct3D 11, so asking for it is safe on older machines. On Linux there is only OpenGL 3.3 and the choice is ignored.
+A device that can't start on Direct3D 12 starts on Direct3D 11, so asking for it on an older machine is safe. On Linux there is only OpenGL 3.3 and the choice is ignored.
 
 The order BUI follows, first match wins:
 
@@ -87,9 +87,9 @@ Under the hood the program carries a fixed-size marker (`BUIGPUAPI=d3d11`) that 
 
 ## Which GPU draws (hybrid laptops)
 
-On a laptop with an integrated GPU and a discrete one, Windows hands Direct3D **the display's adapter**, which is usually the integrated GPU. That is deliberate: it uses less power and needs no copy of each frame between the two chips. It also means NVIDIA Nsight and other vendor profilers see *nothing*, because the work isn't on their GPU.
+On a laptop with an integrated GPU and a discrete one, Windows hands Direct3D **the display's adapter**, which is usually the integrated GPU. That's deliberate, since it uses less power and needs no copy of each frame between the two chips. The catch is that NVIDIA Nsight and other vendor profilers see *nothing*, because the work isn't on their GPU.
 
-Ask for the discrete one when you profile, or when the app is heavy enough to be worth the power:
+Ask for the discrete one when you profile, or when the app is heavy enough to justify the power:
 
 <LangTabs>
 <Tab label="Rust">
@@ -133,7 +133,7 @@ Run with `BUI_GPU_DEBUG=1`. BUI prints to stderr which step failed (and on Linux
 
 ## Running without a graphics card
 
-`BUI_GPU_WARP=1` creates the Direct3D device (11 or 12) on **WARP**, Windows' software rasterizer. It is slow, but it makes the GPU path testable in a virtual machine or on a CI runner.
+`BUI_GPU_WARP=1` creates the Direct3D device (11 or 12) on **WARP**, Windows' software rasterizer. It's slow, but it lets you test the GPU path in a virtual machine or on a CI runner.
 
 On Linux, headless OpenGL picks its EGL platform with `BUI_GPU_EGL=surfaceless` or `BUI_GPU_EGL=default`.
 

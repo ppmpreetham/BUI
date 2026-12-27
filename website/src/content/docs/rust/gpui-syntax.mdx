@@ -8,9 +8,9 @@ languages: ["rust"]
 sources: ["docs/rust.md", "README.md", "bindings/rust/blenderui/src/window.rs", "bindings/rust/blenderui/src/element.rs", "bindings/rust/bench/common/settings.rs", "bindings/rust/bench/bui-bench/src/bin/bui-settings.rs", "bindings/rust/bench/README.md"]
 ---
 
-**gpui builders are one of BUI's two first-class ways to write a Rust UI**, next to `rsx!` markup. Views implement `Render`, elements are built with method chains like `div().flex().gap_2().child(...)`, state lives in the view's fields, and listeners come from `cx.listener(...)`. Every BUI feature is reachable this way; `rsx!` itself compiles down to these same calls.
+**gpui builders are one of BUI's two first-class ways to write a Rust UI**, next to `rsx!` markup. Views implement `Render`, and you build elements with method chains like `div().flex().gap_2().child(...)`. State lives in the view's fields, and listeners come from `cx.listener(...)`. Every BUI feature can be reached this way, and `rsx!` itself compiles down to these same calls.
 
-The syntax and app model follow [gpui](https://www.gpui.rs), the Rust UI crate behind the Zed editor, closely enough that the same source file compiles against blenderui, gpui and gpui-fast. You don't need to know gpui to use it: this page explains the whole model. On top of it you get every HTML element, real CSS and Blender's form widgets.
+The syntax and app model follow [gpui](https://www.gpui.rs), the Rust UI crate behind the Zed editor, closely enough that the same source file compiles against blenderui, gpui and gpui-fast. You don't need to know gpui to use it, because this page explains the whole model. On top of that model you also get every HTML element, real CSS and Blender's form widgets.
 
 ## A gpui-style app
 
@@ -196,7 +196,7 @@ fn main() {
 
 ## Compiling gpui code unchanged
 
-The repository's benchmarks prove the point. [`settings.rs`](https://github.com/ppmpreetham/BUI/blob/main/bindings/rust/bench/common/settings.rs) is a small settings window, a label, a text field, a checkbox, a slider and a button, written once in gpui syntax. It's compiled unchanged against blenderui, Zed's gpui and gpui-fast; each benchmark crate only supplies the imports and `main`:
+The repository's benchmarks show this in practice. [`settings.rs`](https://github.com/ppmpreetham/BUI/blob/main/bindings/rust/bench/common/settings.rs) is a small settings window, a label, a text field, a checkbox, a slider and a button, written once in gpui syntax. It's compiled unchanged against blenderui, Zed's gpui and gpui-fast; each benchmark crate only supplies the imports and `main`:
 
 ```rust title="bench/bui-bench/src/bin/bui-settings.rs"
 use blenderui::prelude::*;

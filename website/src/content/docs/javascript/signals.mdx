@@ -8,9 +8,9 @@ languages: ["javascript"]
 sources: ["docs/javascript.md", "bindings/react/README.md", "bindings/react/hooks.js", "bindings/react/index.d.ts", "bindings/node/index.d.ts", "bindings/react/test/hooks.test.js"]
 ---
 
-Here's the trick that makes React on BUI fast: **the state your hooks hold is a signal.** Put it in JSX and a change updates that one node, without re-rendering your component. Read its value while rendering and you get plain React behaviour. You choose per use, and the code still looks like React.
+React on BUI is fast because **the state your hooks hold is a signal.** Put it in JSX and a change updates that one node, without re-rendering your component. Read its value while rendering and you get plain React behaviour. You pick one or the other each time you use it, and the code still looks like React.
 
-A **signal** is a box holding a value. It remembers who reads it, so when the value changes, BUI knows exactly what to update.
+A **signal** is a box holding a value. It keeps track of what reads it, so when the value changes, BUI knows exactly what to update.
 
 ## Two ways to use a signal
 
@@ -35,9 +35,9 @@ render(<Counter />, { title: 'Signals', width: 360, height: 200 })
 - **Passed as a prop or child** (`{count}`, `style={style}`): a change updates that one node. The component doesn't re-render.
 - **Read while rendering** (`count.value`): the component re-renders when it changes, exactly as with React's own hooks.
 
-So in the example, a click updates one text node and one `style`, and `Counter` renders exactly once. The memo reads `count.value` *inside the memo*, not while rendering, so it recomputes on its own without touching the component.
+In the example, a click updates one text node and one `style`, and `Counter` renders exactly once. The memo reads `count.value` *inside the memo*, not while rendering, so it recomputes by itself without touching the component.
 
-With no reconciler running on a click, there's no new element tree, no props diff and almost no garbage. That's why React with signals costs about what the plain DOM-like API does.
+On a click no reconciler runs, so there's no new element tree, no props diff and almost no garbage. That's why React with signals costs about as much as the plain DOM-like API.
 
 <Callout type="warning" title="Conditions and === need .value">
 A signal is an object, so it's always truthy. Write `{isPending.value && <Spinner />}` and `count.value === 0`. TypeScript catches `===` mistakes, but not truthiness ones. In plain JavaScript, arithmetic and template strings read the value for you (`count + 1`, `count > 5`, a template string); TypeScript needs `.value` there too.
@@ -66,7 +66,7 @@ The hooks that hold or react to state take React's arguments and run at React's 
 
 `use`, `useContext`, `useId`, `useDebugValue` and `useImperativeHandle` are React's own: they hold no state. For context, pass a signal as the value, and consumers bind to it without re-rendering.
 
-React's plain-value hooks are still there if you want them: import them from `react` and they work in this renderer too.
+If you want React's plain-value hooks, import them from `react`. They work in this renderer too.
 
 ### Extras
 
@@ -115,7 +115,7 @@ stop()          // dispose the effect
 
 ## How they behave
 
-The signals are **push-pull and glitch-free**. In plain words:
+The signals are **push-pull and glitch-free**, which in practice means this:
 
 - **Each memo or effect runs at most once per change,** after all of its sources have settled. You never see a half-updated state.
 - **Memos stop changes early.** If a memo's value didn't change, nothing downstream runs.
@@ -129,9 +129,9 @@ A glitch-free signal never shows you a half-updated value. It's the opposite of 
 
 ## Keeping up with React
 
-Every hook is built from React's public hooks (`useState`, `useReducer`, `useRef`, `useMemo`, the effect hooks and `startTransition`), so StrictMode, concurrent rendering and React's timing come from React itself.
+Every hook is built on React's public hooks (`useState`, `useReducer`, `useRef`, `useMemo`, the effect hooks and `startTransition`). StrictMode, concurrent rendering and React's timing therefore come from React itself.
 
-A conformance suite, `bindings/react/test/hooks.test.js`, runs each hook beside React's original, in development and production builds and under StrictMode. It fails when a React release adds a hook that has neither a signal version nor an entry in its list of hooks used as they are (`NO_TWIN`). That's how it caught React 19.2's `useEffectEvent`.
+A conformance suite, `bindings/react/test/hooks.test.js`, runs each hook beside React's original, in development and production builds and under StrictMode. It fails when a React release adds a hook that has neither a signal version nor an entry in its list of hooks used as they are (`NO_TWIN`). That's how it caught `useEffectEvent` when React 19.2 added it.
 
 ## When to use which
 

@@ -9,17 +9,17 @@ badges: ["10 minutes", "Beginner"]
 sources: ["docs/tkinter.md", "examples/tk_unchanged_app.py", "README.md", "pyproject.toml", "bindings/python/bui/tksyntax/__init__.py", "bindings/python/bui/tksyntax/__main__.py", "SYNTAX_COVERAGE.md"]
 ---
 
-You already have a tkinter app, or you know how to write one. In the next ten minutes you'll run it on BUI **without changing a line**, and it will come out looking and behaving like Blender.
+You already have a tkinter app, or you know how to write one. Over the next ten minutes you'll run it on BUI **without changing a line**, and it will look and behave like Blender.
 
-Then you'll learn which tkinter widgets turn into which Blender widgets, so you can design for that look on purpose.
+After that you'll see which tkinter widgets turn into which Blender widgets, so you can design for that look on purpose.
 
 <Callout type="note" title="What you need">
-Python 3.11 or newer and `pip install blenderui` ([installation](../../start/installation/)). To compare against the original look, you also need Python's own `tkinter`, which most Python installs include.
+Python 3.11 or newer and `pip install blenderui` ([installation](../../start/installation/)). To compare with the original look, you also need Python's own `tkinter`, which most Python installs include.
 </Callout>
 
 ## The app
 
-Here's a small, ordinary tkinter program: a render-settings form with a text entry, a spin box, a slider, a dropdown, a checkbox and a button. There's no BUI in it anywhere.
+This is a small, ordinary tkinter program, a render-settings form with a text entry, a spin box, a slider, a dropdown, a checkbox and a button. It contains no BUI code at all.
 
 ```py title="render_settings.py"
 import tkinter as tk
@@ -82,7 +82,7 @@ root.mainloop()
    blenderui-tk render_settings.py
    ```
 
-   Same file, same code, but now drawn by BUI. `blenderui-tk` comes with `pip install blenderui`. It makes `import tkinter` (and `tkinter.ttk`, `tkinter.messagebox` and the other submodules) point to BUI, then runs your script. Anything after the script's name is passed to it in `sys.argv`, as usual.
+   It's the same file and the same code, now drawn by BUI. `blenderui-tk` comes with `pip install blenderui`. It points `import tkinter` (and `tkinter.ttk`, `tkinter.messagebox` and the other submodules) at BUI, then runs your script. Anything after the script's name reaches it in `sys.argv`, as usual.
 
    If the `blenderui-tk` command isn't on your `PATH`, this does the same thing:
 
@@ -92,7 +92,7 @@ root.mainloop()
 
 3. **Or switch inside the program.**
 
-   When you'd rather start the app with plain `python`, call `install()` before the first `import tkinter`:
+   If you'd rather start the app with plain `python`, call `install()` before the first `import tkinter`:
 
    ```py title="render_settings.py" ins={1-2}
    import blenderui.tksyntax
@@ -102,11 +102,11 @@ root.mainloop()
    from tkinter import ttk, messagebox
    ```
 
-   From then on, every `import tkinter` in the process, including inside libraries you use, gets BUI.
+   After that, every `import tkinter` in the process gets BUI, including the ones inside libraries you use.
 
 4. **Or import it by name.**
 
-   For new code that's meant for BUI, import BUI's tkinter directly and skip the switch:
+   For new code written for BUI, import BUI's tkinter directly and skip the switch:
 
    ```py
    import blenderui.tksyntax as tk
@@ -127,17 +127,17 @@ root.mainloop()
 
 ## Play with it
 
-None of this needed extra code. It's Blender's behaviour, built into the widgets BUI draws:
+None of this took extra code. It's Blender's behaviour, built into the widgets BUI draws:
 
-- **Drag the Samples field** sideways. The cursor hides and the number scrubs. Hold <Kbd>Shift</Kbd> for fine steps, <Kbd>Ctrl</Kbd> to snap.
+- **Drag the Samples field** sideways. The cursor hides and the number scrubs. Hold <Kbd>Shift</Kbd> for fine steps and <Kbd>Ctrl</Kbd> to snap.
 - **Click the Quality slider** and type `75`, or `100/3`, then press <Kbd>Enter</Kbd>. Sliders and number fields are Blender's, so they accept math. A plain `Entry` stays a text field and takes text as typed.
 - **Press <Kbd keys="Ctrl+Z" />** to undo the last edit, and <Kbd keys="Ctrl+Shift+Z" /> to redo.
 - **Press <Kbd>Tab</Kbd>** while editing a field to jump to the next one.
-- **Click Render.** The message box is a Blender-styled dialog, and `showinfo` returns `"ok"` just like tkinter's.
+- **Click Render.** The message box is a Blender-styled dialog, and `showinfo` returns `"ok"` just as it does in tkinter.
 
 ## Which widget becomes what
 
-You don't choose the look: it always comes from Blender's theme. But some tkinter widgets have a natural Blender twin, and BUI uses it:
+You don't choose the look, because it always comes from Blender's theme. Some tkinter widgets do have a natural Blender twin, though, and BUI uses it:
 
 | You write | You get |
 | --- | --- |
@@ -149,17 +149,17 @@ You don't choose the look: it always comes from Blender's theme. But some tkinte
 | `tk.Menu` on the root | A Blender menu bar |
 | `ttk.Scrollbar` | A Blender scroller that speaks Tk's scrollbar protocol |
 
-So if you want a Blender-style tool, reach for `LabelFrame` to group settings and `Spinbox` for numbers. A plain `Entry` holding a number is still just a text field.
+For a Blender-style tool, then, use `LabelFrame` to group settings and `Spinbox` for numbers. A plain `Entry` holding a number is still just a text field.
 
 Options that only change Tk's own look, like `relief`, `borderwidth`, `highlightthickness`, `activebackground` and `ttk.Style` settings, are accepted and returned by `cget`, but they don't change what's drawn. These do apply: `bg` on frames, canvases and windows, `fg` on text, `font` (size and bold), `cursor`, `width` and `height`, `image` and `state`.
 
 <Callout type="tip" title="GPU rendering">
-With the import-by-name style you can ask for the GPU in code: `tk.Tk(gpu=True)`. For apps you run unchanged, set `BUI_GPU=1` instead. The pixels are the same; the CPU does much less work. If there's no usable GPU, the window stays on the CPU renderer.
+With the import-by-name style you can ask for the GPU in code: `tk.Tk(gpu=True)`. For apps you run unchanged, set `BUI_GPU=1` instead. The pixels come out the same, and the CPU does much less work. If there's no usable GPU, the window stays on the CPU renderer.
 </Callout>
 
 ## A bigger example
 
-The repository has a fuller unchanged app with a menu bar, a notebook with three tabs, a `Treeview` table, a `Text` widget with tags and a `Canvas`:
+The repository also has a fuller app that runs unchanged. It has a menu bar, a notebook with three tabs, a `Treeview` table, a `Text` widget with tags and a `Canvas`:
 
 ```sh
 blenderui-tk examples/tk_unchanged_app.py
@@ -175,7 +175,7 @@ blenderui-tk examples/tk_unchanged_app.py
 
 ## If something looks different
 
-BUI follows Tk's rules and checks them against the real tkinter in its tests, so differences are bugs. A few Tk rules surprise people anyway, on any toolkit: `Text.get("1.0", "end")` ends with a newline (use `"end-1c"`), and menus keep a tear-off entry at index 0 unless you pass `tearoff=0`. The [tkinter guide](../../python/tkinter/) lists these, plus the few things BUI can't do (there's no Tcl interpreter, so `root.tk.call` only knows a handful of commands).
+BUI follows Tk's rules and checks them against the real tkinter in its tests, so a difference is a bug. A few Tk rules surprise people anyway, whichever toolkit draws them. `Text.get("1.0", "end")` ends with a newline (use `"end-1c"`), and menus keep a tear-off entry at index 0 unless you pass `tearoff=0`. The [tkinter guide](../../python/tkinter/) lists these, plus the few things BUI can't do (there's no Tcl interpreter, so `root.tk.call` only knows a handful of commands).
 
 ## Next steps
 

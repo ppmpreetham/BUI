@@ -8,9 +8,9 @@ languages: ["rust", "imgui"]
 sources: ["docs/imgui.md", "bindings/rust/blenderui-imgui/Cargo.toml", "bindings/rust/blenderui-imgui/src/lib.rs", "bindings/rust/blenderui-imgui/src/safe.rs", "bindings/rust/blenderui-imgui/examples/demo.rs", "bindings/rust/Cargo.toml", "bindings/imgui/gen/coverage.json"]
 ---
 
-Want Dear ImGui in Rust without fighting `unsafe` or a pile of build scripts? **The `blenderui-imgui` crate gives you a safe, generated API over the real Dear ImGui**, drawn by BUI in Blender's look. A window is one function call, and the C++ is compiled for you by Cargo.
+Want Dear ImGui in Rust without wrestling with `unsafe` or a pile of build scripts? **The `blenderui-imgui` crate is a safe, generated API over the real Dear ImGui**, drawn by BUI in Blender's look. A window takes one function call, and Cargo compiles the C++ for you.
 
-You get two layers in one crate: a **safe layer** (`&str`, `&mut T`, slices) for everyday code, and the **raw FFI** (`imgui::sys`) for anything the safe layer doesn't cover.
+The crate has two layers. The **safe layer** (`&str`, `&mut T`, slices) is for everyday code, and the **raw FFI** (`imgui::sys`) covers anything the safe layer doesn't.
 
 ## Add the crate
 
@@ -20,14 +20,14 @@ You get two layers in one crate: a **safe layer** (`&str`, `&mut T`, slices) for
 cargo add blenderui-imgui
 ```
 
-Or take it from git if you want the newest source:
+Or take it from git if you want the newest source.
 
 ```toml title="Cargo.toml"
 [dependencies]
 blenderui-imgui = { git = "https://github.com/ppmpreetham/BUI" }
 ```
 
-The first build compiles Dear ImGui, the BUI backend and BUI's C kit through CMake, so you need what the main crate needs: Rust 1.88 or newer, CMake and a C/C++ compiler. Nothing else is downloaded. The [installation page](../../start/installation/) has the details.
+The first build compiles Dear ImGui, the BUI backend and BUI's C kit through CMake. You need what the main crate needs: Rust 1.88 or newer, CMake and a C/C++ compiler. Nothing else is downloaded. The [installation page](../../start/installation/) has the details.
 
 ## Hello from Rust
 
@@ -57,16 +57,16 @@ fn main() {
 
 `cargo run` opens a window with ImGui's demo and yours.
 
-Your closure owns its state (`move`), so there's no `static mut` and no `Rc<RefCell<…>>`.
+The closure owns its state (`move`), so you need no `static mut` and no `Rc<RefCell<…>>`.
 
-- **`imgui::run(title, size, frame)`** opens a BUI window and calls `frame` inside each ImGui frame until the window closes. It creates an ImGui context if none is current. Without a window system it returns at once.
+- **`imgui::run(title, size, frame)`** opens a BUI window and calls `frame` inside each ImGui frame until the window closes. It creates an ImGui context if none is current. Without a window system it returns immediately.
 - **A panic in `frame`** closes the window and resumes from `run()`, so you get the usual panic message.
 
-BUI's own example is `cargo run -p blenderui-imgui --example demo` from `bindings/rust`; add `-- --screenshot demo.png` to render it headless.
+BUI's own example is `cargo run -p blenderui-imgui --example demo` from `bindings/rust`. Add `-- --screenshot demo.png` to render it headless.
 
 ## The safe layer
 
-It's generated from `imgui.h`. Dear ImGui's own documentation and demo are written in C++, so here's how its names and types turn into Rust:
+The safe layer is generated from `imgui.h`. Dear ImGui's own documentation and demo are written in C++, so this table shows how its names and types become Rust.
 
 | Dear ImGui (C++) | Rust |
 | --- | --- |
@@ -94,7 +94,7 @@ Everything in `cimgui.h` is in `imgui::sys`, generated from the same description
 
 ## Configure and test: `imgui::App`
 
-`run` is a shortcut for `App`. Use `App` directly for options or for tests:
+`run` is a shortcut for `App`. Use `App` directly when you need options or tests.
 
 ```rust
 let frame = || imgui::show_demo_window();
@@ -130,7 +130,7 @@ The app also has `mouse_move`, `mouse_down`, `mouse_up`, `scroll`, `key`, `key_d
 
 ## Blender widgets
 
-Turn on the `blender-widgets` feature and ImGui's widgets become Blender's own:
+Turn on the `blender-widgets` feature and ImGui's widgets become Blender's own.
 
 ```toml title="Cargo.toml"
 [dependencies]
@@ -143,7 +143,7 @@ blenderui-imgui = { git = "https://github.com/ppmpreetham/BUI", features = ["ble
   caption="Blender widgets in a Dear ImGui app (<code>examples/site/imgui_inspector.cpp</code>). The <code>blender-widgets</code> feature switches on the same widgets for your Rust code."
 />
 
-At runtime, `imgui::has_blender_widgets()`, `imgui::blender_widgets()` and `imgui::set_blender_widgets(on)` check and switch them. [What changes](../blender-widgets/) has its own page.
+At runtime, `imgui::has_blender_widgets()`, `imgui::blender_widgets()` and `imgui::set_blender_widgets(on)` check and switch them. [What changes](../blender-widgets/) is covered on its own page.
 
 ## Good to know
 

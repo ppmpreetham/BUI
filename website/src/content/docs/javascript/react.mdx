@@ -9,9 +9,9 @@ badges: ["React 19.3"]
 sources: ["docs/javascript.md", "bindings/react/README.md", "bindings/react/index.js", "bindings/react/index.d.ts", "bindings/react/package.json", "bindings/react/examples/counter.jsx", "bindings/react/examples/counter.js"]
 ---
 
-Write the React you already know, and get a native desktop window instead of a browser tab. **`@blender-ui/react` is a React 19.3 renderer for BUI**: your components render HTML elements and Tailwind classes, BUI draws them on the CPU or the GPU, and Blender's widgets are one import away. No Electron, no webview.
+Write React the way you already do, and get a native desktop window instead of a browser tab. **`@blender-ui/react` is a React 19.3 renderer for BUI.** Your components render HTML elements and Tailwind classes, BUI draws them on the CPU or the GPU, and Blender's widgets are one import away. There's no Electron and no webview.
 
-There's one twist, and it's a good one: the hooks hold **signals**, so a click can update a single text node without re-rendering your component. You can ignore that at first; your code works the React way either way.
+There's one difference worth knowing about. The hooks hold **signals**, so a click can update a single text node without re-rendering your component. You can ignore that at first, because your code behaves the React way either way.
 
 ## Install
 
@@ -50,7 +50,7 @@ bun app.jsx
 
 Bun reads JSX as it is. On Node, compile it first with your usual tool (esbuild, TypeScript, Babel) using the JSX setting below, or skip JSX entirely with `createElement`.
 
-Notice that the import comes from `@blender-ui/react`, not `react`. That's where the signal-backed hooks live. `setCount` works exactly as in React.
+Note that the import comes from `@blender-ui/react`, not `react`, because that's where the signal-backed hooks live. `setCount` works exactly as in React.
 
 ## Set up JSX
 
@@ -67,7 +67,7 @@ Tell your compiler where the JSX runtime is. In `tsconfig.json`:
 
 Or put `/** @jsxImportSource @blender-ui/react */` at the top of a file, as above. Your bundler's JSX options work too.
 
-The runtime does two things for you:
+The JSX runtime does two jobs:
 
 - **Render tracking:** a component that reads a signal while rendering re-renders when that signal changes.
 - **Typing:** in TypeScript, host-element props accept signals of their type.
@@ -122,7 +122,7 @@ Host components are HTML elements, as in React DOM:
 
 ## Blender's widgets
 
-Import Blender's widgets as components. They're always drawn and handled the Blender way: drag a number to change it, <Kbd>Ctrl</Kbd> to snap, and click to type a value or a sum such as `2*pi`. (Plain `<input>` elements outside `styled` stay browser-style and don't evaluate math.)
+Blender's widgets import as components, and they're always drawn and handled the Blender way. Drag a number to change it, hold <Kbd>Ctrl</Kbd> to snap, or click to type a value or a sum such as `2*pi`. (Plain `<input>` elements outside `styled` stay browser-style and don't evaluate math.)
 
 ```jsx title="panel.jsx"
 /** @jsxImportSource @blender-ui/react */
@@ -147,24 +147,24 @@ render(<Panel />, { title: 'Blender widgets', width: 320, height: 160 })
   caption="Blender components in a React app: <code>TextField</code>, <code>Button</code>, <code>Checkbox</code> and <code>ProgressBar</code> (<code>examples/site/js/todo_react.js</code>)."
 />
 
-The ten components are `Button`, `Checkbox`, `Radio`, `NumberField`, `NumberSlider`, `TextField`, `TextArea`, `ColorSwatch`, `Dropdown` and `ProgressBar`. Each is an HTML element underneath (`NumberSlider` is an `<input type="range">`), so it takes the same props. Their lowercase twins (`<button>`, `<input>`) look like a browser's controls, except inside a `styled` element.
+The ten components are `Button`, `Checkbox`, `Radio`, `NumberField`, `NumberSlider`, `TextField`, `TextArea`, `ColorSwatch`, `Dropdown` and `ProgressBar`. Each one is an HTML element underneath (`NumberSlider` is an `<input type="range">`), so it takes the same props. The lowercase twins (`<button>`, `<input>`) look like a browser's controls, except inside a `styled` element.
 
 ## Suspense, transitions and friends
 
 React 19.3's features work: `<Suspense>`, `<Activity>`, transitions, actions and `<ViewTransition>`. View transitions commit without animating, for now.
 
-- **Concurrent rendering, StrictMode and React's timing** come from React itself, because every hook is built from React's public hooks.
+- **Concurrent rendering, StrictMode and React's timing** come from React itself, since every hook is built from React's public hooks.
 - **Nothing leaks:** nodes React removes, or creates in a render it throws away (an interrupted or suspended render), are freed natively.
 - **One batch per commit:** only what changed crosses to BUI's UI thread.
 
 ## A word on hooks
 
-Import hooks from `@blender-ui/react`. They have React's names, arguments and timing, but the state they hold is a signal. Two rules cover almost everything:
+Import hooks from `@blender-ui/react`. They keep React's names, arguments and timing, but the state they hold is a signal. Two rules cover nearly every case:
 
 - **Put it in JSX** (`<span>{count}</span>`) and a change updates that node alone.
 - **Read `.value`** when you need the value itself: in conditions (`{name.value && <p>Hi</p>}`), comparisons (`count.value === 0`) and arithmetic in TypeScript.
 
-The [signals page](../signals/) explains why, with every hook in a table.
+The [signals page](../signals/) explains why and lists every hook in a table.
 
 <Callout type="warning" title="Conditions need .value">
 A signal is an object, so it's always truthy. `{isPending && <Spinner />}` always shows the spinner. Write `{isPending.value && <Spinner />}`.

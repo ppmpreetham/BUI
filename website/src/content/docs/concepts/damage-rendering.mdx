@@ -6,9 +6,9 @@ order: 40
 sources: ["README.md", "ARCHITECTURE.md", "kit/intern/kit_core.c", "kit/intern/kit_intern.h", "gpu/include/GPU_raster.h", "gpu/intern/gpu_raster.c", "gpu/intern/gpu_d3d11.h", "kit/intern/kit_window_win32.c", "kit/intern/kit_window_x11.c", "kit/intern/kit_window_cocoa.m", "bindings/rust/bench/README.md"]
 ---
 
-Leave a BUI window open and walk away: it uses **no CPU at all**. Hover a button, and BUI redraws that button, not the window. This is **damage rendering**, and it's the main reason BUI is easy on laptop batteries.
+Leave a BUI window open and walk away, and it uses **no CPU at all**. Hover a button and BUI redraws that button, not the whole window. This is **damage rendering**, and it's the main reason BUI is easy on laptop batteries.
 
-The idea is simple: keep track of which parts of the screen are "damaged" (out of date), and redraw only those. Here's how BUI does it, from the widget all the way to the screen.
+The idea is to track which parts of the screen are "damaged" (out of date) and redraw only those. Here's how BUI does it, from the widget to the screen.
 
 ## The short version
 
@@ -17,7 +17,7 @@ The idea is simple: keep track of which parts of the screen are "damaged" (out o
 - When something is dirty, BUI redraws only those rectangles.
 - The renderer then finds which pixels really changed, and only those reach the screen.
 
-On the full components demo (520×900, Ryzen 7 5800U laptop), that's the difference between about **0.7 ms** for a complete frame and about **0.05 ms** for a hover or number-scrub frame.
+On the full components demo (520×900, Ryzen 7 5800U laptop), a complete frame takes about **0.7 ms**, while a hover or number-scrub frame takes about **0.05 ms**.
 
 <BenchChart id="frame-times" />
 
@@ -83,25 +83,25 @@ Node's own event loop accounts for the JavaScript idle figure. On the same gpui 
 
 ## Keeping your app cheap
 
-Damage rendering works without any effort from you. A few habits keep it working well:
+Damage rendering needs nothing from you. A few habits help it along:
 
-- **Change values, not layouts.** Setting a value redraws one widget. Adding or removing widgets triggers a layout pass and a full redraw. Both are fast, but the first is nearly free.
+- **Change values, not layouts.** Setting a value redraws one widget. Adding or removing widgets triggers a layout pass and a full redraw. Both are fast, but setting a value is nearly free.
 - **Don't poll.** A timer in your code that sets the same value every few milliseconds keeps the event loop awake. Prefer callbacks.
 - **Keep big lists on signals (JavaScript).** A signal updates one node; re-rendering a 3,000-item list re-renders everything. See [Profiling](../../performance/profiling/).
 - **Measure.** `BUI_PROFILE=1` prints per-phase frame times, so you can see whether frames are full or partial.
 
 <Callout type="joke">
-Damage rendering is the art of doing nothing, very precisely. Your laptop fan may start to wonder if you left.
+Damage rendering is the art of doing nothing, very precisely. Your laptop fan may wonder if you left.
 </Callout>
 
 ## Next steps
 
 <CardGrid>
   <Card title="Rendering" href="docs/concepts/rendering/" icon="cpu" kicker="Concepts">
-    The CPU raster and the GPU renderer in depth.
+    The CPU raster and the GPU renderer, in more detail.
   </Card>
   <Card title="Benchmarks" href="docs/performance/benchmarks/" icon="zap" kicker="Performance">
-    Start time, idle cost and frame times, measured.
+    Measured start time, idle cost and frame times.
   </Card>
   <Card title="Window hosts" href="docs/concepts/window-hosts/" icon="monitor" kicker="Concepts">
     The native windows that put the tiles on screen.

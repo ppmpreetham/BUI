@@ -7,7 +7,7 @@ languages: ["rust"]
 sources: ["docs/rust.md", "bindings/rust/blenderui/src/events.rs", "bindings/rust/blenderui/src/element.rs", "bindings/rust/blenderui/src/window.rs", "bindings/rust/blenderui/src/paint.rs", "bindings/rust/blenderui-macros/src/rsx.rs", "bindings/rust/blenderui/tests/suite/headless.rs", "bindings/rust/blenderui/tests/suite/events_dom.rs", "bindings/rust/blenderui/tests/suite/touch.rs", "bindings/rust/blenderui/examples/showcase.rs"]
 ---
 
-A UI that doesn't answer back is just a picture. **Events are how your code hears the user**: a click, a key, a dragged slider. Attach a listener to any element, change your state, and BUI redraws what changed.
+A UI that doesn't respond to the user is just a picture. **Events are how your code finds out what the user did**, whether that's a click, a key press or a dragged slider. Attach a listener to an element, change your state, and BUI redraws what changed.
 
 ## Your first listener
 
@@ -102,7 +102,7 @@ rsx! {
 
 ## Touch screens and trackpads
 
-On a touch screen a tap is a click, a drag scrolls and flings, a long press opens the context menu, and two fingers pan, pinch and turn. You get that without writing anything. To use the gestures yourself, listen for them:
+On a touch screen a tap is a click, a drag scrolls and flings, a long press opens the context menu, and two fingers pan, pinch and turn. All of that works without any code from you. To handle the gestures yourself, listen for them:
 
 - **`on_pan`** runs before the content scrolls. `delta` is how far the content follows the fingers, in logical pixels (x right, y down); `phase` is `Drag`, then `Fling` as it coasts, then `End` with a zero delta. Call `cx.stop_propagation()` to take the drag, and nothing scrolls.
 - **`on_pinch`**: `delta` is the scale change since the last event. 0.1 is 10% larger, so multiply your zoom by `1.0 + delta`.
@@ -187,7 +187,7 @@ It works for `MouseDownEvent`, `MouseUpEvent`, `MouseMoveEvent`, `ScrollWheelEve
 
 ## What an event costs
 
-Events are cheap by design, and a window doesn't render again for pointer events unless something answers to them.
+Events are cheap, and a window doesn't render again for pointer events unless something responds to them.
 
 - **No render for hover, press or focus** unless something answers to it: a `:hover`, `:active` or `:focus` rule in your CSS, a `.hover(..)` / `.active(..)` / `.focus(..)` style, a `whileHover` / `whileTap` / `whileFocus` gesture, a link or a listener on the element the pointer entered, left or pressed, or your own `render` reading `window.is_hovered(..)` or `window.focused_id()`. Otherwise nothing is built again (a window-wide listener on an ancestor still hears every move).
 - **A hit test skips what the pointer can't be in.** Each frame builds, on the first hit test, the end of every box's subtree and the rectangle holding it, so a pointer move doesn't visit every box.

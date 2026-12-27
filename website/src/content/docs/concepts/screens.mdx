@@ -6,9 +6,9 @@ order: 68
 sources: ["kit/intern/screen/screen_intern.h", "kit/intern/screen/screen_geometry.c", "kit/intern/screen/screen_edit.c", "kit/intern/screen/area.c", "kit/intern/screen/screen_ops.c", "kit/intern/screen/screen_draw.c", "kit/intern/screen/screen_layout.c", "kit/intern/screen/screen_node.c", "kit/include/BUI_kit.h", "bindings/python/bui/components/screen.py", "bindings/python/bui/qtcontainers.py", "bindings/python/bui/tksyntax/_widgets.py", "bindings/lua/src/bui_node.c", "bindings/d/source/bui/node.d", "tests/screen_test.c", "bindings/python/tests/test_screen.py", "bindings/lua/tests/test_screen.lua", "bindings/rust/blenderui/src/screen.rs", "bindings/rust/blenderui/tests/suite/screen.rs", "bindings/node/screen.js", "bindings/react/index.js"]
 ---
 
-Blender's window is a **screen** of **areas**, each showing one editor, and each area is made of **regions**: a header, a toolbar, a sidebar, the main view. BUI has the same thing, ported from Blender's `editors/screen` (`screen_geometry.cc`, `screen_edit.cc`, `area.cc`, `screen_ops.cc`, `screen_draw.cc`), so it behaves like Blender in every language.
+Blender's window is a **screen** of **areas**, each showing one editor, and each area is made of **regions**: a header, a toolbar, a sidebar, the main view. BUI has the same structure, ported from Blender's `editors/screen` (`screen_geometry.cc`, `screen_edit.cc`, `area.cc`, `screen_ops.cc`, `screen_draw.cc`), so it behaves like Blender in every language.
 
-The layout lives on Blender's graph of shared vertices and edges, not on nested boxes. That is what makes joining, docking and moving several aligned edges at once possible.
+The layout is stored as Blender's graph of shared vertices and edges, not as nested boxes. That's what allows joining, docking and moving several aligned edges at once.
 
 ## What the user can do
 
@@ -65,7 +65,7 @@ The screen reports a change once the edit is done, as Blender queues its notifie
 
 ## In your language
 
-Every example below is a whole file: the editors, a layout kept in `layout.json` between runs, and a window. The first run uses the starting layout; every change the user makes is saved, and the next run restores it.
+Every example below is a whole file with the editors, a layout kept in `layout.json` between runs, and a window. The first run uses the starting layout. Each change the user makes is saved, and the next run restores it.
 
 ### Rust
 
@@ -490,6 +490,6 @@ A D-owned node inside an area keeps its handlers however the area leaves the scr
     A panel in Python, then try <code>examples/screen_demo.py</code>, a full Blender-like layout.
   </Card>
   <Card title="Blender's widgets" href="docs/concepts/blender-widgets/" icon="layers" kicker="Concepts">
-    What goes inside the regions: Blender's sliders, panels and menus.
+    What goes inside the regions, such as Blender's sliders, panels and menus.
   </Card>
 </CardGrid>

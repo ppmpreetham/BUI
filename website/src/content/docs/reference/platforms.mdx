@@ -6,7 +6,7 @@ order: 30
 sources: ["README.md", "docs/getting-started.md", "docs/publishing.md", "docs/javascript.md", "pyproject.toml", ".github/workflows/wheels.yml", "kit/CMakeLists.txt", "gpu/CMakeLists.txt", "bindings/node/package.json", "bindings/rust/Cargo.toml", "CONTRIBUTING.md", "CHANGELOG.md", "bindings/lua/README.md", "bindings/d/README.md", "bindings/go/README.md", "bindings/ruby/README.md"]
 ---
 
-BUI runs on Windows, Linux and macOS. Windows and Linux are fully supported; macOS works with a few honest caveats. Here's the whole picture, so you can tell in one glance whether your setup is covered.
+BUI runs on Windows, Linux and macOS. Windows and Linux are fully supported. macOS works, with a few caveats. The tables below show whether your setup is covered.
 
 ## The matrix
 
@@ -25,7 +25,7 @@ BUI runs on Windows, Linux and macOS. Windows and Linux are fully supported; mac
 | Images | All [built-in formats](/docs/concepts/images); decode threads; GPU atlas | All built-in formats; decode threads; GPU atlas | All built-in formats; decode threads (CPU raster) |
 | [Video](/docs/concepts/video) | Works: Media Foundation (DXVA), tested | Works: GStreamer (VA-API where available), tested under WSL | AVFoundation: written, **untested** |
 
-**Works** means it works and is tested. **Experimental** means it's written and checked by CI, but has had little hands-on testing on real hardware (today, the native Wayland host).
+**Works** means it works and is tested. **Experimental** means it's written and checked by CI but has had little hands-on testing on real hardware (today, that's the native Wayland host).
 
 ## Windows
 

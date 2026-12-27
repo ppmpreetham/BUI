@@ -7,9 +7,9 @@ order: 20
 sources: ["docs/components.md", "CHANGELOG.md", "README.md", "docs/tkinter.md", "kit/intern/kit_core.c", "bindings/imgui/blender/README.md"]
 ---
 
-Blender's interface is famous for how it *feels*: number fields you scrub without lifting the mouse, math you can type into any number field, menus you can search by typing two letters. BUI gives your app all of it, with no extra code.
+Blender's interface is known for how it *feels*. You scrub number fields without lifting the mouse, type math into them, and search menus by typing a couple of letters. Your BUI app gets all of that without extra code.
 
-This page lists each behaviour precisely, so you can tell your users what to expect, and so you know what to test.
+This page lists each behaviour in detail, so you know what your users will experience and what to test.
 
 <Figure
   shot="c-kit-app"
@@ -71,7 +71,7 @@ Blender shows units like "2 m" or "90°" and lets you type them. BUI already dro
 
 ## Sliders
 
-A **slider** is a number field with a fill bar.
+A **slider** is a number field with a fill bar behind the value.
 
 - The value follows the pointer across the slider's width, from where the drag began.
 - <Kbd>Shift</Kbd> moves at 1/20 of the speed.
@@ -93,7 +93,7 @@ Hover a value (number, slider, checkbox, color …) and use these:
 
 ## Several fields at once
 
-**Drag down to collect.** Press a number field and drag *down* over the fields below it. Each one joins the drag. Then drag sideways to change them all together. It's how Blender users set X, Y and Z scale in one motion.
+**Drag down to collect.** Press a number field and drag *down* over the fields below it. Each one joins the drag. Then drag sideways to change them all together. Blender users do this to set X, Y and Z scale in one motion.
 
 **Alt for linked fields.** Hold <Kbd>Alt</Kbd> while editing one field of a linked group (like X/Y/Z), and all of them change.
 
@@ -139,7 +139,7 @@ From Python, `app.ctx.undo()` and `app.ctx.redo()` do the same from code.
 - Hover a widget for half a second (Blender's tooltip delay) to see its tooltip.
 
 <Callout type="tip" title="Testing these in your app">
-Every interaction runs in C, so you can drive it headlessly from a test: press, move and release at a widget's position, then check the value. [Headless testing](../../python/headless-testing/) shows how.
+Every interaction runs in C, so a test can drive it without a window. Press, move and release at a widget's position, then check the value. [Headless testing](../../python/headless-testing/) shows how.
 </Callout>
 
 <ComingSoon feature="Widget drag and drop">
@@ -156,10 +156,10 @@ Dragging a value from one widget and dropping it on another, as Blender allows, 
 
 <CardGrid>
   <Card title="Your first app" href="docs/tutorials/first-app-python/" icon="sparkles" kicker="Tutorial">
-    Build a panel in Python and try each of these by hand.
+    Build a panel in Python and try these by hand.
   </Card>
   <Card title="How BUI works" href="docs/concepts/how-it-works/" icon="layers" kicker="Concepts">
-    Where these rules live, and why every language gets them.
+    Where these rules live, and why every language gets the same ones.
   </Card>
   <Card title="Theming" href="docs/concepts/theming/" icon="bulb" kicker="Concepts">
     Blender's colors and icons, and what you can change.

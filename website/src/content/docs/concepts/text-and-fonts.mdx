@@ -7,13 +7,13 @@ languages: ["python", "rust", "c"]
 sources: ["CHANGELOG.md", "README.md", "ARCHITECTURE.md", "docs/getting-started.md", "docs/rust.md", "docs/tkinter.md", "gpu/CMakeLists.txt", "gpu/include/GPU_raster.h", "gpu/intern/gpu_raster.c", "gpu/extern/gen_font_header.py", "gpu/extern/Inter-LICENSE.txt", "kit/intern/kit_draw.c", "bindings/rust/blenderui/Cargo.toml"]
 ---
 
-Text is most of what people read in a UI, so BUI takes it seriously. Your app's text looks the same on Windows, Linux and macOS, and it looks like Blender's: the same font, rendered with the same settings.
+Most of what people read in a UI is text, so BUI puts real work into it. Your app's text looks the same on Windows, Linux and macOS, and it looks like Blender's, with the same font rendered with the same settings.
 
-You don't have to do anything for this. This page explains how it works, how to use other fonts, and the limits worth knowing.
+You don't have to do anything to get this. The page explains how it works, how to use other fonts, and where the limits are.
 
 ## Inter, built in
 
-BUI embeds **Inter**, the font Blender uses for its interface, right in the library. There's nothing to install, and no system font can change how your UI looks.
+BUI embeds **Inter**, the font Blender uses for its interface, right in the library. There's nothing to install, and no system font changes how your UI looks.
 
 - It's the variable version of Inter, with an optical-size axis (14 to 32) and a weight axis (100 to 900).
 - It's the default face everywhere: for widgets, for `sans-serif` and `system-ui` in CSS, and for any family BUI can't find.
@@ -56,7 +56,7 @@ Inter covers the UI. When you ask for another family (a monospace editor, a bran
 
 A CSS family list (`font-family: "Brand", "Noto Sans JP", sans-serif`) is used whole: the first family found draws, and the others fill in the characters it lacks (up to eight of them). Those others are looked up only when a character needs them, so a list's fonts that never draw cost nothing. Spaces and quotes around each name are ignored, from C as from CSS. A generic family that isn't installed (`monospace` with no monospace font) gives way to the next family of the list. With the GDI engine (`gdi-text`), the first family of the list that is installed or registered draws, and generic names map to Segoe UI, Consolas and Times New Roman.
 
-**Finding fonts by name rarely waits.** BUI reads the font folders (only each file's name table, a few kilobytes) on a thread of its own from the moment it opens its first font, and keeps the list in your cache folder (`%LOCALAPPDATA%\bui`, `~/Library/Caches/bui` or `~/.cache/bui`) until a font folder, a folder inside one, or a font file (its size or time) changes. Later runs read that list instead of the folders. A lookup by name that comes before the thread is done waits for it, and if the system can't start a thread, the first lookup reads the folders itself.
+**Looking up fonts by name rarely makes you wait.** BUI reads the font folders (only each file's name table, a few kilobytes) on a thread of its own from the moment it opens its first font, and keeps the list in your cache folder (`%LOCALAPPDATA%\bui`, `~/Library/Caches/bui` or `~/.cache/bui`) until a font folder, a folder inside one, or a font file (its size or time) changes. Later runs read that list instead of the folders. A lookup by name that comes before the thread is done waits for it, and if the system can't start a thread, the first lookup reads the folders itself.
 
 **Font folders** are searched in order: `BUI_FONT_DIR` first, if set, then the system's:
 
@@ -118,11 +118,11 @@ Bold text gets the fallback's bold face when the system has one, and synthesized
 
 **Han characters follow their line.** Chinese, Japanese and Korean share Han characters but draw some of them differently. A line with kana is drawn as Japanese, a line with Hangul as Korean, and any other line as Chinese, whatever was drawn before it.
 
-**Fallback costs little.** Font files are mapped, not read: a 20 MB CJK font costs only the pages its glyphs are in, and the system can drop those under memory pressure. BUI keeps up to 240 font slots (a family at a size and weight, each fallback face included) and leaves room for a line's fallbacks before it lays the line out, so a page with many sizes of mixed-script text never draws empty boxes.
+**Fallback is cheap.** Font files are mapped, not read: a 20 MB CJK font costs only the pages its glyphs are in, and the system can drop those under memory pressure. BUI keeps up to 240 font slots (a family at a size and weight, each fallback face included) and leaves room for a line's fallbacks before it lays the line out, so a page with many sizes of mixed-script text never draws empty boxes.
 
 ## Windows' GDI text (optional)
 
-On Windows, you can build BUI with Windows' own GDI text engine and system fonts instead: CMake `-DBUI_TEXT_GDI=ON`, or the `gdi-text` feature in Rust. Text then uses ClearType-style hinting and Windows' fonts, and the GPU renderer can't use Slug. Most apps should keep the default, which looks like Blender everywhere.
+On Windows, you can build BUI with Windows' own GDI text engine and system fonts instead: CMake `-DBUI_TEXT_GDI=ON`, or the `gdi-text` feature in Rust. Text then uses ClearType-style hinting and Windows' fonts, and the GPU renderer can't use Slug. Most apps should keep the default, which looks like Blender on every platform.
 
 ## Limits worth knowing
 
@@ -131,7 +131,7 @@ On Windows, you can build BUI with Windows' own GDI text engine and system fonts
 - **No OpenType features** (`font-feature-settings` and friends): the text engine doesn't shape, and Blender's doesn't either.
 
 <ComingSoon feature="IME on X11 and macOS">
-Next on the list of things to port from Blender's source: input methods for the X11 and Cocoa windows (they use the same kit API as Windows).
+Input methods for the X11 and Cocoa windows are next to port from Blender's source. They use the same kit API as Windows.
 </ComingSoon>
 
 ## Troubleshooting

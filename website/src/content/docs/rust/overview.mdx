@@ -8,9 +8,9 @@ languages: ["rust"]
 sources: ["docs/rust.md", "bindings/rust/blenderui/README.md", "bindings/rust/blenderui/src/lib.rs", "bindings/rust/blenderui/Cargo.toml", "bindings/rust/Cargo.toml", "bindings/rust/blenderui/examples/showcase.rs"]
 ---
 
-You already know how to build a UI: HTML for structure, CSS for looks, a little state to make it move. **The `blenderui` crate lets you do exactly that in Rust**, and draws the result with Blender's widget code in a native window. No browser, no webview, no JavaScript engine.
+You already know how a UI is put together: HTML for structure, CSS for looks, a little state to make it move. **The `blenderui` crate lets you work that way in Rust**, and draws the result with Blender's widget code in a native window. There's no browser, no webview and no JavaScript engine involved.
 
-Write it in either of two first-class syntaxes: `rsx!`, HTML-like markup with components and hooks, or **gpui builders**, method chains like `div().flex().gap_2()` in the style of the [gpui](https://www.gpui.rs) crate. Style it with CSS, Tailwind classes or typed methods. Then decide, element by element, whether it should look like a web page or like Blender.
+You can write it in either of two first-class syntaxes. `rsx!` is HTML-like markup with components and hooks. **gpui builders** are method chains like `div().flex().gap_2()`, in the style of the [gpui](https://www.gpui.rs) crate. Style it with CSS, Tailwind classes or typed methods, and then choose, element by element, whether it should look like a web page or like Blender.
 
 <Figure
   shot="rust-rsx-dashboard"
@@ -30,7 +30,7 @@ Write it in either of two first-class syntaxes: `rsx!`, HTML-like markup with co
 
 ## Two ways to write the same thing
 
-Here's one counter, two spellings. Both are complete, supported ways to write a BUI app: pick whichever reads better to you, and mix them in one app if you like. The tabs remember your choice across the Rust pages.
+Below is one counter written both ways. Each is a complete, supported way to write a BUI app, so use whichever reads better to you, or mix them in the same app. The tabs remember your choice on the other Rust pages.
 
 <Tabs sync="rust-syntax" label="Rust syntax">
 <Tab label="rsx!">
@@ -97,11 +97,11 @@ fn main() {
 - **`rsx!`** keeps state in hooks (`use_state`) inside `#[component]` functions, and listeners can leave out parameters they don't use.
 - **gpui builders** keep state in the view's fields, and `cx.listener(...)` gives the closure `&mut` access to the view; `cx.notify()` renders again.
 
-Both compile to the same calls: `rsx!` is lowered to builder methods at compile time, so there's no runtime parsing and no hidden cost. The [rsx! and components](../rsx-and-components/) page shows every markup rule, and [gpui syntax](../gpui-syntax/) covers the builder side and the app model.
+Both end up as the same calls. `rsx!` is lowered to builder methods at compile time, so nothing is parsed at run time and there's no hidden cost. The [rsx! and components](../rsx-and-components/) page shows every markup rule, and [gpui syntax](../gpui-syntax/) covers the builder side and the app model.
 
 ## Three looks, one element type
 
-Every element can look one of three ways, and you choose per subtree:
+Every element can have one of three looks, and you pick per subtree:
 
 1. **Plain HTML** looks like a browser: black text on white, Chrome-style form controls.
 2. **`styled`** gives an element and everything inside it Blender's theme (dark by default, or light with `blenderui::set_theme`) and Blender's widgets.
@@ -119,7 +119,7 @@ cargo add blenderui
 
 The [installation page](../../start/installation/) has the details: you need Rust 1.88 or newer, CMake and a C compiler, because the first build compiles BUI's C kit. To build against another checkout of the C sources, set `BUI_SOURCE_DIR`.
 
-The examples are the fastest way to see what's possible. From a clone of the repository:
+The quickest way to see what the crate can do is to run the examples. From a clone of the repository:
 
 ```sh
 cd bindings/rust
@@ -149,7 +149,7 @@ cargo test                                          # unit, coverage and headles
 
 ## Rendering: CPU or GPU
 
-Windows draw with BUI's software raster by default. It draws in parallel bands; `BUI_RASTER_THREADS=1` forces one thread. Ask for the GPU and you get the same pixels with the rasterizing off the CPU:
+Windows use BUI's software raster by default, which draws in parallel bands; `BUI_RASTER_THREADS=1` forces one thread. If you ask for the GPU, you get the same pixels, with the rasterizing moved off the CPU:
 
 ```rust
 Application::new().gpu(true).run(|cx| { /* every window on the GPU */ });
@@ -210,7 +210,7 @@ The `gdi-text` feature draws text with Windows' GDI engine and system fonts inst
 
 ## Limitations at a glance
 
-BUI's Rust side covers a lot, but not everything. Each page lists its own gaps; here they are in one place:
+The Rust side doesn't cover everything. Each page lists its own gaps, and here they are in one place:
 
 - **Text:** right-to-left text is reordered but not shaped (no Arabic joining), and there are no OpenType features.
 - **Widgets draw above page content**, so a `z-index`ed box such as a `<dialog>` over a form field doesn't cover the field.

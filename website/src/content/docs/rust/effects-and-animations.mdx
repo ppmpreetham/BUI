@@ -7,7 +7,7 @@ languages: ["rust"]
 sources: ["docs/rust.md", "bindings/rust/blenderui/src/effects.rs", "bindings/rust/blenderui/src/anim.rs", "bindings/rust/blenderui/src/window.rs", "bindings/rust/blenderui/src/lib.rs", "bindings/rust/blenderui/src/style.rs", "bindings/rust/blenderui/src/css.rs", "bindings/rust/blenderui/src/transition.rs", "bindings/rust/blenderui/tests/suite/css_spec.rs", "bindings/rust/blenderui/tests/suite/effects.rs", "bindings/rust/blenderui/tests/suite/animation.rs", "bindings/rust/blenderui/tests/suite/basic_css.rs", "bindings/rust/blenderui-tailwind/src/lib.rs"]
 ---
 
-A frosted panel, a button that grows when you hover it, a spinner that never stops: **standard CSS effects, animations and transitions work on BUI's Rust side.** The math follows the W3C specs, and a page that isn't moving costs no CPU at all.
+Think of a frosted panel, a button that grows when you hover it, or a spinner that never stops. **Standard CSS effects, animations and transitions all work on BUI's Rust side.** The math follows the W3C specs, and a page that isn't moving costs no CPU at all.
 
 ## Effects at a glance
 
@@ -84,7 +84,7 @@ These render too, beyond solid lines:
 
 The element's subtree is drawn offscreen with the canvas' own drawing code, then filtered, clipped, masked and resampled (bilinear, like Blender's image transform), then composited back with the W3C formulas. This works the same on the CPU and GPU renderers.
 
-You don't have to think about the cost. BUI picks the cheapest way for each effect:
+You don't need to work out the cost yourself, because BUI picks the cheapest way to draw each effect:
 
 - **Moves and scales are vectors.** `scale`, `translate` and transforms that only move and scale map what the element draws (text at the new size, rectangles, images) instead of drawing it into pixels. An animated `scale` costs what an animated color does.
 - **Turns and skews run on the GPU.** A `rotate`, a skew or a mirror draws the element once, and the GPU renderer turns that picture each frame. Only the matrix changes per frame; nothing is redrawn or uploaded again. The CPU renderer turns it on the CPU.

@@ -7,7 +7,7 @@ languages: ["rust"]
 sources: ["docs/rust.md", "bindings/rust/blenderui/src/selection.rs", "bindings/rust/blenderui/src/window.rs", "bindings/rust/blenderui/src/paint.rs", "bindings/rust/blenderui/src/style.rs", "bindings/rust/blenderui-tailwind/src/lib.rs", "bindings/rust/blenderui/tests/suite/selection.rs", "bindings/rust/blenderui/examples/selectable.rs"]
 ---
 
-Text in your elements is selectable, like on a web page. **Press and drag over a paragraph and it highlights; <Kbd keys="Ctrl+C" /> copies it.** You write nothing: every window does it, and `user-select` (or a Tailwind class) says where it should not.
+Text in your elements can be selected, as on a web page. **Press and drag over a paragraph and it highlights, and <Kbd keys="Ctrl+C" /> copies it.** You don't write any code for this, because every window does it. To say where it shouldn't work, use `user-select` or a Tailwind class.
 
 ## What the user can do
 
@@ -23,7 +23,7 @@ Text in your elements is selectable, like on a web page. **Press and drag over a
 
 The highlight uses the active theme's `selection` color, and the text keeps its color. Over text that can be selected the pointer is the I-beam, unless an element sets its own `cursor` (a link or a button keeps its hand).
 
-Some details that match a browser:
+These details match a browser:
 
 - **A drag outside the text** maps to the nearest line: above the first line selects from its start, below the last selects to its end. The selection doesn't scroll the page by itself.
 - **A drag that selected text is not a click.** A press and release without moving still is, so `on_click` keeps working on text you can also select.

@@ -7,11 +7,11 @@ order: 10
 sources: ["addons/bui-panels/README.md", "addons/bui-panels/Cargo.toml", "addons/bui-panels/build.rs", "addons/bui-panels/layout.json", "addons/bui-panels/src/lib.rs", "addons/bui-panels/src/workspace.rs", "addons/bui-panels/src/drag.rs", "addons/bui-panels/src/render.rs", "addons/bui-panels/src/nav.rs", "addons/bui-panels/src/ui/root.rs", "addons/bui-panels/examples/basic.rs", "addons/bui-panels/examples/ide.rs", "addons/bui-panels/tests/panels.rs", "addons/bui-panels/tests/markup.rs"]
 ---
 
-An editor needs more than one view on screen: a file list, a few open documents, a console, an outline. Users want to move them around, put two side by side, pull one out into its own window and find the same arrangement next time. **`bui-panels` is that layout, ready-made**, for apps built on BUI's Rust binding, `blenderui`.
+An editor shows more than one view at once: a file list, a few open documents, a console, an outline. Users want to move them around, put two side by side, pull one out into its own window and find the same arrangement next time. **`bui-panels` provides that layout** for apps built on BUI's Rust binding, `blenderui`.
 
-You describe the views your app has. The crate draws the tabs, the dividers and the menus, handles every drag, and keeps the whole arrangement in a JSON document you can save and load.
+You describe the views your app has. The crate draws the tabs, dividers and menus, handles every drag, and keeps the whole arrangement in a JSON document you can save and load.
 
-It is the BUI port of `zopra-panels` (GPUI-PANEL): the same model, layout JSON, keymap, view types and markup, on `blenderui` instead of gpui and gpui-kit. It has its own layout model and does not use BUI's screens and areas (`blenderui::screen`).
+It's the BUI port of `zopra-panels` (GPUI-PANEL), with the same model, layout JSON, keymap, view types and markup, running on `blenderui` instead of gpui and gpui-kit. It has its own layout model and doesn't use BUI's screens and areas (`blenderui::screen`).
 
 `zopra-panels` is itself a port of [Trellis](https://trellisui.com/), fractal dockable workspaces for web tools, so BUI Panels descends from Trellis by way of zopra.
 
@@ -53,10 +53,10 @@ The crate also reads Blender's icons at build time, from the checkout's `kit/int
 
 ## Two ways in
 
-There are two ways to make a workspace. Both end in the same engine.
+You can make a workspace in two ways. Both end up in the same engine.
 
-- **The `Workspace` entity.** You register view types in Rust, build a layout document and create the entity. This suits apps that open views from code.
-- **`<Workspace>` markup.** You write the layout in `rsx!`, with `<Row>`, `<Column>`, `<Stage>`, `<Panel>`, `<Float>` and `<View>`. This suits apps that already use [components and hooks](../docs/rust/rsx-and-components/).
+- **The `Workspace` entity.** You register view types in Rust, build a layout document and create the entity. Use this if your app opens views from code.
+- **`<Workspace>` markup.** You write the layout in `rsx!`, with `<Row>`, `<Column>`, `<Stage>`, `<Panel>`, `<Float>` and `<View>`. Use this if your app already uses [components and hooks](../docs/rust/rsx-and-components/).
 
 ### A workspace entity
 
@@ -188,7 +188,7 @@ The workspace fills its nearest positioned ancestor, which is the window when it
 
 ## Using a workspace
 
-These work in every workspace, with nothing to set up.
+These work in every workspace without any setup.
 
 | To | Do this |
 | --- | --- |

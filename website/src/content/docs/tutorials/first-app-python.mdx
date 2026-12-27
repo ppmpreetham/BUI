@@ -9,17 +9,17 @@ badges: ["10 minutes", "Beginner"]
 sources: ["docs/components.md", "README.md", "examples/components_demo.py", "bindings/python/bui/components/app.py"]
 ---
 
-In about ten minutes you'll have a real window with a Blender panel, a slider you can drag, a checkbox, a color picker, a button and a pie menu. It takes about 20 lines of Python, and you'll understand every one of them.
+In about ten minutes you'll have a real window with a Blender panel, a draggable slider, a checkbox, a color picker, a button and a pie menu. It's about 20 lines of Python, and by the end you'll know what each line does.
 
-We'll use BUI's **Blender components**: Python classes like `Panel` and `NumberSlider` that map one-to-one to Blender's own widgets.
+We'll use BUI's **Blender components**. These are Python classes such as `Panel` and `NumberSlider`, each mapped one-to-one to a widget in Blender itself.
 
 <Callout type="note" title="What you need">
-Python 3.11 or newer, and BUI installed with `pip install blenderui`. If you haven't done that yet, [install it first](../../start/installation/). Two minutes, tops.
+Python 3.11 or newer, and BUI installed with `pip install blenderui`. If you haven't installed it yet, [do that first](../../start/installation/). It takes about two minutes.
 </Callout>
 
 ## The finished app
 
-Here's where we're heading. Don't worry about reading it all now; we'll build it piece by piece.
+This is the finished file. You don't need to read it all yet, because we'll build it piece by piece.
 
 ```py title="first_app.py"
 from blenderui.components import (App, Panel, NumberSlider, Checkbox,
@@ -61,8 +61,8 @@ app.run()
 
    Run it with `python first_app.py`. An empty, dark window appears.
 
-   - `App` is your window. Its first argument is the title, the second is the size in pixels (width, height).
-   - `.run()` opens the window and starts the **event loop**: the part that waits for clicks and keys and keeps the window alive. Your script stays on this line until you close the window.
+   - `App` is your window. The first argument is the title and the second is the size in pixels (width, height).
+   - `.run()` opens the window and starts the **event loop**, which waits for clicks and keys and keeps the window alive. Your script stays on this line until you close the window.
 
 2. **Add a panel with a slider.**
 
@@ -74,13 +74,13 @@ app.run()
    ```
 
    - A `Panel` is Blender's collapsible box with a title. Everything after the title goes inside it.
-   - A `NumberSlider` is Blender's slider: a label, a starting value (`1.0`) and limits (`min`, `max`).
+   - A `NumberSlider` is Blender's slider. It takes a label, a starting value (`1.0`) and limits (`min`, `max`).
 
-   Run it again and drag the slider. Then click its header arrow: the panel collapses with Blender's animation.
+   Run it again and drag the slider. Then click the arrow in the panel header, and the panel collapses with Blender's animation.
 
 3. **React when the value changes.**
 
-   Widgets tell you about changes through **callbacks**: functions you hand over, which BUI calls later.
+   Widgets report changes through **callbacks**. A callback is a function you hand over and BUI calls later.
 
    ```py
    def on_size(value):
@@ -91,9 +91,9 @@ app.run()
    ```
 
    - `on_change=on_size` means "call `on_size` with the new value whenever it changes". Drag the slider and watch your terminal.
-   - `description=` is the tooltip. Hover over the slider for a moment to see it.
+   - `description=` sets the tooltip. Hover over the slider for a moment to see it.
 
-   We also gave the slider a name, `size`, so we can read it later.
+   The slider is also stored in a variable, `size`, so we can read it later.
 
 4. **Add a checkbox and a color.**
 
@@ -103,7 +103,7 @@ app.run()
    ```
 
    - `Checkbox` takes a label and whether it starts checked.
-   - `ColorSwatch` takes a label and a color as (red, green, blue, alpha), each from 0 to 1. Click it in the app: you get Blender's color picker, with the HSV wheel, a hex field and an eyedropper.
+   - `ColorSwatch` takes a label and a color as (red, green, blue, alpha), each from 0 to 1. Click it in the app and Blender's color picker opens, with the HSV wheel, a hex field and an eyedropper.
 
    Put all three in the panel: `Panel("Object", size, smooth, color)`.
 
@@ -114,7 +114,7 @@ app.run()
        print("apply:", size.value, smooth.value, color.value)
    ```
 
-   Every value component has a `.value` you can read (or set) at any time. Pass the function to a button with `Button("Apply", on_click=apply)`, after the panel.
+   Every value component has a `.value` that you can read or set at any time. Pass the function to a button with `Button("Apply", on_click=apply)`, placed after the panel.
 
 6. **Add a pie menu.**
 
@@ -123,10 +123,10 @@ app.run()
                                                 MenuItem("Edit Mode")], "Mode"))
    ```
 
-   - `app.bind("q", ...)` runs a function when you press <Kbd>Q</Kbd> in the window. It understands combinations too, like `"ctrl+s"`.
-   - `PieMenu.show(...)` opens a Blender pie menu at the pointer with the items you give it.
+   - `app.bind("q", ...)` runs a function when you press <Kbd>Q</Kbd> in the window. Key combinations work too, such as `"ctrl+s"`.
+   - `PieMenu.show(...)` opens a Blender pie menu at the pointer, with the items you pass in.
 
-   To call `bind`, we need the app in a variable, so the last lines become `app = App(...)`, then `app.bind(...)`, then `app.run()`. That's the finished file from the top of the page.
+   `bind` is a method on the app, so the app has to be in a variable. The last lines become `app = App(...)`, then `app.bind(...)`, then `app.run()`. That gives you the finished file from the top of the page.
 
 </Steps>
 
@@ -146,7 +146,7 @@ You'll see one panel titled **Object** with the slider, the checkbox and the col
   height={300}
 />
 
-Now play. Each of these works without a single extra line of code:
+Now try things out. Each of these works without any extra code:
 
 - **Drag** the slider. Hold <Kbd>Shift</Kbd> for fine control, <Kbd>Ctrl</Kbd> to snap.
 - **Click** the slider and type `2*pi` or `10/4`, then press <Kbd>Enter</Kbd>.
@@ -157,14 +157,14 @@ Now play. Each of these works without a single extra line of code:
 
 ## What just happened
 
-You described *what* the window contains, and BUI did the rest. Your Python code built a small tree: an app, holding a panel and a button; the panel holding three widgets. That tree went to BUI's C runtime, the **kit**, which:
+You described *what* the window contains, and BUI handled the rest. Your Python code built a small tree: an app holding a panel and a button, with the panel holding three widgets. That tree went to BUI's C runtime, the **kit**, which:
 
 - laid the widgets out like Blender's properties editor,
 - drew them with a port of Blender's widget code,
 - handled the mouse and keyboard with Blender's rules (everything you just tried), and
 - called your Python functions only when something changed.
 
-When nothing changes, the window costs no CPU at all. When you drag, BUI redraws only the slider, not the whole window.
+When nothing changes, the window costs no CPU at all. When you drag, BUI redraws only the slider and leaves the rest of the window alone.
 
 <Callout type="joke">
 If you pressed <Kbd>Q</Kbd> expecting to quit: that's a pie menu now. You've been Blendered.
@@ -174,7 +174,7 @@ If you pressed <Kbd>Q</Kbd> expecting to quit: that's a pie menu now. You've bee
 
 - **Change the layout.** Put widgets side by side with `Row(...)`, or line up X/Y/Z fields with `VectorField("Location", (0.0, 1.25, 0.0))`.
 - **Add a menu bar.** Pass `header=MenuBar(...)` to `App`.
-- **Test it without a window.** `app.render_raster()` draws headlessly, and `app.press(...)` / `app.release(...)` simulate input. Handy for tests.
+- **Test it without a window.** `app.render_raster()` draws headlessly, and `app.press(...)` and `app.release(...)` simulate input, which is handy in tests.
 
 ## Next steps
 

@@ -7,7 +7,7 @@ order: 15
 sources: ["tools/bui/src/main.rs", "tools/bui/src/cli.rs", "tools/bui/src/create.rs", "tools/bui/src/doctor.rs", "tools/bui/src/update.rs", "tools/bui/src/tools.rs", "tools/bui/src/flavours/mod.rs", "tools/bui/src/flavours/js.rs", "tools/bui/src/flavours/d.rs", "tools/bui/src/flavours/csharp.rs", "tools/bui/src/flavours/go.rs", "tools/bui/src/flavours/ruby.rs", "tools/bui/src/registry.rs", "tools/bui/src/project.rs", "website/public/install.sh", "website/public/install.ps1", ".github/workflows/cli.yml"]
 ---
 
-`bui` is a small program that gets you from nothing to a running BUI window. It asks what you want to write, checks that the tools for it are installed (and offers to install them), makes the project with the language's own modern setup and lints, installs the newest BUI with the language's own package manager, and later tells you what is out of date and how to fix it.
+`bui` is a small program that takes you from nothing to a running BUI window. It asks what you want to write and checks that the tools for it are installed, offering to install any that aren't. Then it makes the project with the language's own modern setup and lints, and installs the newest BUI with the language's own package manager. Later, it tells you what is out of date and how to fix it.
 
 ## Install it
 
@@ -18,7 +18,7 @@ sources: ["tools/bui/src/main.rs", "tools/bui/src/cli.rs", "tools/bui/src/create
 curl -LsSf https://bui.preetham.top/install.sh | sh
 ```
 
-It downloads the newest release for your processor (x86_64 or arm64), checks its checksum, puts `bui` in `~/.bui/bin` and adds that folder to your shell's `PATH`: in `~/.profile`, the profiles you already have, and your login shell's own file (`~/.zshrc` for zsh, the macOS default, `~/.bashrc` for bash), which it makes if it is missing. Open a new terminal afterwards.
+It downloads the newest release for your processor (x86_64 or arm64), checks its checksum and puts `bui` in `~/.bui/bin`. Then it adds that folder to your shell's `PATH` in `~/.profile`, in the profiles you already have, and in your login shell's own file (`~/.zshrc` for zsh, the macOS default, or `~/.bashrc` for bash), which it creates if it is missing. Open a new terminal afterwards.
 
 </Tab>
 <Tab label="Windows">
@@ -36,7 +36,7 @@ Works in Windows PowerShell and PowerShell 7. It puts `bui.exe` in `%USERPROFILE
 cargo install --path tools/bui --locked
 ```
 
-This builds `tools/bui` from a clone of the repository in a minute or two. It needs a Rust toolchain.
+This builds `tools/bui` from a clone of the repository, which takes a minute or two, and it needs a Rust toolchain.
 
 </Tab>
 </LangTabs>
@@ -50,7 +50,7 @@ bui new my-app        # in a new folder
 bui init              # in the folder you are in
 ```
 
-`bui` asks, one question at a time (every question is also a flag, see below):
+`bui` asks one question at a time. Every question is also a flag, described below.
 
 1. **The language.** Rust, JavaScript or TypeScript, Python, Lua, C, D, C#, Go or Ruby.
 2. **That language's choices.** JavaScript asks for the framework (React, Svelte, Vue or plain DOM), TypeScript or JavaScript, and the runtime and package manager (Bun, or Node.js with npm or pnpm). Python asks for the API: Blender's components, Qt syntax or tkinter syntax. The other languages ask nothing more.
@@ -102,7 +102,7 @@ What would fix it
 Run 1 fix now? › yes
 ```
 
-A project made with `--no-install` is finished the same way: `bui doctor` offers the commands that add BUI and the tooling at their newest versions. Nothing is installed or changed without your answer: `--fix` says yes for you, and without a terminal `bui doctor` only reports. `--all` checks every toolchain, and `--json` prints the results for editors and CI.
+A project made with `--no-install` is finished the same way: `bui doctor` offers the commands that add BUI and the tooling at their newest versions. Nothing is installed or changed without your answer. `--fix` says yes for you, and without a terminal `bui doctor` only reports. `--all` checks every toolchain, and `--json` prints the results for editors and CI.
 
 ### bui update
 
@@ -110,7 +110,7 @@ A project made with `--no-install` is finished the same way: `bui doctor` offers
 
 ## Scripts, CI and flags
 
-Every question has a flag, so a script never has to answer one:
+Every question has a flag, so a script never has to answer one. For example:
 
 ```sh
 bui new my-app --language js --framework react --typescript --pm bun --yes

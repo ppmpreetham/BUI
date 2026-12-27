@@ -7,7 +7,7 @@ languages: ["rust", "javascript", "python", "c"]
 sources: ["kit/include/BUI_kit.h", "kit/intern/shell/shell.h", "kit/intern/shell/shell.c", "kit/intern/shell/shell_win32.c", "kit/intern/shell/shell_dbus.c", "kit/intern/shell/shell_cocoa.m", "kit/intern/shell/shell_off.c", "bindings/rust/blenderui/src/shell.rs", "bindings/rust/blenderui-jsview/src/shell.rs", "bindings/node/shell.js", "bindings/python/src/buipy_shell.c", "tests/shell_test.c", "tests/shell_dbus_host.py", "features.json"]
 ---
 
-Next to its windows, an app often lives in the **desktop shell**: an icon in the tray with a menu, a notification when a long job ends, a progress bar on its taskbar button, its files in the system's recent documents. BUI does all four in the C kit (`kit/intern/shell`), so every language gets the same thing.
+Besides its windows, an app often has a presence in the **desktop shell**. That means an icon in the tray with a menu, a notification when a long job ends, a progress bar on its taskbar button, and its files in the system's recent documents. BUI handles all four in the C kit (`kit/intern/shell`), so every language gets the same behavior.
 
 Where Blender's GHOST has the part, BUI follows it: the taskbar progress is `GHOST_IWindow::setProgressBar` / `endProgressBar` and the recent files are `GHOST_ISystemPaths::addToSystemRecentFiles`. Blender has no tray or notifications; those follow tauri's `tray-icon` and `muda` and `notify-rust`.
 
@@ -18,7 +18,7 @@ Where Blender's GHOST has the part, BUI follows it: the taskbar progress is `GHO
 | **Taskbar progress** | `ITaskbarList3`, per window | The app's launcher entry (`com.canonical.Unity.LauncherEntry`: KDE, Dash to Dock, Plank) | A bar drawn on the Dock icon, as Blender does |
 | **Recent documents** | `SHAddToRecentDocs` (Explorer's recent items, the jump list's Recent) | GTK's `~/.local/share/recently-used.xbel` | `NSDocumentController` (Open Recent) |
 
-Nothing new is linked: on Windows shell32 and ole32 are loaded when first used, and on Linux libdbus-1 is loaded at run time (a machine without it, or without a session bus, just has no tray and no notifications). `BK_shell_features()` says what the build and the system have; a call for a part that is missing does nothing and returns 0 (Rust `None` / `false`, JavaScript `null` / `false`). The macOS backend is written against AppKit but has not been run on a Mac yet.
+Nothing new is linked. On Windows, shell32 and ole32 are loaded when first used. On Linux, libdbus-1 is loaded at run time, and a machine without it, or without a session bus, just has no tray and no notifications. `BK_shell_features()` says what the build and the system have; a call for a part that is missing does nothing and returns 0 (Rust `None` / `false`, JavaScript `null` / `false`). The macOS backend is written against AppKit but has not been run on a Mac yet.
 
 ## A tray icon with a menu
 
@@ -65,7 +65,7 @@ tray?.setContextMenu([
 tray?.on('click', () => console.log('clicked'))
 ```
 
-The names are Electron's (`Tray`, `setContextMenu`, `setToolTip`, `setImage`), so an Electron app's tray code ports as it is.
+The names are Electron's (`Tray`, `setContextMenu`, `setToolTip`, `setImage`), so an Electron app's tray code ports unchanged.
 
 </Tab>
 <Tab label="Python">

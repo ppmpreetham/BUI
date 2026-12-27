@@ -9,9 +9,9 @@ badges: ["15 minutes", "Windows, Linux and macOS prebuilt"]
 sources: ["docs/javascript.md", "bindings/react/examples/counter.jsx", "bindings/react/examples/counter.js", "bindings/react/README.md", "bindings/react/index.js", "bindings/node/index.js", "bindings/node/cli.js"]
 ---
 
-You know React. Here's the twist: the same components, hooks and JSX render into a **native desktop window**, drawn by BUI. There's no browser, no webview and no Electron. When you're done, one command turns the app into a single executable of about 7 MB.
+You already know React, and the same components, hooks and JSX work here. They render into a **native desktop window** that BUI draws. There's no browser, no webview and no Electron. At the end, one command turns the app into a single executable of about 7 MB.
 
-You'll build a counter with a Blender slider, learn the one thing that's different about hooks here (they hold **signals**), and ship it.
+You'll build a counter with a Blender slider, learn the one thing that's different about hooks here (they hold **signals**), and ship the result.
 
 <Callout type="warning" title="Platforms">
 The npm packages include a prebuilt native addon for **Windows x64**, **Linux x64** (glibc 2.35 or later; native windows) and **macOS**. On other systems, build the addon from source first ([installation](../../start/installation/)). On **macOS**, JavaScript runs headless for now.
@@ -29,7 +29,7 @@ The npm packages include a prebuilt native addon for **Windows x64**, **Linux x6
    bun add @blender-ui/react react
    ```
 
-   With npm, use `npm install @blender-ui/react react`. We'll use **Bun** to run the app because it reads JSX as is. Node.js 18 or newer works too; see [Running on Node.js](#running-on-nodejs).
+   With npm, use `npm install @blender-ui/react react`. We'll run the app with **Bun**, because it reads JSX directly. Node.js 18 or newer works too; see [Running on Node.js](#running-on-nodejs).
 
 2. **Write the app.**
 
@@ -65,7 +65,7 @@ The npm packages include a prebuilt native addon for **Windows x64**, **Linux x6
    bun app.jsx
    ```
 
-   A window opens. Click **Add one**, drag the slider, and watch both numbers follow.
+   A window opens. Click **Add one** and drag the slider, and both numbers follow.
 
 </Steps>
 
@@ -79,21 +79,21 @@ The npm packages include a prebuilt native addon for **Windows x64**, **Linux x6
 
 ## What's in the code
 
-- **`/** @jsxImportSource @blender-ui/react */`** tells the JSX compiler to use BUI's runtime for this file. For a whole project, set `"jsxImportSource": "@blender-ui/react"` in `tsconfig.json` or your bundler's JSX options instead.
+- **`/** @jsxImportSource @blender-ui/react */`** tells the JSX compiler to use BUI's runtime for this file. For a whole project, set `"jsxImportSource": "@blender-ui/react"` in `tsconfig.json` or in your bundler's JSX options instead.
 - **Host components are HTML elements**, as in React DOM: `<main>`, `<span>`, `<button>`. `className` takes Tailwind classes, and `style` objects work too.
-- **`<NumberSlider>`** is one of the Blender components, the real Blender widget. The others are `Button`, `Checkbox`, `Radio`, `NumberField`, `TextField`, `TextArea`, `ColorSwatch`, `Dropdown` and `ProgressBar`.
-- **`onChange`** fires when the slider's value changes; `e.target.valueAsNumber` holds the number.
+- **`<NumberSlider>`** is one of the Blender components, and it's the real Blender widget. The others are `Button`, `Checkbox`, `Radio`, `NumberField`, `TextField`, `TextArea`, `ColorSwatch`, `Dropdown` and `ProgressBar`.
+- **`onChange`** fires when the slider's value changes, and `e.target.valueAsNumber` holds the number.
 - **`render(element, options)`** opens a window and mounts your component. It returns `{ app, window, root }`.
 - **`styled`** on the body gives the whole page Blender's look. Without it, plain elements look like a browser's.
 
 ## The twist: hooks hold signals
 
-`useState` has React's name, arguments and timing, but the value it gives you is a **signal**: a box that knows who's watching it. That changes one thing, for the better:
+`useState` has React's name, arguments and timing, but the value it gives you is a **signal**, a box that knows who's watching it. That changes one thing:
 
 - **Pass the signal into JSX**, like `{count}` or `{size}`, and a change updates that one text node. `Counter` doesn't re-render at all.
-- **Read `.value` while rendering**, like `count.value > 9`, and the component re-renders when it changes, as with React.
+- **Read `.value` while rendering**, like `count.value > 9`, and the component re-renders when it changes, as it would in React.
 
-One rule follows from it: **conditions need `.value`**. A signal is an object, so it's always truthy.
+One rule follows: **conditions need `.value`**. A signal is an object, so it's always truthy.
 
 ```jsx
 {count.value > 0 && <p>You clicked!</p>}   // right
@@ -101,11 +101,11 @@ One rule follows from it: **conditions need `.value`**. A signal is an object, s
 {count && <p>Always shown</p>}             // wrong: a signal is always truthy
 ```
 
-This is why React on BUI costs about what the plain DOM-like API does: clicking **Add one** changes a single text node, with no new element tree and no diff.
+That's why React on BUI costs about what the plain DOM-like API does. Clicking **Add one** changes a single text node, with no new element tree and no diff.
 
 ## Running on Node.js
 
-Node doesn't read JSX, so either compile it (any bundler, with `jsxImportSource` set to `@blender-ui/react`) or write the same component with `createElement`, as the repository's `examples/counter.js` does:
+Node doesn't read JSX. You can compile it with any bundler, with `jsxImportSource` set to `@blender-ui/react`, or write the same component with `createElement`, as the repository's `examples/counter.js` does:
 
 ```js title="app.js"
 const { render, createElement: h, useState } = require('@blender-ui/react')
@@ -130,12 +130,12 @@ node app.js
 npx bui build app.jsx
 ```
 
-This writes `app.exe`: BUI plus the small [QuickJS](https://github.com/quickjs-ng/quickjs) JavaScript engine, with your bundled app appended. For a small React app on Windows x64, the repository measured a 7.3 MB executable that reaches its first frame in 68 ms (the size measured with the image decoders, the time in an earlier run).
+This writes `app.exe`, which is BUI plus the small [QuickJS](https://github.com/quickjs-ng/quickjs) JavaScript engine, with your bundled app appended. For a small React app on Windows x64, the repository measured a 7.3 MB executable that reaches its first frame in 68 ms (the size measured with the image decoders, the time in an earlier run).
 
 - Bundling needs [Bun](https://bun.sh) installed, even if you run the app on Node. With Bun alone, `bunx bui build app.jsx` works too.
 - Windows builds open no console window. Add `--console` to see your `console.log` output.
-- QuickJS has no Node modules (`fs`, `net` …). If your app needs them, build with `--bun` for a full Bun runtime (about 115 MB).
-- `npx bui run app.jsx` runs on the QuickJS runtime without making an executable.
+- QuickJS has no Node modules (`fs`, `net` …). If your app needs them, build with `--bun` to get a full Bun runtime (about 115 MB).
+- `npx bui run app.jsx` runs the app on the QuickJS runtime without making an executable.
 
 Prebuilt runtimes are for Windows x64, Linux x64 and macOS. On other platforms, `npm run build` in `bindings/node` builds it from source.
 

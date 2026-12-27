@@ -8,9 +8,9 @@ languages: ["python"]
 sources: ["docs/tkinter.md", "SYNTAX_COVERAGE.md", "README.md", "pyproject.toml", "bindings/python/bui/tksyntax/__init__.py", "bindings/python/bui/tksyntax/__main__.py", "bindings/python/bui/tksyntax/filedialog.py", "bindings/python/bui/filebrowser.py", "bindings/python/tests/test_tk_compat.py", "docs/getting-started.md"]
 ---
 
-tkinter is Python's built-in UI toolkit, and there's a lot of tkinter code in the world. BUI runs it. **Every public name in `tkinter` and `tkinter.ttk` exists on BUI**, 7,846 of 7,846 measured against the standard library, and nine real tkinter programs are tested to behave identically on both.
+tkinter is Python's built-in UI toolkit, and a lot of tkinter code is out there. BUI runs it. **Every public name in `tkinter` and `tkinter.ttk` exists on BUI**, 7,846 of 7,846 measured against the standard library, and nine real tkinter programs are tested to behave identically on both.
 
-Your code stays tkinter. What changes is what people see and feel: Blender's widgets, Blender's theme, and Blender's interactions on its fields.
+Your code stays tkinter. What changes is how it looks and feels: Blender's widgets and theme, and Blender's interactions on its fields.
 
 <Figure
   src="images/tkinter_items.png"
@@ -40,9 +40,9 @@ import tkinter as tk
 from tkinter import ttk
 ```
 
-**Importing by name** is the clearest choice for new code, and it unlocks BUI-only options such as `tk.Tk(gpu=True)`.
+**Importing by name** is the clearest choice for new code, and it lets you use BUI-only options such as `tk.Tk(gpu=True)`.
 
-The [tkinter tutorial](../../tutorials/tkinter-app/) walks through all three with a real program.
+The [tkinter tutorial](../../tutorials/tkinter-app/) goes through all three with a real program.
 
 ## Module map
 
@@ -68,7 +68,7 @@ The [tkinter tutorial](../../tutorials/tkinter-app/) walks through all three wit
 
 ## What you get
 
-Everything below is tkinter behaviour, implemented on BUI's C runtime.
+All of this is ordinary tkinter behaviour, implemented on BUI's C runtime.
 
 - **Geometry managers.** `pack`, `grid` and `place` with every option: `in_`, `before` and `after`, `ipadx`, `sticky`, spans, `columnconfigure` weights and `minsize`, `grid_remove`, the `*_info` and `*_slaves` methods, `grid_bbox`, `grid_location`, `grid_size` and `pack_propagate(False)`. The packer and gridder are C ports of Tk's own algorithms.
 - **Scrolling.** `xview`, `yview`, `*_moveto`, `*_scroll` and `xscrollcommand` / `yscrollcommand` work on `Listbox`, `Text`, `Treeview` and `Canvas`. `Canvas` adds `scrollregion`, `confine`, scroll increments and `scan_*`. The classic scrollable frame (a `Canvas` with `create_window` and a `<Configure>` binding) works too.
@@ -81,7 +81,7 @@ Everything below is tkinter behaviour, implemented on BUI's C runtime.
 
 ## The Blender look
 
-The look always comes from Blender's theme. Some widgets turn into their Blender twin:
+The look always comes from Blender's theme, and some widgets turn into their Blender twin:
 
 | tkinter | On BUI |
 | --- | --- |
@@ -97,7 +97,7 @@ The look always comes from Blender's theme. Some widgets turn into their Blender
 
 **Options that are accepted but don't change the drawing:** the ones that only style Tk itself, such as `relief`, `borderwidth`, `highlightthickness`, `activebackground`, `selectcolor` and `ttk.Style` settings. `cget` returns what you set, so code that reads them keeps working.
 
-On top of that, the widgets get Blender's interactions. `Spinbox` and `Scale` become Blender number fields and sliders: drag them sideways to change the value, or click and type a number or a sum such as `2*pi`. `Entry` stays a text field and keeps what you type as text. Everywhere, <Kbd keys="Ctrl+Z" /> and <Kbd keys="Ctrl+Shift+Z" /> undo and redo edits, and <Kbd>Tab</Kbd> moves to the next field. The [Blender widgets](../../concepts/blender-widgets/) page covers them all.
+The widgets also get Blender's interactions. `Spinbox` and `Scale` become Blender number fields and sliders: drag sideways to change the value, or click and type a number or a sum such as `2*pi`. `Entry` stays a text field and keeps what you type as text. <Kbd keys="Ctrl+Z" /> and <Kbd keys="Ctrl+Shift+Z" /> undo and redo edits everywhere, and <Kbd>Tab</Kbd> moves to the next field. The [Blender widgets](../../concepts/blender-widgets/) page covers them all.
 
 <Figure
   shot="python-tkinter"
@@ -123,7 +123,7 @@ For apps you run unchanged, set `BUI_GPU=1`, or call `blenderui.set_gpu(True)` b
 
 ## Behaviour notes
 
-BUI follows Tk's semantics, and its tests check them against the standard library. Some are easy to miss, on any tkinter:
+BUI follows Tk's semantics, and its tests check them against the standard library. Some of these are easy to miss on any tkinter:
 
 - `textvariable` overrides `text`, and `cget("text")` returns the variable's value.
 - A `Scale`'s `command` and `<<TreeviewSelect>>` run when the loop is idle, not inside `set()` or `selection_set()`.
@@ -138,7 +138,7 @@ BUI follows Tk's semantics, and its tests check them against the standard librar
 
 ## Limitations
 
-There are a few things BUI can't do, because nothing in it corresponds:
+A few things BUI can't do, because it has nothing that corresponds to them:
 
 - **No Tcl interpreter.** `root.tk.call(...)` handles a few common commands (`tk scaling`, `wm …`, `set`, `info patchlevel`) and raises `TclError` for the rest.
 - **`send`** raises `TclError`, as it does on Windows Tk.
@@ -147,7 +147,7 @@ There are a few things BUI can't do, because nothing in it corresponds:
 
 ## Test your app against tkinter
 
-If something behaves differently from standard tkinter, that's a bug, and there's a tool to prove it. `bindings/python/tests/test_tk_compat.py` runs small programs on both the standard library and BUI, and compares what they observe. A program is a function that takes the `tk` and `ttk` modules and returns a result:
+If something behaves differently from standard tkinter, that's a bug, and you can prove it. `bindings/python/tests/test_tk_compat.py` runs small programs on both the standard library and BUI, and compares what they observe. A program is a function that takes the `tk` and `ttk` modules and returns a result:
 
 ```py
 def prog_mine(tk, ttk):
@@ -166,7 +166,7 @@ Add your function to the `PROGRAMS` list in that file, then run it:
 python bindings/python/tests/test_tk_compat.py
 ```
 
-If the two results differ, you've found something worth [an issue](https://github.com/ppmpreetham/BUI/issues), and you already have the test case.
+If the two results differ, you've found something worth [an issue](https://github.com/ppmpreetham/BUI/issues), and you already have the test case to attach.
 
 ## Next steps
 

@@ -7,7 +7,7 @@ languages: ["rust"]
 sources: ["docs/rust.md", "bindings/rust/blenderui/src/hooks.rs", "bindings/rust/blenderui/src/lib.rs", "bindings/rust/blenderui/tests/suite/hooks.rs", "CHANGELOG.md"]
 ---
 
-State is what makes a UI feel alive: a counter that counts, a panel that remembers it's open. **Hooks give a component its own state**, and BUI re-renders the window whenever that state changes. You don't pass `cx` around, you don't wrap anything in `Rc<RefCell<…>>`, and you can write them in the style you know from Leptos or zopra, or with explicit dependency lists.
+A counter that counts or a panel that remembers it's open both need state. **Hooks give a component its own state**, and BUI re-renders the window whenever that state changes. You don't pass `cx` around and you don't wrap anything in `Rc<RefCell<…>>`. You can write hooks in the style of Leptos or zopra, or with explicit dependency lists.
 
 ## Your first hook
 
@@ -186,7 +186,7 @@ An **effect** is code that runs *after* a render, for work that isn't drawing: l
 - **`use_effect!(f, [a, b])`** is the zopra spelling. It clones each dependency into a tuple for you.
 - **`Effect::new(f)`** tracks dependencies by itself: it re-runs after any render in which a signal it read has changed. A re-render that changed nothing doesn't re-run it.
 
-Effects run after the render finishes, so they're free to write signals. That schedules another render.
+Effects run after the render finishes, so they can write signals. Doing so schedules another render.
 
 ## Derived values
 

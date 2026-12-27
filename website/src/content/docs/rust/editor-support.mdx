@@ -7,7 +7,7 @@ languages: ["rust"]
 sources: ["addons/bui-vscode/README.md", "addons/bui-zed/README.md", "bindings/rust/blenderui-macros/src/rsx.rs", "bindings/rust/blenderui-macros/src/lib.rs"]
 ---
 
-BUI ships two editor extensions in `addons/`. Both are GPL-3.0-or-later, like BUI.
+BUI has two editor extensions in `addons/`. Both are GPL-3.0-or-later, like BUI itself.
 
 ## VS Code (`addons/bui-vscode`)
 
@@ -26,7 +26,7 @@ It also adds snippets (`rsx`, `component`, `rsxfor`, `rsxif`, `rsxmatch`, `usest
 - **VSCodium, Cursor and other editors that use Open VSX:** search for **BUI rsx!** in their extensions view, or run `codium --install-extension ppmpreetham.bui-rsx` (`cursor --install-extension ...` for Cursor).
 - **Without a store** (an offline machine, or a locked-down one): download `bui-rsx-<version>.vsix` from the [latest BUI rsx! release](https://github.com/ppmpreetham/BUI/releases?q=bui-vscode&expanded=true), then run `code --install-extension bui-rsx-<version>.vsix`, or choose **⋯ > Install from VSIX...** at the top of the Extensions view.
 
-Updates arrive through the store like any extension's. You don't need the repository, Node.js or a Rust toolchain to install it.
+Updates come through the store like any other extension's. Installing it doesn't need the repository, Node.js or a Rust toolchain.
 
 <details>
 <summary>Build it from source instead</summary>
@@ -57,7 +57,7 @@ Zed extensions can't extend the built-in Rust injections, which hardcode macro n
 
 ### Install it
 
-The extension isn't in Zed's extension registry yet, so you install it as a *dev extension* from a copy of the repository. You need Git and an internet connection: Zed downloads the grammar and compiles it itself.
+The extension isn't in Zed's extension registry yet, so you install it as a *dev extension* from a copy of the repository. You need Git and an internet connection, because Zed downloads the grammar and compiles it itself.
 
 <Steps>
 

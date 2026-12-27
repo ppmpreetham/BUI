@@ -8,13 +8,13 @@ languages: ["cpp", "c", "python", "rust", "imgui"]
 sources: ["docs/imgui.md", "bindings/imgui/README.md", "bindings/imgui/gen/coverage.json", "bindings/imgui/imgui_impl_bui.h", "bindings/imgui/blender/README.md"]
 ---
 
-Before you pick a language, you'll want to know: **does it have the function I need?** This page answers that with exact numbers, counted by the generator itself, and tells you where to go for anything a binding skips.
+Before you pick a language, you'll want to know **whether it has the function you need.** This page answers with exact numbers, counted by the generator itself, and says where to look for anything a binding skips.
 
-Short version: C++ and C have everything. Python and safe Rust have everything except functions that take a C `va_list`, an untyped `void*` or a C callback, and each of those has a typed alternative.
+In short, C++ and C have everything. Python and safe Rust have everything except functions that take a C `va_list`, an untyped `void*` or a C callback, and each of those has a typed alternative.
 
 ## What's vendored
 
-BUI ships **Dear ImGui 1.93.1 WIP** (`IMGUI_VERSION_NUM 19302`) in `bindings/imgui/extern/imgui`, under its MIT license. Only the core files, `imconfig.h`, the `imstb_*.h` headers and `misc/cpp/imgui_stdlib.*` are vendored, not ImGui's own `backends/`: BUI brings its own.
+BUI ships **Dear ImGui 1.93.1 WIP** (`IMGUI_VERSION_NUM 19302`) in `bindings/imgui/extern/imgui`, under its MIT license. Only the core files, `imconfig.h`, the `imstb_*.h` headers and `misc/cpp/imgui_stdlib.*` are vendored. ImGui's own `backends/` aren't, because BUI brings its own.
 
 That version has **399 functions in `namespace ImGui`** (overloads counted separately, obsolete ones left out; 14 of them are `...V` functions taking a `va_list`) and **264 methods and constructors** on its structs (223 methods, 41 constructors). The bindings add a default constructor to the 9 structs that declare none, which makes 273.
 
@@ -58,7 +58,7 @@ All of these are in C and in Rust's `sys`.
 
 ## Regenerating the bindings
 
-The C, Python and Rust bindings are **generated** from `imgui.h`, so they never drift from ImGui. The generator is standard-library Python, with no other dependencies:
+The C, Python and Rust bindings are **generated** from `imgui.h`, so they never drift from ImGui. The generator is plain Python using only the standard library:
 
 ```sh
 py -3 -I bindings/imgui/gen/gen.py
@@ -73,9 +73,9 @@ It parses `imgui.h` (declarations, enums and flags, typedefs, structs with their
 | `bindings/rust/blenderui-imgui/src/sys.rs`, `safe.rs` | The Rust FFI and safe layer |
 | `bindings/imgui/gen/coverage.json` | What each language binds, and why not |
 
-Hand-written, by contrast: the C backend API (`cimgui_impl_bui.h/.cpp`), the Python runtime and module, `blenderui.imgui`'s `run` and `HeadlessApp`, the Rust `lib.rs` (helpers, `Owned`, the runner), the examples and the tests.
+The parts written by hand are the C backend API (`cimgui_impl_bui.h/.cpp`), the Python runtime and module, `blenderui.imgui`'s `run` and `HeadlessApp`, the Rust `lib.rs` (helpers, `Owned`, the runner), the examples and the tests.
 
-**Updating ImGui:** copy the same files from a newer checkout, run the generator, and rebuild. The C++ compiler checks every C struct layout (`static_assert`s in `cimgui.cpp`), and `imgui::sys::layout_mismatches()` checks the Rust ones. If you use the [Blender-widgets](../blender-widgets/) build, `bindings/imgui/blender/rebase.py` merges ImGui's changes into the widget copy.
+**Updating ImGui:** copy the same files from a newer checkout, run the generator and rebuild. The C++ compiler checks every C struct layout (`static_assert`s in `cimgui.cpp`), and `imgui::sys::layout_mismatches()` checks the Rust ones. If you use the [Blender-widgets](../blender-widgets/) build, `bindings/imgui/blender/rebase.py` merges ImGui's changes into the widget copy.
 
 ## The Blender style
 
@@ -101,14 +101,14 @@ Hand-written, by contrast: the C backend API (`cimgui_impl_bui.h/.cpp`), the Pyt
 
 ## Known gaps
 
-The backend's own gaps, in every language:
+The backend's own gaps, which apply in every language:
 
 - **IME** candidate window placement isn't forwarded. **Gamepads** and **multi-viewports** aren't supported. <ComingSoon inline />
 - **Punctuation keys on Windows** arrive only as text, so `ImGuiKey_Comma` and friends are pressed and released at once there. X11 sends real key names and releases.
 - **Losing window focus** isn't forwarded by the kit (clicking another BUI widget is). Held modifiers are corrected by the next input event.
 - **macOS** still feeds wheel steps, not precise deltas.
 
-And the binding-level limits:
+And the limits at the binding level:
 
 - **One thread.** Dear ImGui has one current context: create apps and call ImGui from one thread. Python and Rust references to ImGui objects (draw lists, IO, fonts) are borrowed, so don't keep them past their context.
 - **Assertions.** In release builds `IM_ASSERT` is off and ImGui recovers from most API misuse (`io.ConfigErrorRecovery`). With assertions on, misuse aborts the process, from every language.

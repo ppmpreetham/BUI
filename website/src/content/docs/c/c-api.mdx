@@ -8,9 +8,9 @@ languages: ["c", "cpp"]
 sources: ["docs/c-api.md", "kit/include/BUI_kit.h", "gpu/include/GPU_raster.h", "examples/kit_hello.c", "examples/CMakeLists.txt", "kit/intern/kit_core.c", "kit/intern/kit_touch.c", "CMakeLists.txt"]
 ---
 
-**The kit is BUI's runtime, written in C, and `BUI_kit.h` is its whole public API.** Use it directly and you get Blender's widgets, layout, input handling and damage rendering with nothing in between: no interpreter, no garbage collector, one static library.
+**The kit is BUI's runtime, written in C, and `BUI_kit.h` is its whole public API.** Call it directly and you get Blender's widgets, layout, input handling and damage rendering with nothing in between: no interpreter, no garbage collector, one static library.
 
-It's a **retained-mode** API: you build a tree of widgets once, change their properties when your data changes, and the kit redraws only what changed.
+The API is **retained-mode**. You build the widget tree once and change properties when your data changes. The kit redraws only what changed.
 
 <Figure
   src="images/c-kit-hello.png"
@@ -22,18 +22,18 @@ It's a **retained-mode** API: you build a tree of widgets once, change their pro
 
 ## Link it
 
-Add BUI to your CMake project and link `bui::kit` (it pulls in `bui::gpu` and `bui::core`):
+Add BUI to your CMake project and link `bui::kit`, which pulls in `bui::gpu` and `bui::core`:
 
 ```cmake title="CMakeLists.txt"
 add_subdirectory(BUI)
 target_link_libraries(myapp PRIVATE bui::kit)
 ```
 
-Then `#include "BUI_kit.h"`. The header is the reference: every function has a one-line comment. The [installation page](../../start/installation/) covers compilers and platforms.
+Then `#include "BUI_kit.h"`. The header is the reference, and every function in it has a one-line comment. The [installation page](../../start/installation/) covers compilers and platforms.
 
 ## The shape of a kit program
 
-Every kit program does the same five things. Here they are, from `examples/kit_hello.c`:
+Every kit program does the same five things. `examples/kit_hello.c` shows them in order:
 
 ```c title="kit_hello.c"
 #include <stdio.h>
@@ -92,7 +92,7 @@ int main(void)
 }
 ```
 
-Build it from a clone of BUI with `cmake -S . -B build -DBUI_BUILD_EXAMPLES=ON`, then `cmake --build build --target bui_kit_hello`. The [C tutorial](../../tutorials/first-app-c/) walks through it line by line. The rest of this page is the map.
+Build it from a clone of BUI with `cmake -S . -B build -DBUI_BUILD_EXAMPLES=ON`, then `cmake --build build --target bui_kit_hello`. The [C tutorial](../../tutorials/first-app-c/) goes through it line by line. The rest of this page is a map of the API.
 
 <Figure
   shot="c-kit-app"
@@ -102,7 +102,7 @@ Build it from a clone of BUI with `cmake -S . -B build -DBUI_BUILD_EXAMPLES=ON`,
 
 ## Nodes
 
-A **node** is one thing in the interface: a button, a slider, a panel, a whole file browser. Create one by type name, then add it to a parent.
+A **node** is one element of the interface, whether that's a button, a slider, a panel or a whole file browser. You create it by type name and then add it to a parent.
 
 ```c
 BKNode *panel = BK_node_new("panel");
@@ -122,7 +122,7 @@ The node types: `frame column row grid box panel tabs sidetabs scroll scrollbar 
 
 ## Properties
 
-Nodes are configured by **named properties**, so the API stays small:
+You configure a node through **named properties**, which keeps the API small:
 
 ```c
 BK_set_str(field, "label", "Width");
@@ -134,16 +134,16 @@ BK_set_strs(dropdown, "items", modes, 3);
 ```
 
 - **Setters and getters:** `BK_set_num`, `BK_set_str`, `BK_set_color`, `BK_set_strs`, and `BK_get_num`, `BK_get_str`, `BK_get_color`, `BK_strs_count`, `BK_strs_get`.
-- **Unknown keys** make a setter return 0, so typos don't pass silently if you check.
-- **`"value"` vs `"set_value"`:** setting `"value"` changes the value quietly. Setting `"set_value"` changes it *and* notifies your host, as if the user had done it.
+- **Unknown keys** make a setter return 0, so a typo gets caught if you check the result.
+- **`"value"` vs `"set_value"`:** setting `"value"` changes the value quietly. Setting `"set_value"` changes it and also notifies your host, as if the user had done it.
 - **Common keys:** `"value"`, `"text"`, `"label"`, `"min"`, `"max"`, `"items"`, `"enabled"`, `"visible"`.
-- **The browser look:** `"html"` set to 1 draws a node like a browser's form control instead of Blender's. Values, events and the other properties behave the same. `"radius"` (CSS px, negative for the default 2px) sets its corner radius; the Blender look takes its roundness from the theme instead.
+- **The browser look:** setting `"html"` to 1 draws a node like a browser's form control instead of Blender's. Values, events and the other properties behave the same. `"radius"` (CSS px, negative for the default 2px) sets its corner radius; the Blender look takes its roundness from the theme instead.
 
 The full list of keys lives in `kit_props` in `kit/intern/kit_core.c`.
 
 ## Layout
 
-The kit lays out the children of a `frame` (or `canvas`) with **three geometry managers**, ported from the Tk toolkit: `pack` stacks children along a side, `grid` puts them in rows and columns, and `place` positions them exactly:
+The children of a `frame` (or `canvas`) are laid out by one of **three geometry managers**, ported from the Tk toolkit. `pack` stacks children along a side, `grid` puts them in rows and columns, and `place` positions them exactly:
 
 ```c
 BK_geom_set_manager(child, BK_GEOM_GRID);
@@ -163,7 +163,7 @@ With any manager, `reqwidth` and `reqheight` override the natural size. `BK_fram
 
 ## The context and the host
 
-A **context** (`BKContext`) is one interface's live state: input, popups, focus and undo. A **host** (`BKHost`) is whoever shows it on screen: a native window, Qt, a game engine, a test.
+A **context** (`BKContext`) holds the live state of one interface: input, popups, focus and undo. A **host** (`BKHost`) is whatever puts it on screen, such as a native window, Qt, a game engine or a test.
 
 ```c
 BKContext *ctx = BK_context_new(root);
@@ -184,19 +184,19 @@ The host is a struct of optional callbacks:
 | `schedule(data, ms, timer)` | Call `BK_timer(ctx, timer)` in `ms` milliseconds |
 | `emit(data, node, kind, ref, a, b)` | Something happened that your app cares about |
 
-A `BKWindow` fills in all of them except `emit`, which you keep. If you host the kit yourself, the [embedding page](../embedding/) shows how.
+A `BKWindow` fills in all of them except `emit`, which stays yours. If you host the kit yourself, the [embedding page](../embedding/) shows how.
 
 **Input goes in** through `BK_press`, `BK_release`, `BK_motion`, `BK_cancel` (the host lost the pointer mid-press: the pressed widget's interaction is cancelled as Escape cancels it, moved or not, the press ends with no click, and every finger on the screen is cancelled too), `BK_wheel`, `BK_scroll` (precise deltas), `BK_scroll_px` (exact pixels), `BK_key`, `BK_key_release`, `BK_button` and `BK_context_menu`. Each returns non-zero when something changed.
 
-**Touch screens and trackpads** go in through `BK_touch(ctx, id, BK_TOUCH_DOWN | MOVE | UP | CANCEL, x, y, time_ms, mods)`, one call per finger, and `BK_magnify` / `BK_rotate` for a trackpad's pinch and turn. The kit makes taps, scrolls, flings, long presses and two-finger gestures of them, the same on every platform, and marks what it makes with `BK_FROM_TOUCH` in the mods. The window hosts do this for you; [Touch and gestures](../../concepts/touch/) has the model and a host example.
+**Touch screens and trackpads** go in through `BK_touch(ctx, id, BK_TOUCH_DOWN | MOVE | UP | CANCEL, x, y, time_ms, mods)`, one call per finger, and `BK_magnify` / `BK_rotate` for a trackpad's pinch and turn. From those, the kit builds taps, scrolls, flings, long presses and two-finger gestures, the same on every platform, and it marks what it builds with `BK_FROM_TOUCH` in the mods. The window hosts do all this for you. [Touch and gestures](../../concepts/touch/) has the model and a host example.
 
-**Input methods (IME)** follow Blender's model (`GHOST_ImeWin32`, `wmIMEData`). The IME is off until a text field or text area is being edited, so shortcuts keep working with a CJK keyboard. A window host forwards the platform's composition events with `BK_ime_event(ctx, BK_IME_COMPOSITION_START | BK_IME_COMPOSITION | BK_IME_COMPOSITION_END, &event)`, where `BKImeEvent` carries the committed `result`, the `composite` text still being composed, the IME `cursor_pos` and the `sel_start`/`sel_end` clause being converted. After each render it calls `BK_ime_state(ctx, &state)`, which returns non-zero only when the IME must be started, ended or moved (`state.enabled`, `state.restart`, `state.x`, `state.y` is where the candidate window goes). The kit draws the composition underlined at the caret and inserts the result like typed text. The Windows window host does all of this; an embedder with its own window can use the same two calls. Number fields and password fields take no IME.
+**Input methods (IME)** follow Blender's model (`GHOST_ImeWin32`, `wmIMEData`). The IME stays off until a text field or text area is being edited, so shortcuts keep working with a CJK keyboard. A window host forwards the platform's composition events with `BK_ime_event(ctx, BK_IME_COMPOSITION_START | BK_IME_COMPOSITION | BK_IME_COMPOSITION_END, &event)`, where `BKImeEvent` carries the committed `result`, the `composite` text still being composed, the IME `cursor_pos` and the `sel_start`/`sel_end` clause being converted. After each render it calls `BK_ime_state(ctx, &state)`, which returns non-zero only when the IME must be started, ended or moved (`state.enabled`, `state.restart`, `state.x`, `state.y` is where the candidate window goes). The kit draws the composition underlined at the caret and inserts the result like typed text. The Windows window host does all of this, and an embedder with its own window can use the same two calls. Number fields and password fields take no IME.
 
-**Frames come out** of `BK_render(ctx, raster, w, h, full)`. It redraws only damaged regions (unless `full`) and returns how many it redrew: 0 means nothing changed.
+**Frames come out** of `BK_render(ctx, raster, w, h, full)`. Unless you pass `full`, it redraws only the damaged regions, and it returns how many it redrew. 0 means nothing changed.
 
 ## Events
 
-Your `emit` callback gets `(data, node, kind, ref, a, b)`. The `kind`s you'll use most:
+Your `emit` callback receives `(data, node, kind, ref, a, b)`. These are the `kind`s you'll meet most often:
 
 | Kind | Meaning |
 | --- | --- |
@@ -206,9 +206,9 @@ Your `emit` callback gets `(data, node, kind, ref, a, b)`. The `kind`s you'll us
 | `BK_EV_SUBMIT` | A text field was confirmed with <Kbd>Enter</Kbd> |
 | `BK_EV_RENAME`, `BK_EV_ACTIVATE`, `BK_EV_TOGGLE`, `BK_EV_BROWSE` | List and tree renames, double-clicks, toggle columns, path-field browse buttons |
 
-Set a node's `"events"` property to also get raw input: `PRESS`, `RELEASE`, `DOUBLE`, `MOTION`, `ENTER`, `LEAVE`, `KEY`, `KEYRELEASE`, `WHEEL`, `CONFIGURE` and `GESTURE` (a pinch or a turn: `ref` is `"mods kind x y"`, `a` the amount). Scroll views add `VIEW` (with `"viewevents"`) and `SCROLL`.
+To get raw input as well, set a node's `"events"` property: `PRESS`, `RELEASE`, `DOUBLE`, `MOTION`, `ENTER`, `LEAVE`, `KEY`, `KEYRELEASE`, `WHEEL`, `CONFIGURE` and `GESTURE` (a pinch or a turn: `ref` is `"mods kind x y"`, `a` the amount). Scroll views add `VIEW` (with `"viewevents"`) and `SCROLL`.
 
-Keyboard shortcuts are one line: `BK_bind(ctx, "ctrl+s", ref)` sends `BK_EV_CALL` with your `ref`.
+A keyboard shortcut takes one line: `BK_bind(ctx, "ctrl+s", ref)` sends `BK_EV_CALL` with your `ref`.
 
 ## Windows
 
@@ -228,7 +228,7 @@ BK_window_free(win);
 
 ## Custom nodes
 
-A `custom` node hands its drawing and input to you. Use it for your own editor, or to host another UI system: [Dear ImGui runs on one](../../imgui/cpp/#imgui-inside-a-bui-interface).
+A `custom` node leaves its drawing and input to you. Use it for an editor of your own, or to host another UI system: [Dear ImGui runs on one](../../imgui/cpp/#imgui-inside-a-bui-interface).
 
 ```c
 static int my_event(void *data, BKNode *node, const BKCustomEvent *e) { return 0; }
@@ -272,12 +272,12 @@ BK_custom_set(node, &cls, my_data);
 | Text shadow | `BK_set_text_shadow(on)`, `BK_text_shadow()`: Blender's UI text shadows, on by default |
 
 <Callout type="joke">
-`BK_eval_number` is the same expression evaluator that lets Blender users type `2*pi` into a rotation field. Now your C program can, too. Your calculator app may feel threatened.
+`BK_eval_number` is the evaluator that lets Blender users type `2*pi` into a rotation field. Now your C program can do it too. Your calculator app may feel threatened.
 </Callout>
 
 ## Versioning and stability
 
-The C API is versioned with BUI itself, as `MAJOR.MINOR.PATCH`. `BUI_kit.h` says which version it is, and the library reports its own:
+The C API carries BUI's own version number, `MAJOR.MINOR.PATCH`. `BUI_kit.h` states which version it is, and the library reports its own:
 
 ```c
 #include "BUI_kit.h"
@@ -294,7 +294,7 @@ if (BK_version() != BUI_KIT_VERSION) {
 
 The macros are `BUI_KIT_VERSION_MAJOR`, `_MINOR`, `_PATCH`, `BUI_KIT_VERSION_STRING` (`"0.5.1"`) and `BUI_KIT_VERSION` (one number: 0.5.1 is 501, 1.2.3 is 10203). The Python wheels, Rust crates and npm packages carry the same number, and a release is refused when any of them differs.
 
-**Before 1.0 there is no promise that the API stays the same.** Any release may add to it, and a release may change or remove a function. Every change that breaks existing code is listed under "C API changes" in `CHANGELOG.md`, with what to use instead. Pin a release number, not a commit.
+**Before 1.0 there is no promise that the API stays the same.** Any release may add to it, and a release may change or remove a function. Every change that breaks existing code is listed under "C API changes" in `CHANGELOG.md`, along with what to use instead. Pin a release number, not a commit.
 
 **From 1.0 on, semantic versioning:**
 
@@ -303,7 +303,7 @@ The macros are `BUI_KIT_VERSION_MAJOR`, `_MINOR`, `_PATCH`, `BUI_KIT_VERSION_STR
 - a PATCH release only fixes bugs;
 - a function marked `BUI_DEPRECATED` stays for at least one MINOR release, and the compiler warns where you use it.
 
-**ABI.** Nodes, contexts and the other handles are opaque and stay that way. The structs you fill in or read (`BKHost`, `BKMenuSpec`, `BKImageInfo`, `BKImageStats`, `BKCanvasItem`, `BKCustomEvent`) can gain fields before 1.0, so rebuild against the header of the library you link.
+**ABI.** Nodes, contexts and the other handles are opaque and will stay opaque. The structs you fill in or read (`BKHost`, `BKMenuSpec`, `BKImageInfo`, `BKImageStats`, `BKCanvasItem`, `BKCustomEvent`) can gain fields before 1.0, so rebuild against the header that matches the library you link.
 
 ## Next steps
 

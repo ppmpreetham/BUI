@@ -7,7 +7,7 @@ languages: ["rust"]
 sources: ["docs/rust.md", "bindings/rust/blenderui/src/layout.rs", "bindings/rust/blenderui/src/style.rs", "bindings/rust/blenderui/tests/suite/headless.rs", "bindings/rust/blenderui/tests/suite/modern_css.rs", "bindings/rust/blenderui/tests/suite/effects.rs", "bindings/rust/blenderui/Cargo.toml"]
 ---
 
-Getting boxes to sit where you want is most of UI work. **BUI lays out your elements with the CSS layout rules**: block flow, flexbox, grid and tables, following the W3C specs. Under the hood it's [taffy](https://github.com/DioxusLabs/taffy), the Rust layout engine, with BUI's own line boxes and tables on top.
+Most UI work is getting boxes to sit where you want them. **BUI lays out your elements with the CSS layout rules**: block flow, flexbox, grid and tables, following the W3C specs. The engine underneath is [taffy](https://github.com/DioxusLabs/taffy), a Rust layout library, and BUI adds its own line boxes and tables on top.
 
 ## Block flow
 
@@ -138,7 +138,7 @@ With that, one wheel notch (or Page Up / Down) moves exactly one page. A touch o
 @container side (max-width: 150px) { .label { display: none } }
 ```
 
-Queries use the container's size from the previous layout. When that size changes, the window simply renders once more.
+Queries use the container's size from the previous layout. When that size changes, the window renders once more.
 
 ## Right-to-left text
 
@@ -156,7 +156,7 @@ Right-to-left text is reordered but not shaped, so Arabic letters don't join yet
 
 ## How it's fast
 
-Your `render()` builds a fresh element tree every frame, but layout doesn't start from zero. The taffy tree persists between frames and is reconciled by key, so only subtrees that changed are laid out again. The repository's tests check that an incrementally updated frame matches a fresh render pixel for pixel.
+Your `render()` builds a fresh element tree every frame, but layout doesn't start over each time. The taffy tree persists between frames and is reconciled by key, so only subtrees that changed are laid out again. The repository's tests check that an incrementally updated frame matches a fresh render pixel for pixel.
 
 <Callout type="joke">
 Centering a div takes one line here: `.flex().items_center().justify_center()`. We checked. Twice.

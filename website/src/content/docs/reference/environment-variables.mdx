@@ -6,7 +6,7 @@ order: 10
 sources: ["docs/getting-started.md", "kit/intern/kit_core.c", "gpu/intern/gpu_raster.c", "gpu/intern/gpu_d3d11.c", "gpu/intern/gpu_gl.c", "kit/intern/kit_frame.c", "kit/intern/kit_window_win32.c", "kit/intern/kit_window_x11.c", "kit/intern/kit_window_cocoa.m", "kit/intern/kit_fsmenu.c", "kit/intern/kit_filebrowser_posix.c", "kit/intern/kit_filebrowser_win32.c", "bindings/python/bui/__init__.py", "bindings/python/bui/host.py", "bindings/python/bui/theme.py", "bindings/python/bui/filebrowser.py", "bindings/rust/blenderui/src/prof.rs", "bindings/rust/blenderui-sys/build.rs", "bindings/rust/blenderui-qjs/src/main.rs", "bindings/node/index.js", "gpu/tests/test_gpu_parity.c", "bindings/imgui/tests/test_imgui_bui.cpp"]
 ---
 
-Environment variables let you change how any BUI app runs without touching its code: switch renderers, pick the light theme, force a UI scale, swap the font, or print timings. Most are read by the C library, so they work the same from every language; a few are for one binding, and the tables say which.
+Environment variables change how a BUI app runs without touching its code. You can switch renderers, pick the light theme, force a UI scale, swap the font or print timings. Most are read by the C library, so they behave the same from every language. A few belong to one binding, and the tables say which.
 
 Set one for a single run like this:
 
@@ -34,7 +34,7 @@ set BUI_GPU=1 && python my_app.py
 </Tab>
 </Tabs>
 
-**Variables usually win over code.** Where a variable and an API call set the same thing (`BUI_GPU` and `bui.set_gpu()`, say), the variable takes precedence over the app-wide setting, so you can override an app from outside. `BUI_THEME` is the exception: it's only the starting theme.
+**Variables usually win over code.** When a variable and an API call set the same thing (`BUI_GPU` and `bui.set_gpu()`, say), the variable takes precedence over the app-wide setting, so you can override an app from outside. `BUI_THEME` is the exception. It's only the starting theme.
 
 **On/off values.** For the on/off variables below, BUI looks at the first character: `1`, `y`, `Y`, `t` or `T` means on, anything else means off, and an empty or unset variable means "not set". So `BUI_GPU=yes` and `BUI_GPU=true` work too. The exceptions are noted.
 
@@ -120,7 +120,7 @@ These are read while building, not at run time.
 | `BUI_EXAMPLE_SECONDS` | A number | The JavaScript and React counter examples quit after this many seconds | `bindings/node/examples/counter.js`, `bindings/react/examples/counter.jsx` |
 
 <Callout type="note" title="FreeType's own variables">
-BUI vendors FreeType, which reads a few variables of its own (such as `FREETYPE_PROPERTIES`). BUI doesn't rely on them; see FreeType's documentation if you need them.
+BUI vendors FreeType, which reads a few variables of its own (such as `FREETYPE_PROPERTIES`). BUI doesn't rely on them. If you need them, see FreeType's documentation.
 </Callout>
 
 ## Next steps

@@ -8,7 +8,7 @@ page: roadmap/
 sources: ["README.md", "docs/qt.md", "docs/rust.md", "docs/imgui.md", "docs/javascript.md", "docs/publishing.md"]
 ---
 
-Here's the honest picture. Most of BUI works today, a few parts are partial, and some are still plans. This page tells you which is which, so you never have to guess.
+Most of BUI works today, a few parts are partial, and some are still plans. This page says which is which.
 
 Each row has a status: **Works** when it works and is tested, **Partial** when common cases work but pieces are missing, **Experimental** when it's written but not yet proven on real hardware, and **Planned** when it's planned but not built.
 
@@ -70,7 +70,7 @@ Each row has a status: **Works** when it works and is tested, **Partial** when c
 
 <ComingSoon feature="React on WebAssembly">
 
-This is the one people ask about most. A Rust app already runs in a browser `<canvas>` ([WebAssembly](../docs/rust/webassembly/)); the plan is for `@blender-ui/react` to work there unchanged.
+People ask about this one most. A Rust app already runs in a browser `<canvas>` ([WebAssembly](../docs/rust/webassembly/)); the plan is for `@blender-ui/react` to work there unchanged.
 
 </ComingSoon>
 
@@ -88,7 +88,7 @@ The documentation grows alongside BUI. These lists come straight from the pages 
 
 ## Help make it happen
 
-The quickest wins are the experimental rows: if you use Wayland, trying the native Wayland host and reporting what happens is enormously useful. On a Mac with an older macOS, the [macOS testing guide](https://github.com/ppmpreetham/BUI/blob/main/docs/macos-testing.md) walks you through it. Bug reports, missing tkinter or Qt behaviour, CSS features and docs are all welcome too. Start with [CONTRIBUTING.md](https://github.com/ppmpreetham/BUI/blob/main/CONTRIBUTING.md).
+The quickest wins are the experimental rows. If you use Wayland, try the native Wayland host and report what happens; that helps a lot. On a Mac with an older macOS, the [macOS testing guide](https://github.com/ppmpreetham/BUI/blob/main/docs/macos-testing.md) walks you through it. Bug reports, missing tkinter or Qt behaviour, CSS features and docs fixes are welcome too. Start with [CONTRIBUTING.md](https://github.com/ppmpreetham/BUI/blob/main/CONTRIBUTING.md).
 
 <Callout type="joke">
 Our roadmap has no dates on it. Like a good render, it's done when the noise goes away.

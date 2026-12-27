@@ -7,9 +7,9 @@ languages: ["python", "rust", "javascript", "c"]
 sources: ["docs/getting-started.md", "README.md", "ARCHITECTURE.md", "kit/CMakeLists.txt", "kit/intern/kit_window_win32.c", "kit/intern/kit_window_x11.c", "kit/intern/kit_window_cocoa.m", "bindings/python/bui/host.py", "bindings/rust/blenderui-sys/build.rs", "docs/javascript.md", "docs/rust.md", "docs/components.md"]
 ---
 
-A **window host** is the small piece of BUI that talks to your operating system. It opens the window, shows the frame BUI drew, and passes the mouse and keyboard back to the kit. You rarely think about it, and that's the point: the right one is picked for you.
+A **window host** is the small piece of BUI that talks to your operating system. It opens the window, shows the frame BUI drew, and passes the mouse and keyboard back to the kit. You rarely have to think about it, because BUI picks the right one for you.
 
-This page explains each host, how to choose one yourself, and what to expect on each platform.
+This page covers each host, how to pick one yourself, and what to expect on each platform.
 
 ## The hosts at a glance
 
@@ -22,13 +22,13 @@ This page explains each host, how to choose one yourself, and what to expect on 
   ["<strong>Headless</strong>", "done", "Anywhere. No window: tests and screenshots"],
 ]} />
 
-All of them run the same kit, so your UI looks and behaves the same in each. They differ in how pixels reach the screen and how input arrives.
+All of them run the same kit, so your UI looks and behaves the same on each. They differ only in how pixels reach the screen and how input arrives.
 
 ## Native windows
 
 The native hosts are written in C (`kit/intern/kit_window_win32.c`, `kit_window_x11.c`, `kit_window_cocoa.m`). Input goes straight into the kit, and only the changed tiles are put on screen. Nothing on the input → render → present path leaves C, which is why an input event reaches the screen in about 0.06 ms.
 
-Every native host gives you:
+Every native host provides:
 
 - **HiDPI** that follows the display (see [below](#hidpi-and-scaling)).
 - **Clipboard** copy and paste.
@@ -59,12 +59,12 @@ A port of Blender's own Cocoa code (GHOST's `GHOST_SystemCocoa.mm` and `GHOST_Wi
 - The renderer is the CPU raster; there's no GPU renderer on macOS yet.
 
 <Callout type="tip" title="Have a Mac?">
-Running the Cocoa host and reporting what happens is one of the most useful things you can do for BUI right now. See [Contributing](../../project/contributing/).
+Running the Cocoa host and reporting what happens would help BUI more than almost anything else right now. See [Contributing](../../project/contributing/).
 </Callout>
 
 ## The Tk window (Python)
 
-Python can also show BUI in a standard `tkinter` window. The Tk window displays the kit's frame and forwards input to it. The UI and the API are identical; presenting is just a little slower.
+Python can also show BUI in a standard `tkinter` window. The Tk window displays the kit's frame and forwards input to it. The UI and the API are the same. Putting the frame on screen is a little slower.
 
 BUI uses it automatically where no native host works. To force it:
 
@@ -118,7 +118,7 @@ Headless windows run on a virtual clock that tests advance by hand, so animation
 
 ## HiDPI and scaling
 
-On a high-density display, BUI scales its widgets up so they stay a comfortable size. The scale comes from:
+On a high-density display, BUI scales its widgets up so they stay a usable size. The scale comes from:
 
 | Platform | Source |
 | --- | --- |
@@ -162,7 +162,7 @@ All Python windows share one event loop in `bui.host`:
 
 <CardGrid>
   <Card title="Platforms" href="docs/reference/platforms/" icon="monitor" kicker="Reference">
-    The full matrix: languages, renderers and packages per OS.
+    The full matrix of languages, renderers and packages per OS.
   </Card>
   <Card title="Damage rendering" href="docs/concepts/damage-rendering/" icon="zap" kicker="Concepts">
     How hosts put only the changed tiles on screen.

@@ -7,7 +7,7 @@ languages: ["python"]
 sources: ["bindings/python/bui/components/__init__.py", "bindings/python/bui/components/app.py", "bindings/python/bui/components/core.py", "bindings/python/bui/components/containers.py", "bindings/python/bui/components/widgets.py", "bindings/python/bui/components/views.py", "bindings/python/bui/components/menus.py", "bindings/python/bui/components/editors.py", "bindings/python/bui/components/templates.py", "bindings/python/bui/components/nodes.py", "docs/components.md", "examples/components_demo.py"]
 ---
 
-This page lists everything `blenderui.components` exports, with the exact signatures from the source. When you know what you want and need the argument names, you're in the right place. For how the pieces fit together, start with the [components guide](../components/).
+This page lists everything `blenderui.components` exports, with the signatures taken from the source. Come here when you know which component you want and need its argument names. To see how the pieces fit together, start with the [components guide](../components/).
 
 **Reading the signatures:** arguments after `*` are keyword-only. Every component also accepts the [common keywords](#common-keywords) below, and every value component the [value keywords](#value-components).
 
@@ -248,7 +248,7 @@ blur = Node("Blur", inputs=[("Image", "color"), ("Radius", "float", 4.0)], outpu
   height={260}
 />
 
-Editing works as in Blender: click selects (<Kbd>Shift</Kbd> toggles), drag moves the selection (<Kbd>Ctrl</Kbd> snaps), drag on empty space box-selects, drag from a socket to link, drag a linked input to pick its link up, and <Kbd>Ctrl</Kbd>+right-drag cuts links. Middle mouse pans, the wheel and <Kbd>Ctrl</Kbd>+middle mouse zoom, <Kbd>Ctrl</Kbd>+wheel and <Kbd>Shift</Kbd>+wheel pan, and <Kbd>Home</Kbd> frames everything.
+Editing follows Blender: click selects (<Kbd>Shift</Kbd> toggles), drag moves the selection (<Kbd>Ctrl</Kbd> snaps), drag on empty space box-selects, drag from a socket to link, drag a linked input to pick its link up, and <Kbd>Ctrl</Kbd>+right-drag cuts links. Middle mouse pans, the wheel and <Kbd>Ctrl</Kbd>+middle mouse zoom, <Kbd>Ctrl</Kbd>+wheel and <Kbd>Shift</Kbd>+wheel pan, and <Kbd>Home</Kbd> frames everything.
 
 <Figure
   shot="feature-node-editor"

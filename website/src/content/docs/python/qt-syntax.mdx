@@ -9,10 +9,10 @@ badges: ["Partial"]
 sources: ["docs/qt.md", "SYNTAX_COVERAGE.md", "examples/qt_syntax_demo.py", "bindings/python/bui/qtsyntax.py", "bindings/python/bui/qtcontainers.py", "bindings/python/bui/qtviews.py", "bindings/python/bui/qtdialogs.py", "bindings/python/bui/qtcore.py", "bindings/python/bui/qtactions.py", "bindings/python/bui/qtlayouts.py", "bindings/python/bui/qtgui.py", "bindings/python/bui/qtdates.py", "bindings/python/bui/_qtinputs.py", "bindings/python/bui/_qtwidget.py", "tools/qt_coverage.py", "bindings/python/bui/host.py", "docs/getting-started.md"]
 ---
 
-If your hands already know Qt, `blenderui.qtsyntax` lets them keep typing: `QApplication`, `QWidget`, `QVBoxLayout`, `clicked.connect(...)`. BUI runs that code on its own C runtime and draws it with Blender's widgets. **Neither Qt nor PySide is needed.**
+If you already write Qt, `blenderui.qtsyntax` lets you keep writing it: `QApplication`, `QWidget`, `QVBoxLayout`, `clicked.connect(...)`. BUI runs that code on its own C runtime and draws it with Blender's widgets. **You don't need Qt or PySide installed.**
 
 <Callout type="warning" title="Status: partial">
-The everyday subset on this page works and is tested. Counted against Qt's own headers (by `tools/qt_coverage.py`), **57%** of the public methods, signals and slots on the 36 core widget classes exist, 37% across all of Qt's widget and GUI classes. Anything that isn't there raises `AttributeError`. A few setters are accepted and ignored: window icons, cursors, word wrap, echo mode and the like (`docs/qt.md` lists them). See [what's missing](#whats-missing).
+The everyday subset on this page works and is tested. Counted against Qt's own headers (by `tools/qt_coverage.py`), **57%** of the public methods, signals and slots on the 36 core widget classes exist, and 37% across all of Qt's widget and GUI classes. Anything missing raises `AttributeError`. A few setters are accepted and ignored: window icons, cursors, word wrap, echo mode and the like (`docs/qt.md` lists them). See [what's missing](#whats-missing).
 </Callout>
 
 <Figure
@@ -48,7 +48,7 @@ window.show()
 sys.exit(app.exec())
 ```
 
-The only line that differs from PySide is the import. For a step-by-step build of a fuller form, follow the [Qt tutorial](../../tutorials/first-app-qt/).
+The import is the only line that differs from PySide. For a fuller form built step by step, follow the [Qt tutorial](../../tutorials/first-app-qt/).
 
 ## How it maps
 
@@ -84,7 +84,7 @@ The member-by-member list is in [`SYNTAX_COVERAGE.md`](https://github.com/ppmpre
 
 ## Signals
 
-Signals work as in Qt: declare them on a class, `connect` any callable, `emit` to call them.
+Signals work as in Qt. Declare them on a class, `connect` any callable, and `emit` to call them.
 
 ```py
 from blenderui.qtsyntax import QWidget, Signal
@@ -104,7 +104,7 @@ t.changed.emit(21.5)
 
 ## Layouts
 
-Layouts behave like Qt's, including the parts people rely on without thinking:
+Layouts behave like Qt's, including the details people rely on without noticing:
 
 - `addWidget(widget, stretch)` and `addStretch()` share spare space by stretch factor.
 - Spacing goes **between** items only, and margins apply to top-level layouts only.
@@ -113,7 +113,7 @@ Layouts behave like Qt's, including the parts people rely on without thinking:
 
 ## Custom painting
 
-Override `paintEvent` and draw with `QPainter`. On BUI, your drawing is recorded into a display list that BUI redraws for you; call `update()` when your data changes.
+Override `paintEvent` and draw with `QPainter`. On BUI your drawing is recorded into a display list, and BUI redraws it for you. Call `update()` when your data changes.
 
 ```py title="gauge.py"
 import sys
@@ -162,7 +162,7 @@ sys.exit(app.exec())
 
 ## Containers, models and dialogs
 
-Docks, toolbars, splitters and tool boxes are drawn the Blender way, models show in Blender's tree list, and message boxes are real windows:
+Docks, toolbars, splitters and tool boxes are drawn the Blender way. Models show in Blender's tree list, and message boxes are real windows:
 
 ```python
 from bui.qtsyntax import (QMainWindow, QDockWidget, QTreeView, QStandardItemModel,
@@ -195,7 +195,7 @@ if QMessageBox.question(win, "Quit", "Save changes?") == QMessageBox.Yes:
 
 ## What's missing
 
-Being upfront, so you don't find out the hard way:
+So you don't find out the hard way, here is what isn't there:
 
 - **Classes:** `QThread`, `QGraphicsScene`, OpenGL widgets.
 - **Widgets:** tristate check boxes and editable combo boxes.
@@ -205,7 +205,7 @@ Being upfront, so you don't find out the hard way:
 - **Accepted and ignored:** window icons, cursors, word wrap, echo mode and item colors, among others. The [full list](https://github.com/ppmpreetham/BUI/blob/main/docs/qt.md#coverage) is in `docs/qt.md`, and `tools/qt_coverage.py` lists what's missing per class.
 
 <ComingSoon feature="Running PySide6 programs unchanged">
-The plan is to reach parity with the tkinter layer: measure against PySide6 itself, run the same programs on real Qt and on BUI to compare them, fill in the classes above, and then add an `install()` so `import PySide6` programs run unchanged, as tkinter programs already do.
+The plan is to reach parity with the tkinter layer. That means measuring against PySide6 itself, running the same programs on real Qt and on BUI to compare them, filling in the classes above, and then adding an `install()` so `import PySide6` programs run unchanged, as tkinter programs already do.
 </ComingSoon>
 
 ## Next steps
@@ -215,7 +215,7 @@ The plan is to reach parity with the tkinter layer: measure against PySide6 itse
     Build an export dialog, one step at a time.
   </Card>
   <Card title="tkinter on BUI" href="docs/python/tkinter/" icon="book" kicker="Python">
-    The complete layer, if you can choose: every tkinter name is there.
+    The complete layer, if you get to choose: every tkinter name is there.
   </Card>
   <Card title="Roadmap" href="docs/project/roadmap/" icon="flag" kicker="Project">
     Where Qt syntax is heading, and how to help.

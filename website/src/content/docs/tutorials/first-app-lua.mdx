@@ -8,19 +8,19 @@ badges: ["10 minutes", "Beginner"]
 sources: ["bindings/lua/README.md", "bindings/lua/examples/hello.lua", "bindings/lua/examples/counter.lua", "bindings/lua/src/bui_lua.c", "bindings/lua/src/bui_node.c", "bindings/lua/src/bui_context.c", "bindings/lua/src/main.c", "bindings/lua/bui.lua", "kit/include/BUI_kit.h"]
 ---
 
-BUI's Lua binding is a thin layer over the C kit. You make nodes, set their properties by name, hook up callbacks and open a window. There's no markup and no build step for your script: you write a `.lua` file and run it.
+BUI's Lua binding is a thin layer over the C kit. You create nodes, set their properties by name, attach callbacks and open a window. There's no markup and no build step for your script. You write a `.lua` file and run it.
 
-This tutorial reads `bindings/lua/examples/counter.lua` from top to bottom. It's about 60 lines: a label that shows a number, and three buttons that change it.
+This tutorial walks through `bindings/lua/examples/counter.lua` from top to bottom. The file is about 60 lines long and holds a label that shows a number plus three buttons that change it.
 
 <Callout type="note" title="What you need">
-Lua 5.4, CMake and a C and C++20 compiler. On Linux, also the X11 development headers (`libx11-dev` on Debian and Ubuntu, `libX11-devel` on Fedora). Without them the kit has no native windows and `bui.Window` returns `nil`. See [installation](../../start/installation/).
+Lua 5.4, CMake and a C and C++20 compiler. On Linux you also need the X11 development headers (`libx11-dev` on Debian and Ubuntu, `libX11-devel` on Fedora). Without them the kit has no native windows and `bui.Window` returns `nil`. See [installation](../../start/installation/).
 </Callout>
 
 ## Get BUI for Lua
 
-There are two ways in. Pick one.
+There are two ways to get it. Pick one.
 
-**The `bui-lua` executable.** It embeds Lua 5.4 and the kit in one binary. Build it from a clone of the repository:
+**The `bui-lua` executable.** It embeds Lua 5.4 and the kit in a single binary. Build it from a clone of the repository:
 
 ```sh
 cmake -S . -B build -DBUI_BUILD_LUA_BINDINGS=ON
@@ -29,7 +29,7 @@ cmake --build build --target bui-lua
 
 The binary is `build/bindings/lua/bui-lua`. CMake uses a system Lua 5.4 if it finds one; otherwise it downloads Lua 5.4.7 at configure time and builds it with the host.
 
-**The LuaRocks module.** This gives you `require("bui")` in any Lua 5.4 program:
+**The LuaRocks module.** With this you can call `require("bui")` from any Lua 5.4 program:
 
 ```sh
 luarocks install blenderui
@@ -47,7 +47,7 @@ From the repository root, start with the smallest example, then the counter:
 ./bui-lua bindings/lua/examples/counter.lua
 ```
 
-(Use the path to your `bui-lua`, for example `build/bindings/lua/bui-lua`.) `hello.lua` opens a window with one button that prints `Button clicked!` to your terminal. `counter.lua` opens a window titled **Counter** with a label reading `Count: 0` and **Increment**, **Decrement** and **Reset** buttons. Click them and the label follows.
+(Use the path to your own `bui-lua`, for example `build/bindings/lua/bui-lua`.) `hello.lua` opens a window with one button, and clicking it prints `Button clicked!` to your terminal. `counter.lua` opens a window titled **Counter** with a label reading `Count: 0` and three buttons, **Increment**, **Decrement** and **Reset**. Click them and the label follows.
 
 ## The code, line by line
 
@@ -59,7 +59,7 @@ From the repository root, start with the smallest example, then the counter:
    local bui = require("bui")
    ```
 
-   Inside `bui-lua`, the C module is already registered as `bui`, so this just hands it to you. From a plain `lua` with the rock installed, `require("bui")` loads the `bui.lua` wrapper, which loads the C module `_bui` underneath. Your script is the same either way.
+   Inside `bui-lua`, the C module is already registered as `bui`, so this call just returns it. From a plain `lua` with the rock installed, `require("bui")` loads the `bui.lua` wrapper, which in turn loads the C module `_bui`. Your script looks the same either way.
 
 2. **Create the root node.**
 
@@ -68,9 +68,9 @@ From the repository root, start with the smallest example, then the counter:
    root:set("padding", 12)
    ```
 
-   Everything on screen is a **node**, made by type name. A `frame` is a container. Others include `label`, `button`, `slider`, `checkbox`, `text`, `panel`, `tree` and `canvas`; the [Lua page](../../lua/overview/) lists them all.
+   Everything on screen is a **node**, and you create one by its type name. A `frame` is a container. Other types include `label`, `button`, `slider`, `checkbox`, `text`, `panel`, `tree` and `canvas`; the [Lua page](../../lua/overview/) lists them all.
 
-   You configure a node with `node:set(key, value)`. Here, 12 pixels of padding. `set` returns `false` for a key or value the node refuses, so a typo doesn't fail silently if you check it.
+   You configure a node with `node:set(key, value)`. Here that's 12 pixels of padding. `set` returns `false` for a key or value the node refuses, so if you check the result, a typo won't fail silently.
 
 3. **Add a label.**
 
@@ -82,8 +82,8 @@ From the repository root, start with the smallest example, then the counter:
    ```
 
    - `root:add(label)` puts the label inside the frame.
-   - `label:geom(manager, options)` says how the frame places it. `bui.GEOM_PACK` is a C port of Tk's packer; `bui.GEOM_GRID` and `bui.GEOM_PLACE` are the other two.
-   - The options table is the packer's options by name. `side = 0` packs against the top (1 is bottom, 2 left, 3 right). `fill = 1` stretches it across in x (2 is y, 3 is both).
+   - `label:geom(manager, options)` says how the frame places it. `bui.GEOM_PACK` is a C port of Tk's packer. `bui.GEOM_GRID` and `bui.GEOM_PLACE` are the other two.
+   - The options table holds the packer's options by name. `side = 0` packs against the top (1 is bottom, 2 left, 3 right). `fill = 1` stretches the label across in x (2 is y, 3 is both).
 
 4. **Keep the state in a plain Lua variable.**
 
@@ -91,7 +91,7 @@ From the repository root, start with the smallest example, then the counter:
    local count = 0
    ```
 
-   There's no state system to learn. The count is an ordinary local, and the callbacks below close over it.
+   There's no state system to learn. The count is an ordinary local, and the callbacks below capture it.
 
 5. **Add a button with an icon and a click handler.**
 
@@ -107,10 +107,10 @@ From the repository root, start with the smallest example, then the counter:
    inc:geom(bui.GEOM_PACK, {fill = 1, pady0 = 4})
    ```
 
-   - `bui.icon_id("ADD")` turns one of Blender's icon names into the number the `icon` property takes.
-   - `node:on(kind, fn)` registers a callback for one kind of event. `bui.EV_CLICK` fires when the button is clicked. Others include `bui.EV_CHANGE` (a value changed), `bui.EV_KEY` and `bui.EV_WHEEL`. One callback per kind per node; calling `on` again replaces it.
-   - The callback gets the node and two numbers, `(self, a, b)`. This one needs none of them, so it takes no arguments.
-   - To update the screen, set a property again. `label:set("text", ...)` is all it takes; the kit redraws only what changed.
+   - `bui.icon_id("ADD")` turns one of Blender's icon names into the number the `icon` property expects.
+   - `node:on(kind, fn)` registers a callback for one kind of event. `bui.EV_CLICK` fires when the button is clicked. Others include `bui.EV_CHANGE` (a value changed), `bui.EV_KEY` and `bui.EV_WHEEL`. A node holds one callback per kind, and calling `on` again replaces it.
+   - The callback receives the node and two numbers, `(self, a, b)`. This one needs none of them, so it takes no arguments.
+   - To update the screen, set a property again. `label:set("text", ...)` is enough, and the kit redraws only what changed.
    - `pady0 = 4` is 4 pixels of padding above the button (`pady1` would be below).
 
 6. **Add the other two buttons.**
@@ -137,7 +137,7 @@ From the repository root, start with the smallest example, then the counter:
    reset:geom(bui.GEOM_PACK, {fill = 1, pady0 = 4})
    ```
 
-   The same pattern twice more. **Reset** has no icon, so it skips that line.
+   Same pattern, twice more. **Reset** has no icon, so it skips that line.
 
 7. **Make a context.**
 
@@ -145,7 +145,7 @@ From the repository root, start with the smallest example, then the counter:
    local ctx = bui.Context(root)
    ```
 
-   A context owns a node tree's live state: input, hover, focus, popups and undo. It's also where events come from. Every UI has one per window.
+   A context holds the live state of a node tree: input, hover, focus, popups and undo. Events come from it, too. Each window has one.
 
 8. **Open a window and run the loop.**
 
@@ -157,9 +157,9 @@ From the repository root, start with the smallest example, then the counter:
        bui.run()
    ```
 
-   `bui.Window(ctx, title, width, height)` puts the context in a native window: Win32 on Windows, X11 on Linux, Cocoa on macOS. `win:show()` shows it, and `bui.run()` handles messages until every window is closed. It blocks, so code after it runs once the user closes the window.
+   `bui.Window(ctx, title, width, height)` puts the context in a native window: Win32 on Windows, X11 on Linux, Cocoa on macOS. `win:show()` shows it, and `bui.run()` handles messages until every window is closed. The call blocks, so code after it runs once the user closes the window.
 
-   `bui.Window` returns `nil` when there's no window system: no display, no X11 headers at build time, or `bui-lua --headless`. That's why the example checks `win`.
+   `bui.Window` returns `nil` when there's no window system. That means no display, no X11 headers at build time, or `bui-lua --headless`. It's why the example checks `win`.
 
 9. **Or render without a window.**
 
@@ -170,7 +170,7 @@ From the repository root, start with the smallest example, then the counter:
    end
    ```
 
-   Without a window, the example renders one frame in memory. `ctx:render(w, h, full)` returns four values: the pixels as a Lua string (BGRA, premultiplied), how many regions it redrew, and the width and height. The `1` asks for a full redraw. This is also how you'd test a UI: the repository's `bindings/lua/tests` do it.
+   Without a window, the example renders one frame in memory. `ctx:render(w, h, full)` returns four values: the pixels as a Lua string (BGRA, premultiplied), how many regions it redrew, and the width and height. The `1` asks for a full redraw. You'd test a UI the same way, and the repository's `bindings/lua/tests` do.
 
 </Steps>
 
@@ -178,9 +178,9 @@ From the repository root, start with the smallest example, then the counter:
 
 - **Try it headless.** Run `./bui-lua --headless bindings/lua/examples/counter.lua`. The window step returns `nil` and the script takes the render branch. Then drive input yourself with `ctx:press(x, y, 0)`, `ctx:release(x, y, 0)` and `ctx:key("a", "a", 0)`, and call `ctx:render` again.
 - **Read values back.** `node:get(key)` reads a property. Put a `slider` in the frame, register `bui.EV_CHANGE`, and read `self:get("value")` in the callback.
-- **Try the REPL.** Run `bui-lua` with no script for a `bui>` prompt. Build nodes line by line, then call `bui.run()`.
+- **Try the REPL.** Run `bui-lua` with no script and you get a `bui>` prompt. Build nodes line by line, then call `bui.run()`.
 - **Use the table constructors.** With the rock, `bui.lua` also adds constructors such as `bui.Button{text = "Go", on_click = fn}` and `bui.open{root = root, title = "App"}`. They live in the wrapper, so the bare `bui-lua` executable, which registers the C module directly, doesn't have them.
-- **Read the bigger examples.** `todos.lua`, `forms.lua`, `dashboard.lua` and `split.lua` (Blender's resizable editor areas) in the same folder.
+- **Read the bigger examples.** `todos.lua`, `forms.lua`, `dashboard.lua` and `split.lua` (Blender's resizable editor areas) sit in the same folder.
 
 ## Next steps
 

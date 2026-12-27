@@ -8,9 +8,9 @@ languages: ["rust"]
 sources: ["docs/animation-api.md", "bindings/rust/blenderui/src/lib.rs", "bindings/rust/blenderui/src/motion/mod.rs", "bindings/rust/blenderui/src/motion/spec.rs", "bindings/rust/blenderui/src/motion/vars.rs", "bindings/rust/blenderui/src/motion/value.rs", "bindings/rust/blenderui/src/motion/ease.rs", "bindings/rust/blenderui/src/motion/element.rs", "bindings/rust/blenderui/src/motion/styling.rs", "bindings/rust/blenderui/src/motion/drag.rs", "bindings/rust/blenderui/src/motion/flip.rs", "bindings/rust/blenderui/src/motion/presence.rs", "bindings/rust/blenderui/src/motion/scroll.rs", "bindings/rust/blenderui/src/motion/pending.rs", "bindings/rust/blenderui/src/motion/tween.rs", "bindings/rust/blenderui/src/motion/motion_value.rs", "bindings/rust/blenderui/src/motion/object.rs", "bindings/rust/blenderui-macros/src/vars.rs", "bindings/rust/blenderui-macros/src/rsx.rs", "bindings/rust/blenderui/examples/site_motion.rs", "bindings/rust/blenderui/tests/suite/motion.rs", "bindings/rust/blenderui/tests/suite/motion_builders.rs", "bindings/rust/blenderui/tests/suite/motion_presence.rs", "bindings/rust/blenderui/tests/suite/motion_drag.rs", "bindings/rust/blenderui/tests/suite/motion_layout.rs", "bindings/rust/blenderui/tests/suite/motion_scroll.rs", "bindings/rust/blenderui/tests/suite/motion_derived.rs", "bindings/rust/blenderui/tests/suite/motion_selector.rs", "bindings/rust/blenderui/tests/suite/motion_inview_scroll.rs", "kit/include/BUI_anim.h", "kit/intern/anim/motion.c", "kit/intern/anim/spring.c", "kit/intern/anim/ease.c"]
 ---
 
-A card that fades in and rises, a button that springs when you press it, a panel that animates out before it leaves: **write the animation next to the element.** `<motion.div>` takes `initial`, `animate`, `exit`, `whileHover` and `whileTap` props, and the engine under it does the rest.
+Say you want a card that fades in and rises, a button that springs when you press it, or a panel that animates out before it leaves. **Write the animation next to the element.** `<motion.div>` takes `initial`, `animate`, `exit`, `whileHover` and `whileTap` props, and the animation engine handles the rest.
 
-The names come from Motion (Framer Motion) and GSAP, so what their docs show works here in Rust's syntax. Everything runs on one animation engine in the C kit (`kit/intern/anim`), the same one Python, JavaScript and Lua use.
+The names come from Motion (Framer Motion) and GSAP, so what their docs show works here in Rust's syntax. Everything runs on one animation engine in the C kit (`kit/intern/anim`), which is shared by all of BUI's language bindings.
 
 Everything on this page lives in `blenderui::motion`, plus the `vars!` macro at the crate root. CSS `@keyframes` and `transition` are on [Effects and animations](../effects-and-animations/).
 
@@ -70,7 +70,7 @@ fn card(title: &str) -> impl IntoElement {
 </Tab>
 </Tabs>
 
-`<motion.div>` is a plain `<div>`: `rsx!` drops the `motion.` prefix, and every element takes these props. The prefix is there so the markup reads like Motion code. In `rsx!`, a camelCase prop becomes the snake_case builder method (`whileHover` is `.while_hover`).
+`<motion.div>` is a plain `<div>`. `rsx!` drops the `motion.` prefix, and every element takes these props. The prefix is only there so the markup reads like Motion code. In `rsx!`, a camelCase prop becomes the snake_case builder method (`whileHover` is `.while_hover`).
 
 ## Objects of values: `vars!` and `{{ }}`
 

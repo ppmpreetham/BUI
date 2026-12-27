@@ -9,7 +9,7 @@ sources: ["docs/animation-api.md", "bindings/lua/README.md", "bindings/lua/src/b
 
 A slider that eases to 80, a progress bar that fills with a spring, a row of widgets that appear one after another: **call `gsap.to(slider, {value = 80})` and the slider moves.** The animation runs in BUI's C engine, so a frame costs no Lua. Lua runs only for callbacks you give it.
 
-`bui.gsap` follows GSAP's API with Lua tables, and `bui.motion` follows Motion's. Both drive the same engine, so you can mix them freely. This page starts with a short tour, then lists every function, method, option and ease the Lua module has.
+`bui.gsap` follows GSAP's API with Lua tables, and `bui.motion` follows Motion's. Both drive the same engine, so you can mix them in one script. The page opens with a short tour and then lists every function, method, option and ease the Lua module has.
 
 ## Animate a widget
 
@@ -29,13 +29,13 @@ motion.animate(bar, {factor = 1}, {type = "spring", stiffness = 300, damping = 2
 
 </AnimPreview>
 
-Nothing else is needed. The kit ticks every animation in its frames, so `bui.run()` or a `bui.pump()` loop plays them. Each call returns a handle you can pause, seek or reverse (see [Controls](#controls-on-every-handle)).
+That's all you need. The kit ticks every animation in its frames, so `bui.run()` or a `bui.pump()` loop plays them. Each call returns a handle that you can pause, seek or reverse (see [Controls](#controls-on-every-handle)).
 
 ## What you can animate
 
 ### Targets
 
-A target is a `bui.Node`, or a list of nodes (`{a, b, c}`). An empty list, a string or any other value is an error. A node freed with `node:free()` is an error when you start a motion on it. A node freed while it animates stops its motions.
+A target is a `bui.Node` or a list of nodes (`{a, b, c}`). An empty list, a string or any other value is an error. Starting a motion on a node that was freed with `node:free()` is an error too. If a node is freed while it animates, its motions stop.
 
 ### Properties
 
@@ -67,7 +67,7 @@ A number for a color, or a color for a number, is an error.
 
 ### Keyframes
 
-Give a list instead of one value, and the property goes through each value in turn:
+Pass a list instead of a single value, and the property moves through each value in turn:
 
 <AnimPreview demo="lua/keyframes">
 
@@ -95,7 +95,7 @@ One call holds at most 16 properties and 64 keyframes across all of them.
 
 ## GSAP: tweens
 
-A **tween** moves one or more properties from one value to another over time. All four functions take targets and a vars table, start at once, and return a [tween handle](#controls-on-every-handle).
+A **tween** moves one or more properties from one value to another over time. All four functions take targets and a vars table, start right away, and return a [tween handle](#controls-on-every-handle).
 
 ### gsap.to
 
@@ -103,7 +103,7 @@ A **tween** moves one or more properties from one value to another over time. Al
 gsap.to(targets, vars) --> tween
 ```
 
-Animates from where each property is now to the values in `vars`. `vars` holds the properties and the [options](#options) together.
+Animates from where each property is now to the values in `vars`. The properties and the [options](#options) go together in `vars`.
 
 <AnimPreview demo="lua/to">
 
@@ -159,7 +159,7 @@ gsap.set(swatch, {color = {1, 0.5, 0, 1}})
 
 ### Many targets
 
-Give a list of nodes and every node gets the same properties. With a `stagger`, each one starts a little after the one before:
+Pass a list of nodes and every node gets the same properties. With a `stagger`, each node starts a little after the one before it:
 
 <AnimPreview demo="lua/stagger">
 
@@ -170,7 +170,7 @@ gsap.to({a, b, c}, {value = 100, stagger = {each = 0.1, from = "center"}})
 
 </AnimPreview>
 
-The handle you get back controls the whole group. `delay`, `paused`, `reversed`, `timeScale` and the callbacks belong to the group. Every other option (`duration`, `ease`, `repeat`, `yoyo`, ...) applies to each node's own tween. The group's `duration()` includes the stagger: three nodes, `duration = 1`, `stagger = 0.5` last 2 seconds. Every node must have the properties the first node has.
+The handle you get back controls the whole group. `delay`, `paused`, `reversed`, `timeScale` and the callbacks belong to the group, while every other option (`duration`, `ease`, `repeat`, `yoyo`, ...) applies to each node's own tween. The group's `duration()` includes the stagger: three nodes, `duration = 1`, `stagger = 0.5` last 2 seconds. Every node must have the properties the first node has.
 
 ## Options
 
@@ -277,7 +277,7 @@ gsap.to(cells, {value = 1, stagger = {amount = 0.6, grid = {4, 4}, from = "cente
 
 ## Timelines
 
-A **timeline** holds motions placed at times. Moving the timeline moves everything on it, so one handle can pause, seek or reverse a whole sequence.
+A **timeline** holds motions placed at given times. When the timeline moves, everything on it moves, so a single handle can pause, seek or reverse a whole sequence.
 
 ### gsap.timeline
 
@@ -293,7 +293,7 @@ gsap.timeline([vars]) --> timeline
 local tl = gsap.timeline({defaults = {duration = 0.5, ease = "none"}, repeat_ = 1, yoyo = true})
 ```
 
-A timeline starts playing at once, like a tween. Tweens added later play on it from their place.
+A timeline starts playing right away, like a tween. Tweens you add later play on it from their place.
 
 ### tl:to, tl:from, tl:fromTo, tl:set
 
@@ -304,7 +304,7 @@ tl:fromTo(targets, fromVars, toVars [, position]) --> tl
 tl:set(targets, vars [, position])             --> tl
 ```
 
-The same as the `gsap` functions, but the tween goes on the timeline at `position` (the end when you leave it out). They return the timeline, so calls chain:
+These work like the `gsap` functions, except that the tween goes on the timeline at `position` (the end when you leave it out). They return the timeline, so calls chain:
 
 <AnimPreview demo="lua/chain">
 
@@ -451,9 +451,9 @@ Returns a stagger table for a transition's `delay`: `{each = each}` plus your op
 
 ## Springs and inertia
 
-`type = "spring"` is a real spring. The engine solves the damped spring equation in closed form, for the underdamped, critically damped and overdamped cases, so a frame reads the value at its time and the frame rate doesn't change the result. Interrupt a spring and the next motion starts from its position and velocity.
+`type = "spring"` is a real spring. The engine solves the damped spring equation in closed form, for the underdamped, critically damped and overdamped cases. A frame just reads the value at its time, so the frame rate doesn't change the result. If you interrupt a spring, the next motion starts from its position and velocity.
 
-You set a spring in one of three ways. The first that fits wins:
+There are three ways to set a spring up, and the first one that fits wins:
 
 1. **`visualDuration`**, with `bounce` (0.25 if you leave it out): how long it looks like it takes, and how bouncy.
 2. **`duration` without `stiffness`**, with `bounce` (0.25), `velocity` and `mass`: the spring that settles in that time.
@@ -567,7 +567,7 @@ if not bui.gsap.available then print("no animation in this build") end
 
 ## The clock
 
-The kit ticks every animation in its frames, and draws frames only while something moves. You don't call anything. These functions are for a host that keeps its own clock, and for tests.
+The kit ticks every animation in its frames, and it draws frames only while something moves. You don't have to call anything. These functions exist for a host that keeps its own clock, and for tests.
 
 | Function | What it does |
 | --- | --- |
@@ -581,7 +581,7 @@ The kit ticks every animation in its frames, and draws frames only while somethi
 
 ## Testing animations
 
-The engine's clock is yours in a test. Turn on the host clock, then move time by hand:
+In a test you control the engine's clock. Turn on the host clock, then move time by hand:
 
 ```lua title="test_volume.lua"
 local bui = require("bui")
@@ -600,11 +600,11 @@ step(0.5)
 assert(math.abs(volume:get("value") - 50) < 1e-3)
 ```
 
-Turn off lag smoothing so a big step isn't shortened. `bindings/lua/tests/test_anim.lua` covers tweens, timelines, springs, callbacks, positions and the errors at the call this way.
+Lag smoothing is turned off so that a big step isn't shortened. `bindings/lua/tests/test_anim.lua` tests tweens, timelines, springs, callbacks, positions and the errors at the call in this way.
 
 ## Errors
 
-Mistakes fail where you make them, as a Lua error that names the call and the problem. You can catch them with `pcall`. Some you will meet:
+A mistake fails at the call that makes it, as a Lua error that names the call and the problem. You can catch these with `pcall`. These are the ones you're likely to meet:
 
 | Error | Cause |
 | --- | --- |

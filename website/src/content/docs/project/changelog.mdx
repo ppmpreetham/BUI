@@ -7,13 +7,13 @@ order: 50
 sources: ["CHANGELOG.md", "addons/bui-vscode/README.md", "kit/include/BUI_kit.h", "bindings/python/bui/_version.py", "bindings/node/package.json", "bindings/react/package.json"]
 ---
 
-Here's the story of BUI so far, in plain words: what each release gave you, and what's waiting on `main` for the next one. For every detail, read the full [CHANGELOG.md](https://github.com/ppmpreetham/BUI/blob/main/CHANGELOG.md); it follows [Keep a Changelog](https://keepachangelog.com), and versions follow [Semantic Versioning](https://semver.org).
+This page tells the story of BUI so far: what each release added, and what's waiting on `main` for the next one. For every detail, read the full [CHANGELOG.md](https://github.com/ppmpreetham/BUI/blob/main/CHANGELOG.md). It follows [Keep a Changelog](https://keepachangelog.com), and versions follow [Semantic Versioning](https://semver.org).
 
 <Release id="unreleased" date="Unreleased">
 
 ## Coming next
 
-Nothing is waiting on `main` yet. What lands after 0.6.0 shows up here first; the details are under **Unreleased** in the changelog.
+Nothing is waiting on `main` yet. Whatever lands after 0.6.0 will show up here first, with the details under **Unreleased** in the changelog.
 
 </Release>
 
@@ -21,11 +21,11 @@ Nothing is waiting on `main` yet. What lands after 0.6.0 shows up here first; th
 
 ## In 0.6.0
 
-Released on 26 November 2026: a bigger step than any since 0.1.0. Blender's screen layout, animation, five new languages, a C# and a Ruby binding on their registries, GPU shaders of your own, screen readers, and a lot of CSS that now draws as browsers draw it. The details are under **0.6.0** in the changelog.
+Released on 26 November 2026, this is a bigger step than any since 0.1.0. It adds Blender's screen layout, animation, five new languages, a C# and a Ruby binding on their registries, GPU shaders of your own, screen readers, and a lot of CSS that now draws the way browsers draw it. The details are under **0.6.0** in the changelog.
 
 ### Blender's widgets and screens
 
-What Blender's own interface gives your app.
+What your app gets from Blender's own interface.
 
 - **Blender's screen layout.** Areas you resize by dragging the edges between them, split, join and dock by dragging a corner, swap, maximize and drag out of the window; headers, toolbars and sidebars that resize, hide and flip; panels that pin and reorder; the layout saved as JSON. `QSplitter` and tkinter's `PanedWindow` drag Blender's area edges too. See [Screens, areas and regions](../../concepts/screens/).
 - **Controls in node-editor nodes.** A node can hold a button, a checkbox and a dropdown, as Blender's nodes do.
@@ -36,7 +36,7 @@ What Blender's own interface gives your app.
 
 ### Animation, effects and media
 
-Motion that costs almost nothing, shaders of your own, and sound.
+Animation, your own shaders, and sound.
 
 - **Animation.** One animation engine in the C kit runs GSAP-style timelines (position strings such as `"<"` and `"+=1"`, stagger, repeat, yoyo) and Motion-style springs, for Rust, JavaScript, React, Python, Lua and C. Rust gets `<motion.div>` in `rsx!`; see [Motion](../../rust/motion/) and [Effects and animations](../../rust/effects-and-animations/).
 - **Effects that cost almost nothing.** CSS animations and transitions of colours, opacity and transforms repaint without rendering or laying out; `scale` draws as vectors; a wide blur works at a fraction of the resolution and is cached, so a turning 64 px blurred cover went from 5 s to 2 ms a frame. Turns and skews run on the GPU. See [Effects and animations](../../rust/effects-and-animations/).
@@ -54,7 +54,7 @@ More of the web's CSS, drawn as browsers draw it.
 
 ### Text, fonts and images
 
-Every script, and pictures that are not drawn twice.
+Fonts for every script, and images that aren't drawn twice.
 
 - **Fonts for every script.** A CSS family list is used whole, glyphs a font lacks come from the rest of the list, then from the system's fallback fonts for their script when one is installed, and installed fonts are found by their own names. See [Text and fonts](../../concepts/text-and-fonts/).
 - **Text details.** Han characters follow their own line (a Chinese line after a Japanese one no longer takes Japanese forms), synthetic italic works on the GPU glyph atlas, `text-overflow: ellipsis` no longer cuts most real text in the middle of a glyph, and finding a font by name no longer stalls the window: the font folders are read on a thread of their own and the list is cached.
@@ -90,7 +90,7 @@ More ways to write your UI.
 
 ### Platforms and the desktop
 
-Windows, Android, the browser and assistive technology.
+Windows, Android, the browser and screen readers.
 
 - **The desktop shell.** Tray icons with menus, notifications, taskbar progress and recent files, from every language. See [Desktop shell](../../concepts/desktop-shell/).
 - **Screen readers on Windows**, through AccessKit (the new `bui-a11y` crate in `platform/a11y/`). See [Limitations](../limitations/#accessibility).
@@ -109,7 +109,7 @@ Less work per frame, and none when nothing changed.
 
 ### Fixed
 
-Bugs that were found by building real apps and by the web-platform-tests.
+Bugs found by building real apps and by the web-platform-tests.
 
 - **Closing a window frees it.** A closed window gives back everything it held, so apps that open and close dialogs no longer grow.
 - **Fixes.** Tailwind `text-sm` line heights and `truncate` now show the `…`; form widgets and overlays paint in the right order in Rust.
@@ -124,7 +124,7 @@ Bugs that were found by building real apps and by the web-platform-tests.
 
 ## In 0.5.1
 
-Released on 13 November 2026: your own themes, windows that are see-through, panels and pie menus, and Lua on LuaRocks. The details are under **0.5.1** in the changelog.
+Released on 13 November 2026. It adds your own themes, see-through windows, panels and pie menus, and Lua on LuaRocks. The details are under **0.5.1** in the changelog.
 
 ### Your own themes
 
@@ -155,7 +155,7 @@ Open a pie while a key is held and release the key to pick, as Blender does. Als
 
 ## In 0.5.0
 
-The biggest release since 0.1.0: faster on Linux, input methods, a Wayland host, Lua, and a lot of polish. It came out on 8 November 2026; the details are under **0.5.0** in the changelog.
+The biggest release since 0.1.0, out on 8 November 2026. It brings faster start-up on Linux, input methods, a Wayland host, Lua, and a lot of polish. The details are under **0.5.0** in the changelog.
 
 ### Faster to start on Linux
 
@@ -202,7 +202,7 @@ These changes shipped between 0.1.0 and 0.4.1; the changelog lists them by versi
 
 ### Closer to Blender 5.x
 
-The biggest theme: BUI now looks and feels even more like the real thing.
+The main theme was making BUI look and feel closer to Blender itself.
 
 - **Text rendered like Blender's.** BUI vendors FreeType 2.13.3 and renders text as Blender's BLF does: light hinting, Blender's gamma, Inter's optical size, true bold and Blender's text shadows. [Text and fonts](../../concepts/text-and-fonts/) explains it.
 - **Blender's own icons.** All 781 of Blender's SVG icons, rasterized with Blender's nanosvg, in their theme colors.
@@ -255,7 +255,7 @@ Some work on `main` is described in the README but doesn't have a changelog entr
 
 ## 0.1.0: the first release
 
-The first release of `blenderui` on PyPI brought the foundations:
+The first release of `blenderui` on PyPI laid the foundations:
 
 - **The C kit:** Blender's UI as a C runtime, with the node tree, Tk's packer and gridder, Blender's interaction (hover, drag grabs, the continuous cursor, menus, tooltips), widget drawing ported from `interface_widgets.cc`, damage-driven rendering, undo and redo, animation, text areas, canvases and scroll views.
 - **A native Windows host**, DPI-aware, with vsync'd animation. Other platforms used a Tk window.
