@@ -12,11 +12,11 @@ use crate::tools::{self, Tool};
 use crate::ui;
 
 pub fn dev(args: &[String]) -> Result<ExitCode> {
-    go("Running", |a| a.tools(), |p| p.meta.stack.app().dev(&p.dir, args))
+    go("Running", |a, dir| a.dev_tools(dir), |p| p.meta.stack.app().dev(&p.dir, args))
 }
 
 pub fn build(args: &[String]) -> Result<ExitCode> {
-    go("Building", |a| a.build_tools(), |p| p.meta.stack.app().build(&p.dir, args))
+    go("Building", |a, _| a.build_tools(), |p| p.meta.stack.app().build(&p.dir, args))
 }
 
 const DOCS: &str = "https://bui.preetham.top";
@@ -37,10 +37,10 @@ pub fn docs() -> ExitCode {
     ExitCode::SUCCESS
 }
 
-fn go(verb: &str, needs: impl Fn(&dyn Flavour) -> Vec<Tool>, commands: impl Fn(&Project) -> Result<Vec<Cmd>>) -> Result<ExitCode> {
+fn go(verb: &str, needs: impl Fn(&dyn Flavour, &Path) -> Vec<Tool>, commands: impl Fn(&Project) -> Result<Vec<Cmd>>) -> Result<ExitCode> {
     let project = project::require(Path::new("."))?;
     let app = project.meta.stack.app();
-    let missing = tools::ensure(&needs(app))?;
+    let missing = tools::ensure(&needs(app, &project.dir))?;
     if !missing.is_empty() {
         ui::error("Cannot continue without those. `bui doctor` shows what to do.");
         return Ok(ExitCode::FAILURE);

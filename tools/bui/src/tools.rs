@@ -42,6 +42,8 @@ pub enum Tool {
     /// Ruby 3.1 or newer.
     Ruby,
     Bundler,
+    /// The Dioxus CLI, 0.7 or newer: it builds the patches of Rust hot reload (`dx serve --hotpatch`).
+    Dx,
 }
 
 /// How to install a tool: commands, in order.
@@ -92,6 +94,7 @@ impl Tool {
             Self::Ldc => "LDC (D compiler)",
             Self::Ruby => "Ruby 3.1+",
             Self::Bundler => "Bundler",
+            Self::Dx => "Dioxus CLI (dx 0.7+)",
         }
     }
 
@@ -119,6 +122,7 @@ impl Tool {
             Self::Ldc => v("ldc2", "--version"),
             Self::Ruby => v("ruby", "--version").filter(|ver| at_least(ver, [3, 1])),
             Self::Bundler => v("bundle", "--version"),
+            Self::Dx => v("dx", "--version").filter(|ver| at_least(ver, [0, 7])),
         }
     }
 
@@ -191,6 +195,10 @@ impl Tool {
             (Self::Ruby, Os::Mac) => none(vec![brew("ruby")]),
             (Self::Ruby, Os::Linux) => none(vec![pkg("ruby-full", "ruby ruby-devel", "ruby")]),
             (Self::Bundler, _) => none(vec![Cmd::new("gem", ["install", "bundler"])]),
+            (Self::Dx, _) => Install {
+                cmds: vec![Cmd::new("cargo", ["install", "dioxus-cli", "--locked"])],
+                note: Some("Compiles dx from source, which takes a few minutes. If it fails (on Windows it can, in mozjpeg-sys), take the prebuilt dx from https://github.com/DioxusLabs/dioxus/releases and put it on PATH."),
+            },
         }
     }
 }

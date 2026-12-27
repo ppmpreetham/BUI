@@ -143,6 +143,11 @@ pub trait Flavour {
     fn build_tools(&self) -> Vec<Tool> {
         self.tools()
     }
+    /// The programs `bui dev` needs in `dir`: those of `tools` unless the project's dev server needs more
+    /// (Rust hot reload runs through `dx`).
+    fn dev_tools(&self, _dir: &Path) -> Vec<Tool> {
+        self.tools()
+    }
     fn files(&self, vars: &Vars) -> Vec<File>;
     /// Makes the project's existing files fit (`bui init` in a folder that has them), before anything is
     /// written: an error stops `init` with nothing changed. Everything else of theirs is left as it is.
