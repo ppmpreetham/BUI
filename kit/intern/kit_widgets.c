@@ -161,7 +161,13 @@ static int stack_gap(const BKNode *n, bool row)
 
 static int join_corners(const BKNode *n, int i, int count, int first, int last)
 {
-  if (!(n->flags & NF_ALIGN) || count == 1) {
+  if (!(n->flags & NF_ALIGN)) {
+    /* Separated children are not joined to each other: each keeps its own
+     * round corners instead of inheriting a mask its stack got from an
+     * aligned parent (a top-only mask would square their bottom corners). */
+    return count > 1 ? CNR_ALL : n->corners;
+  }
+  if (count == 1) {
     return n->corners;
   }
   int c = 0;
@@ -215,7 +221,12 @@ static void column_arrange(BKNode *n)
     if (!NODE_VISIBLE(c)) {
       continue;
     }
-    c->corners = join_corners(n, k, count, CNR_TL | CNR_TR, CNR_BL | CNR_BR);
+    const int nc = join_corners(n, k, count, CNR_TL | CNR_TR, CNR_BL | CNR_BR);
+    if (c->corners != nc) {
+      c->corners = nc;
+      c->flags |= NF_ARRANGE; /* nested stacks pass the new mask down */
+      bk_invalidate(c);       /* a changed mask repaints even when its rect stays */
+    }
     int cw, ch;
     bk_natural(c, &cw, &ch);
     if (c->fill && fills) {
@@ -297,8 +308,26 @@ static int vector_key(BKNode *n, BKEvent *e)
   return 0;
 }
 
+/* A column or row that names a ground (`bg`, with an optional `radius`) paints
+ * it before its children: a card, a callout or a chip is a box with a colour,
+ * and the layout of the box is exactly what the stack already does. */
+static void stack_draw(BKNode *n)
+{
+  if (!(n->flags & NF_HAS_BG)) {
+    return;
+  }
+  if (n->has_radius) {
+    bk_roundbox((float)n->x, (float)n->y, (float)n->w, (float)n->h,
+                bk_hpx(n->radius), n->corners, n->color);
+  }
+  else {
+    bk_fill_f((float)n->x, (float)n->y, (float)n->w, (float)n->h, n->color);
+  }
+}
+
 const BKClass bk_cls_column = {
-    .name = "column", .measure = column_measure, .arrange = column_arrange, .key = vector_key};
+    .name = "column", .measure = column_measure, .arrange = column_arrange,
+    .draw = stack_draw, .key = vector_key};
 
 static void row_measure(BKNode *n, int *rw, int *rh)
 {
@@ -353,7 +382,12 @@ static void row_arrange(BKNode *n)
     if (!NODE_VISIBLE(c)) {
       continue;
     }
-    c->corners = join_corners(n, k, count, CNR_TL | CNR_BL, CNR_TR | CNR_BR);
+    const int nc = join_corners(n, k, count, CNR_TL | CNR_BL, CNR_TR | CNR_BR);
+    if (c->corners != nc) {
+      c->corners = nc;
+      c->flags |= NF_ARRANGE; /* nested stacks pass the new mask down */
+      bk_invalidate(c);       /* a changed mask repaints even when its rect stays */
+    }
     float cw;
     if (c->weight <= 0.0f) {
       int nw, nh;
@@ -370,7 +404,8 @@ static void row_arrange(BKNode *n)
   }
 }
 
-const BKClass bk_cls_row = {.name = "row", .measure = row_measure, .arrange = row_arrange};
+const BKClass bk_cls_row = {.name = "row", .measure = row_measure, .arrange = row_arrange,
+                            .draw = stack_draw};
 
 /* A property split: a row whose columns are `columnspace` apart. */
 const BKClass bk_cls_split = {.name = "split", .measure = row_measure, .arrange = row_arrange};
@@ -1568,8 +1603,8 @@ static void label_measure(BKNode *n, int *rw, int *rh)
 {
   int iw, ih;
   if (bk_node_image_size(n, &iw, &ih) && !(n->text && n->text[0])) {
-    *rw = iw;
-    *rh = ih;
+    *rw = iw + 2 * n->padding;
+    *rh = ih + 2 * n->padding;
     return;
   }
   const char *s = n->text ? n->text : "";
@@ -1586,8 +1621,9 @@ static void label_measure(BKNode *n, int *rw, int *rh)
     }
     line = end + 1;
   }
-  *rw = widest + 2 * bk_pad();
-  *rh = lines > 1 ? BK_MAX(u(), (int)(lines * bk_line_height()) + bk_pad()) : u();
+  *rw = widest + 2 * bk_pad() + 2 * n->padding;
+  *rh = (lines > 1 ? BK_MAX(u(), (int)(lines * bk_line_height()) + bk_pad()) : u())
+      + 2 * n->padding;
 }
 
 static void label_draw(BKNode *n)
@@ -1598,6 +1634,25 @@ static void label_draw(BKNode *n)
     c[3] /= 2;
   }
   BKRect r = bk_node_rect(n);
+  /* A label may carry a ground too (`bg`, with an optional `radius`): that is
+   * what a badge or a chip is, and the text then sits inside `padding`. */
+  if (n->flags & NF_HAS_BG) {
+    if (n->has_radius) {
+      bk_roundbox((float)r.xmin, (float)r.ymin, (float)bk_rw(&r), (float)bk_rh(&r),
+                  bk_hpx(n->radius), n->corners, n->color);
+    }
+    else {
+      bk_fill_f((float)r.xmin, (float)r.ymin, (float)bk_rw(&r), (float)bk_rh(&r), n->color);
+    }
+  }
+  if (n->padding > 0) {
+    /* Clamp each inset to half the label on its axis, so padding larger than a
+     * fixed label cannot push the content (and its damage) outside it. */
+    const int px = BK_MIN(n->padding, bk_rw(&r) / 2);
+    const int py = BK_MIN(n->padding, bk_rh(&r) / 2);
+    r = bk_rect(r.xmin + px, r.ymin + py, BK_MAX(0, bk_rw(&r) - 2 * px),
+                BK_MAX(0, bk_rh(&r) - 2 * py));
+  }
   if (n->image.kind != BK_IMREF_NONE) { /* Tk Label(image=) / QLabel.setPixmap */
     bk_node_image_draw(n, &r, NODE_ENABLED(n) ? 1.0f : 0.5f);
     if (!(n->text && n->text[0])) {

@@ -1232,8 +1232,9 @@ static int set_num(BKNode *n, const char *key, double v)
     return 1;
   }
   if (strcmp(key, "padding") == 0) {
-    n->padding = (int)v;
+    n->padding = BK_MAX(0, (int)v); /* measurement and drawing both read it as a non-negative inset */
     bk_relayout(n);
+    bk_invalidate(n); /* a fixed-size label keeps its bounds but moves its text inside them */
     return 1;
   }
   if (strcmp(key, "columns") == 0) {
