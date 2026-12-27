@@ -27,6 +27,7 @@ typedef struct TAData {
   char *text;
   int len, cap;
   int caret, anchor; /* anchor < 0: no selection */
+  int ime_disabled; /* modal Normal mode turns the platform IME off */
   float want_x;      /* column memory for Up/Down */
   int scroll;        /* first visible line */
   int *lines;        /* visual line start offsets */
@@ -42,10 +43,21 @@ typedef struct TAData {
   Span *spans;
   int nspans;
   bool rows_set; /* "rows" was given (the browser look defaults to 2) */
+  int caret_style;     /* 0: thin bar, 1: solid block over the character at the caret */
+  int caret_blink;     /* 0: steady caret (default, Blender does not blink it); 1: blink */
+  double blink_interval; /* seconds per blink phase */
+  double blink_t0;     /* when the caret last moved, the text changed or blink was reset */
+  double blink_seen;   /* the blink phase a frame last showed (bk_textarea_blink_due) */
+  int blink_caret;
+  unsigned text_gen;   /* bumped on every content change, even one keeping the length */
+  unsigned blink_gen;  /* the text generation of the blink baseline */
   BKImeComp ime; /* the IME composition at the caret */
 } TAData;
 
 #define TAR(n) ((TAData *)(n)->ext)
+#define TA_BLINK_DEFAULT_S 0.53 /* seconds per blink phase, as the single-line field */
+#define TA_BLINK_MIN_S 0.05     /* fastest allowed: keeps the timer from waking on every frame */
+#define TA_BLINK_MAX_S 3600.0   /* slowest allowed: its timer delay still fits an int of ms */
 
 static int line_h(void)
 {
@@ -85,6 +97,45 @@ static float ta_font_begin(const BKNode *n)
   return saved;
 }
 
+/* The glyph a block caret covers: the character after the caret in the text,
+ * or the IME preedit character under the composition cursor when one is shown
+ * (the caret sits inside the preedit then). Returns its advance; `*s` is NULL
+ * when there is no character (end of line or end of preedit) and the block is
+ * half an em wide with nothing to redraw inside it. */
+static bool ta_block_caret_glyph(const TAData *t, int line_b, const char **s, int *len,
+                                 float *adv)
+{
+  if (t->ime.len > 0 && (t->ime.cursor < 0 || t->ime.cursor < t->ime.len)) {
+    const int off = t->ime.cursor < 0 ? 0 : t->ime.cursor;
+    int ce = off;
+    BLI_str_cursor_step_utf8(t->ime.text, t->ime.len, &ce, STRCUR_DIR_NEXT, STRCUR_JUMP_NONE, true);
+    if (ce <= off) {
+      ce = off + 1;
+    }
+    if (ce > t->ime.len) {
+      ce = t->ime.len;
+    }
+    *s = t->ime.text + off;
+    *len = ce - off;
+    *adv = BK_MAX(1.0f, floorf(bk_text_width(*s, *len, false)));
+    return true;
+  }
+  if (t->caret < line_b) {
+    int ce = t->caret;
+    BLI_str_cursor_step_utf8(t->text, t->len, &ce, STRCUR_DIR_NEXT, STRCUR_JUMP_NONE, true);
+    if (ce <= t->caret) {
+      ce = t->caret + 1;
+    }
+    *s = t->text + t->caret;
+    *len = ce - t->caret;
+    *adv = BK_MAX(1.0f, floorf(bk_text_width(*s, *len, false)));
+    return true;
+  }
+  *s = NULL;
+  *len = 0;
+  *adv = BK_MAX(1.0f, floorf(bk_font_size() * 0.5f));
+  return false;
+}
 /* The text as visual lines: one per '\n'-separated line, and for wrap_px > 0 each of those broken
  * where it passes wrap_px (after the last space that fits, else inside the word). With store, the
  * line starts (and whether each continues the line before) are kept. Returns the line count. */
@@ -224,6 +275,9 @@ static void ta_init(BKNode *n)
   t->cap = 64;
   t->text = (char *)calloc(1, (size_t)t->cap);
   t->anchor = -1;
+  t->blink_interval = TA_BLINK_DEFAULT_S;
+  t->blink_t0 = 0.0;
+  t->blink_seen = -1.0;
   n->ext = t;
   ta_reindex(n);
   n->rows = 8;
@@ -255,6 +309,9 @@ static void ta_changed(BKNode *n)
 static void ta_insert_raw(TAData *t, int off, const char *s)
 {
   const int n = (int)strlen(s);
+  if (n > 0) {
+    t->text_gen++;
+  }
   if (t->len + n + 1 > t->cap) {
     t->cap = t->len + n + 64;
     t->text = (char *)realloc(t->text, (size_t)t->cap);
@@ -278,6 +335,9 @@ static void ta_delete_raw(TAData *t, int a, int b)
 {
   a = BK_CLAMP(a, 0, t->len);
   b = BK_CLAMP(b, a, t->len);
+  if (b > a) {
+    t->text_gen++;
+  }
   memmove(t->text + a, t->text + b, (size_t)(t->len - b + 1));
   t->len -= b - a;
   for (int i = 0; i < t->nspans; i++) {
@@ -405,6 +465,220 @@ const char *bk_textarea_text(BKNode *n)
   return TA(n)->text;
 }
 
+void BK_textarea_set_caret_style(BKNode *n, int style)
+{
+  TAData *t = TA(n);
+  const int next = style ? 1 : 0;
+  if (!t || t->caret_style == next) {
+    return;
+  }
+  t->caret_style = next;
+  t->blink_t0 = 0.0; /* show the new caret from its visible phase */
+  bk_invalidate(n);
+}
+
+static void ta_blink_reset(TAData *t)
+{
+  t->blink_t0 = 0.0;
+  t->blink_seen = -1.0;
+  t->blink_caret = -1;
+  t->blink_gen = ~t->text_gen;
+}
+
+static bool ta_blinks(const TAData *t)
+{
+  return t && t->caret_blink && t->blink_interval > 0.0;
+}
+
+/* Whether the caret is painted at all: the browser look hides it while text
+ * is selected, Blender's text field draws it during a selection. In both looks
+ * only the visible line range paints it. */
+static bool ta_caret_paints(BKNode *n)
+{
+  int a, b;
+  if (BK_HTML(n) && BK_textarea_selection(n, &a, &b)) {
+    return false;
+  }
+  const TAData *t = TAR(n);
+  if (!t || t->nlines <= 0 || !t->lines) {
+    return false;
+  }
+  int scroll = BK_CLAMP(t->scroll, 0, BK_MAX(0, t->nlines - 1));
+  if (BK_HTML(n) && ta_wraps(n)) { /* the browser draw clamps the scroll to the last page */
+    scroll = BK_MIN(scroll, BK_MAX(0, t->nlines - visible_lines(n)));
+  }
+  const int line = line_of(t, BK_CLAMP(t->caret, 0, t->len));
+  if (line < scroll) {
+    return false;
+  }
+  const int py = BK_HTML(n) ? ta_ins(n, 0) : bk_pad() / 2;
+  const int y = n->y + py + (line - scroll) * ta_line_h(n);
+  return y <= n->y + n->h;
+}
+
+void BK_textarea_set_caret_blink(BKNode *n, int enabled)
+{
+  TAData *t = TA(n);
+  const int next = enabled ? 1 : 0;
+  if (!t || t->caret_blink == next) {
+    return;
+  }
+  t->caret_blink = next;
+  ta_blink_reset(t);
+  bk_invalidate(n);
+}
+
+int BK_textarea_caret_blink(BKNode *n)
+{
+  return TA(n) ? TA(n)->caret_blink : 0;
+}
+
+void BK_textarea_set_caret_blink_interval(BKNode *n, double seconds)
+{
+  TAData *t = TA(n);
+  if (!t || !isfinite(seconds)) {
+    return; /* a non-finite interval has no timer delay */
+  }
+  double next = seconds >= TA_BLINK_MIN_S ? seconds : TA_BLINK_MIN_S;
+  if (next > TA_BLINK_MAX_S) {
+    next = TA_BLINK_MAX_S;
+  }
+  if (t->blink_interval == next) {
+    return;
+  }
+  t->blink_interval = next;
+  ta_blink_reset(t);
+  bk_invalidate(n);
+}
+
+double BK_textarea_caret_blink_interval(BKNode *n)
+{
+  return TA(n) ? TA(n)->blink_interval : TA_BLINK_DEFAULT_S;
+}
+
+bool bk_textarea_ime_allowed(BKNode *n)
+{
+  return TA(n) && !TA(n)->ime_disabled;
+}
+
+void BK_textarea_set_ime_enabled(BKNode *n, int enabled)
+{
+  TAData *t = TA(n);
+  const int off = enabled ? 0 : 1;
+  if (!t || t->ime_disabled == off) {
+    return;
+  }
+  if (!off) {
+    t->ime_disabled = 0;
+    bk_invalidate(n);
+    return;
+  }
+  BKContext *ctx = bk_ctx(n);
+  const bool focused = ctx && ctx->focus == n;
+  char *commit = NULL;
+  /* Commit an active composition before IME is disabled: after that the IME
+   * layer can no longer find this field (bk_ime_comp returns NULL), so the
+   * preedit would be erased instead of inserted as text. Copy it first; the
+   * state is cleared below before any listener can run. */
+  if (focused && t->ime.composing && t->ime.len > 0) {
+    commit = (char *)malloc((size_t)t->ime.len + 1);
+    if (!commit) {
+      return; /* keep the preedit: the transition does not start without its copy */
+    }
+    memcpy(commit, t->ime.text, (size_t)t->ime.len + 1);
+  }
+  /* Clear a remaining (e.g. empty) composition too: composition-end events are
+   * refused while disabled, so a stale composing flag would swallow text and
+   * Escape once IME is enabled again. */
+  const bool had_comp = t->ime.composing || t->ime.len;
+  t->ime.composing = false;
+  if (had_comp) {
+    bk_ime_comp_set(&t->ime, &(BKImeEvent){"", "", -1, -1, -1});
+  }
+  t->ime_disabled = 1;
+  bk_invalidate(n);
+  if (focused) {
+    /* BK_ime_state reports the off state and the host ends its platform IME. When
+     * this field is turned back on before the host polls, the pending end must
+     * still reach it as a restart (end, then begin): otherwise the old platform
+     * composition survives and can commit the same text a second time. */
+    if (ctx->ime.node == n) {
+      ctx->ime.end = 1;
+    }
+    if (commit) {
+      bk_textarea_commit_text(n, commit); /* may run listeners that free n */
+    }
+  }
+  free(commit);
+}
+
+int BK_textarea_ime_enabled(BKNode *n)
+{
+  return TA(n) && !TA(n)->ime_disabled;
+}
+
+int BK_textarea_caret_style(BKNode *n)
+{
+  return TA(n)->caret_style;
+}
+
+static void ta_blink_sync(TAData *t, double now)
+{
+  if (t->blink_t0 <= 0.0 || t->caret != t->blink_caret || t->text_gen != t->blink_gen) {
+    t->blink_t0 = now;
+    t->blink_seen = -1.0;
+    t->blink_caret = t->caret;
+    t->blink_gen = t->text_gen;
+  }
+}
+
+/* The toggle instant of the blink phase at `now`. */
+static double ta_blink_toggle(const TAData *t, double now)
+{
+  return t->blink_t0 + floor((now - t->blink_t0) / t->blink_interval) * t->blink_interval;
+}
+
+bool bk_textarea_caret_visible(BKNode *n)
+{
+  TAData *t = TA(n);
+  if (!t || !ta_blinks(t)) {
+    return true; /* steady caret, as Blender draws it */
+  }
+  const double now = bk_time();
+  ta_blink_sync(t, now);
+  t->blink_seen = ta_blink_toggle(t, now); /* the phase this paint shows */
+  return (((long)((now - t->blink_t0) / t->blink_interval)) & 1) == 0;
+}
+
+/* Whether the caret's blink phase moved past what was last painted: the
+ * custom timer redraws the textarea only then instead of on every wake. */
+bool bk_textarea_blink_due(BKNode *n, double now)
+{
+  TAData *t = TA(n);
+  if (!t || !ta_blinks(t) || !ta_caret_paints(n) || t->blink_t0 <= 0.0) {
+    return false;
+  }
+  ta_blink_sync(t, now);
+  const double toggle = ta_blink_toggle(t, now);
+  if (toggle == t->blink_seen) {
+    return false;
+  }
+  t->blink_seen = toggle;
+  return true;
+}
+
+double bk_textarea_next_blink(BKNode *n)
+{
+  TAData *t = TA(n);
+  if (!t || !ta_blinks(t) || !ta_caret_paints(n)) {
+    return 0.0; /* no blink timer to arm (or no caret painted) */
+  }
+  const double now = bk_time();
+  ta_blink_sync(t, now);
+  return t->blink_t0 +
+         (floor((now - t->blink_t0) / t->blink_interval) + 1.0) * t->blink_interval;
+}
+
 /* -- input -- */
 
 static int col_at(const TAData *t, int line, float px)
@@ -491,6 +765,56 @@ bool bk_textarea_delete_selection(BKNode *n)
     ta_reindex(n);
   }
   return deleted;
+}
+
+/* Insert committed text the way typing does: its own undo step (replacing a
+ * selection if one is there) and a live change notification. The IME commit
+ * paths call this directly instead of going through BK_key, where a modal tool
+ * or a raw-key binding that took the key would drop the text. The notification
+ * runs last: a listener may free the node, so nothing touches it afterwards. */
+void bk_textarea_commit_text(BKNode *n, const char *s)
+{
+  TAData *t = TA(n);
+  const int len = s ? (int)strlen(s) : 0;
+  if (!t || len <= 0) {
+    return;
+  }
+  BKContext *ctx = bk_ctx(n);
+  if (ctx) {
+    /* A composition that removed a selection already opened its undo group;
+     * otherwise the commit opens one, apart from the typing before it. */
+    const bool open = ctx->undo_pos > 0 && ctx->undo_pos == ctx->nundo &&
+                      ctx->undo[ctx->undo_pos - 1].node == n &&
+                      ctx->undo[ctx->undo_pos - 1].kind == 1 &&
+                      ctx->undo[ctx->undo_pos - 1].interaction == ctx->interaction;
+    ctx->in_input++;
+    if (!open) {
+      ctx->interaction += BK_UNDO_BURST_SPAN + 1;
+    }
+  }
+  bk_undo_record(n, 1);
+  delete_selection(n);
+  ta_insert_raw(t, t->caret, s);
+  t->caret += len;
+  t->anchor = -1;
+  ta_reindex(n);
+  {
+    const float saved = ta_font_begin(n);
+    t->want_x = caret_x(t, t->caret);
+    bk_text_scale = saved;
+  }
+  BK_textarea_see(n, t->caret);
+  const int caret = t->caret;
+  if (ctx) {
+    ctx->in_input--;
+    ctx->interaction += BK_UNDO_BURST_SPAN + 1; /* ...and typing after opens another */
+  }
+  /* The change comes first: either listener may free the node, and nothing
+   * below touches it (the view pass only uses the context). */
+  bk_emit(n, BK_EV_CHANGE, NULL, caret, 0);
+  if (ctx) {
+    bk_views_check(ctx);
+  }
 }
 
 static bool ta_bar_shown(const BKNode *n, const TAData *t)
@@ -896,7 +1220,27 @@ void bk_textarea_html_draw(BKNode *n)
     if (focused && !sel && t->caret >= la && t->caret <= lb) {
       const float cx = x0 + bk_text_width(t->text + la, t->caret - la, false) +
                        bk_ime_caret_offset(&t->ime, false);
-      bk_fill(floorf(cx), (float)y, bw, (float)lh, tc);
+      if (t->caret_style) {
+        if (bk_textarea_caret_visible(n)) {
+          const char *gs = NULL;
+          int glen = 0;
+          float cw = 0.0f;
+          const bool glyph = ta_block_caret_glyph(t, lb, &gs, &glen, &cw);
+          bk_fill(floorf(cx), (float)y, cw, (float)lh, bk_theme.cursor);
+          if (glyph) {
+            uchar bg[4];
+            for (int k = 0; k < 4; k++) {
+              bg[k] = (uchar)(fill[k] * 255.0f + 0.5f);
+            }
+            bk_text(floorf(cx), bk_text_baseline(&lr), gs, glen, bg, false);
+          }
+        }
+      }
+      else {
+        if (bk_textarea_caret_visible(n)) {
+          bk_fill(floorf(cx), (float)y, bw, (float)lh, tc);
+        }
+      }
     }
     if (focused && t->caret >= la && t->caret <= lb) {
       bk_ime_set_candidate(&t->ime, n->x, y + lh + 1);
@@ -1014,8 +1358,24 @@ static void ta_draw(BKNode *n)
     if (focused && t->caret >= la && t->caret <= lb) {
       const float cx = x0 + bk_text_width(t->text + la, t->caret - la, false) +
                        bk_ime_caret_offset(&t->ime, false);
-      bk_fill(floorf(cx), (float)y + 1, BK_MAX(1.0f, floorf(0.1f * bk_unit() + 0.5f)),
-              (float)lh - 2, bk_theme.cursor);
+      if (t->caret_style) {
+        if (bk_textarea_caret_visible(n)) {
+          const char *gs = NULL;
+          int glen = 0;
+          float cw = 0.0f;
+          const bool glyph = ta_block_caret_glyph(t, lb, &gs, &glen, &cw);
+          bk_fill(floorf(cx), (float)y + 1, cw, (float)lh - 2, bk_theme.cursor);
+          if (glyph) {
+            bk_text(floorf(cx), bk_text_baseline(&lr), gs, glen, w.inner, false);
+          }
+        }
+      }
+      else {
+        if (bk_textarea_caret_visible(n)) {
+          bk_fill(floorf(cx), (float)y + 1, BK_MAX(1.0f, floorf(0.1f * bk_unit() + 0.5f)),
+                  (float)lh - 2, bk_theme.cursor);
+        }
+      }
       bk_ime_set_candidate(&t->ime, n->x, y + lh + 1); /* the caret line's lower edge */
     }
   }

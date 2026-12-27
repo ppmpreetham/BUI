@@ -893,6 +893,38 @@ int bk_value_wheel(BKNode *n, BKEvent *e)
   return 0;
 }
 
+static bool node_reachable(const BKNode *from, const BKNode *n)
+{
+  if (from == n) {
+    return true;
+  }
+  for (int i = 0; i < from->nkids; i++) {
+    if (node_reachable(from->kids[i], n)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/* Whether `n` is still part of the context's tree: a change or finish callback
+ * may have freed the incoming node while the old field was being committed. */
+static bool node_live(const BKContext *ctx, const BKNode *n)
+{
+  if (!ctx || !n) {
+    return false;
+  }
+  if ((ctx->root && node_reachable(ctx->root, n)) ||
+      (ctx->header && node_reachable(ctx->header, n))) {
+    return true;
+  }
+  for (int i = 0; i < ctx->npopups; i++) {
+    if (node_reachable(ctx->popups[i], n)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 void bk_begin_edit(BKNode *n, const char *text, bool select_all)
 {
   BKContext *ctx = bk_ctx(n);
@@ -900,8 +932,11 @@ void bk_begin_edit(BKNode *n, const char *text, bool select_all)
     bk_ime_commit(ctx); /* another field takes over: the composition stays in this one */
     BKNode *f = ctx->focus;
     ctx->focus = NULL;
-    if (f->cls->finish_edit) {
+    if (f && f->cls->finish_edit) { /* a change listener may have freed the old field */
       f->cls->finish_edit(f, true);
+    }
+    if (!node_live(ctx, n)) {
+      return; /* a listener freed the field taking focus: do not touch it */
     }
   }
   bk_te_free(n->edit);
@@ -2658,6 +2693,7 @@ static int render_frame(BKContext *ctx, BuiRaster *r, int w, int h, int full)
     layout(ctx);
   }
   if (!ctx->full_dirty && ctx->ndirty == 0) {
+    bk_ctx_arm_timer(ctx);
     return 0;
   }
   bk_image_frame_begin(); /* a drawn frame: the image cache ages one generation */
@@ -2688,6 +2724,7 @@ static int render_frame(BKContext *ctx, BuiRaster *r, int w, int h, int full)
   }
   ctx->full_dirty = false;
   ctx->ndirty = 0;
+  bk_ctx_arm_timer(ctx);
   return regions;
 }
 
@@ -4151,7 +4188,7 @@ void bk_undo_record(BKNode *n, int kind)
   }
   if (ctx->undo_pos > 0) {
     const BKUndo *top = &ctx->undo[ctx->undo_pos - 1];
-    const int span = kind == 1 ? 24 : 0; /* a typing burst is one step */
+    const int span = kind == 1 ? BK_UNDO_BURST_SPAN : 0; /* a typing burst is one step */
     if (top->node == n && ctx->interaction - top->interaction <= span) {
       return; /* same interaction: keep the first "before" */
     }

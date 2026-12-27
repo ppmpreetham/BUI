@@ -214,6 +214,22 @@ private void testTextarea() {
     setSpans(textarea, null);
     see(textarea, 0);
 
+    check(caretStyle(textarea) == 0, "caret style default");
+    setCaretStyle(textarea, 1);
+    check(caretStyle(textarea) == 1, "caret style set");
+    check(!caretBlink(textarea), "caret blink off by default");
+    check(caretBlinkInterval(textarea) > 0.0, "caret blink interval default");
+    setCaretBlinkInterval(textarea, 0.25);
+    check(caretBlinkInterval(textarea) == 0.25, "caret blink interval set");
+    setCaretBlink(textarea, true);
+    check(caretBlink(textarea), "caret blink on");
+    setCaretBlink(textarea, false);
+    check(!caretBlink(textarea), "caret blink off");
+    check(imeEnabled(textarea), "ime enabled by default");
+    setImeEnabled(textarea, false);
+    check(!imeEnabled(textarea), "ime off");
+    setImeEnabled(textarea, true);
+
     textarea.free();
 }
 

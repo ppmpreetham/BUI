@@ -111,6 +111,10 @@ if(BUI_BUILD_TESTS)
   add_executable(bui_ime_test tests/ime_test.c)
   target_link_libraries(bui_ime_test PRIVATE bui::kit)
   add_test(NAME bui_ime_test COMMAND bui_ime_test)
+  # textarea caret options: steady by default, opt-in blink with a settable interval
+  add_executable(bui_textarea_caret_test tests/textarea_caret_test.c)
+  target_link_libraries(bui_textarea_caret_test PRIVATE bui::kit)
+  add_test(NAME bui_textarea_caret_test COMMAND bui_textarea_caret_test)
   # ... and the Windows host's port of GHOST_ImeWin32 against a real window
   add_executable(bui_ime_win32_test tests/ime_win32_test.c)
   target_link_libraries(bui_ime_win32_test PRIVATE bui::kit)

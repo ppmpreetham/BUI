@@ -61,6 +61,52 @@ void setCaret(Node textarea, int offset) {
                           offset);
 }
 
+/// 0: the usual thin bar; 1: a solid block over the character at the caret.
+void setCaretStyle(Node textarea, int style) {
+    BK_textarea_set_caret_style(requireHandle(textarea, "Textarea.setCaretStyle",
+                                             "no textarea node"), style);
+}
+
+int caretStyle(Node textarea) {
+    return BK_textarea_caret_style(requireHandle(textarea, "Textarea.caretStyle",
+                                                "no textarea node"));
+}
+
+/// Blink the caret (off by default: it stays steady, as Blender draws it).
+void setCaretBlink(Node textarea, bool enabled) {
+    BK_textarea_set_caret_blink(requireHandle(textarea, "Textarea.setCaretBlink",
+                                             "no textarea node"), enabled ? 1 : 0);
+}
+
+/// Whether the caret blinks. See `setCaretBlink`.
+bool caretBlink(Node textarea) {
+    return BK_textarea_caret_blink(requireHandle(textarea, "Textarea.caretBlink",
+                                                "no textarea node")) != 0;
+}
+
+/// Seconds per blink phase (default 0.53, clamped to at least 0.05).
+void setCaretBlinkInterval(Node textarea, double seconds) {
+    BK_textarea_set_caret_blink_interval(requireHandle(textarea, "Textarea.setCaretBlinkInterval",
+                                                       "no textarea node"), seconds);
+}
+
+/// Seconds per blink phase. See `setCaretBlinkInterval`.
+double caretBlinkInterval(Node textarea) {
+    return BK_textarea_caret_blink_interval(requireHandle(textarea, "Textarea.caretBlinkInterval",
+                                                          "no textarea node"));
+}
+
+/// Enable or disable the platform input method for this textarea.
+void setImeEnabled(Node textarea, bool enabled) {
+    BK_textarea_set_ime_enabled(requireHandle(textarea, "Textarea.setImeEnabled",
+                                             "no textarea node"), enabled ? 1 : 0);
+}
+
+bool imeEnabled(Node textarea) {
+    return BK_textarea_ime_enabled(requireHandle(textarea, "Textarea.imeEnabled",
+                                               "no textarea node")) != 0;
+}
+
 /// Selection start and end byte offsets.
 int[2] selection(Node textarea) {
     int start, end;

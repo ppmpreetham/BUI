@@ -23,6 +23,26 @@ enum { W = 320, H = 260 };
 
 static BKContext *g_ctx;
 static BuiRaster *g_raster;
+static int g_take_keys = 0;
+static BKNode *g_free_on_view;
+static int g_freed_on_view;
+
+/* A raw-key binding that acts on the key (Tk bind, a host shortcut). */
+static void host_emit(void *data, BKNode *node, int kind, void *ref, double a, double b)
+{
+  (void)data;
+  (void)ref;
+  (void)a;
+  (void)b;
+  if (kind == BK_EV_KEY && g_take_keys) {
+    BK_key_taken(g_ctx);
+  }
+  if (kind == BK_EV_VIEW && node == g_free_on_view) { /* a view listener removes the field */
+    g_free_on_view = NULL;
+    g_freed_on_view = 1;
+    BK_node_free(node);
+  }
+}
 
 static void draw(void)
 {
@@ -71,7 +91,11 @@ int main(void)
   BK_node_add(col, num, -1);
   BK_node_add(col, pass, -1);
   BK_node_add(col, area, -1);
+  BK_set_num(area, "events", 1); /* raw keys are offered to the binding first */
   g_ctx = BK_context_new(col);
+  BKHost host = {0};
+  host.emit = host_emit;
+  BK_context_set_host(g_ctx, &host);
   g_raster = BUI_raster_create(W, H);
   draw();
 
@@ -165,6 +189,144 @@ int main(void)
   CHECK(!s.enabled);
   ime(BK_IME_COMPOSITION_START, "", "", -1, -1, -1); /* ignored */
   CHECK(BK_ime_composing(g_ctx) == 0);
+
+  /* -- turning the IME off commits the preedit and leaves no stale composition ------------ */
+  BK_textarea_set_ime_enabled(area, 1); /* make sure it starts enabled */
+  BK_set_str(area, "value", "base");
+  click(area, 95); /* focus with the caret after the text (one click: not a double-click) */
+  ime(BK_IME_COMPOSITION_START, "", "", -1, -1, -1);
+  ime(BK_IME_COMPOSITION, "", "\xE3\x81\x8B", 3, -1, -1); /* "か" */
+  CHECK(BK_ime_composing(g_ctx) == 1);
+  BK_textarea_set_ime_enabled(area, 0);
+  CHECK(BK_ime_composing(g_ctx) == 0);
+  BK_ime_state(g_ctx, &s);
+  CHECK(!s.enabled);
+  CHECK(strcmp(BK_get_str(area, "value"), "base\xE3\x81\x8B") == 0); /* typed in, not dropped */
+  BK_textarea_set_ime_enabled(area, 1);
+  BK_ime_state(g_ctx, &s);
+  CHECK(s.enabled && !BK_ime_composing(g_ctx));
+  BK_key(g_ctx, "x", "x", 0); /* plain keys reach the field again */
+  CHECK(strcmp(BK_get_str(area, "value"), "base\xE3\x81\x8Bx") == 0);
+  /* an empty composition must not leave the composing flag behind either */
+  ime(BK_IME_COMPOSITION_START, "", "", -1, -1, -1);
+  BK_textarea_set_ime_enabled(area, 0);
+  BK_textarea_set_ime_enabled(area, 1);
+  CHECK(!BK_ime_composing(g_ctx));
+  BK_key(g_ctx, "", "Escape", 0); /* Escape belongs to the editor, not a stale IME composition */
+  CHECK(strcmp(BK_get_str(area, "value"), "base\xE3\x81\x8Bx") == 0);
+
+  /* -- a direct commit is its own undo group, apart from the typing around it ----------- */
+  BK_set_str(area, "value", "base");
+  BK_textarea_set_ime_enabled(area, 1);
+  click(area, 50);
+  BK_textarea_set_caret(area, 4);
+  BK_key(g_ctx, "x", "x", 0);
+  CHECK(strcmp(BK_get_str(area, "value"), "basex") == 0);
+  ime(BK_IME_COMPOSITION_START, "", "", -1, -1, -1);
+  ime(BK_IME_COMPOSITION, "", "\xE3\x81\x8B", 3, -1, -1); /* "か" */
+  BK_textarea_set_ime_enabled(area, 0);
+  CHECK(strcmp(BK_get_str(area, "value"), "basex\xE3\x81\x8B") == 0);
+  CHECK(BK_undo(g_ctx) == 1);
+  CHECK(strcmp(BK_get_str(area, "value"), "basex") == 0); /* not merged into the typing */
+  CHECK(BK_redo(g_ctx) == 1);
+  CHECK(strcmp(BK_get_str(area, "value"), "basex\xE3\x81\x8B") == 0);
+  ime(BK_IME_COMPOSITION_START, "", "", -1, -1, -1); /* leave nothing composing */
+  BK_textarea_set_ime_enabled(area, 0);
+
+  /* -- a raw-key binding that takes the key cannot swallow the disable commit ------------- */
+  BK_set_str(area, "value", "base");
+  BK_textarea_set_ime_enabled(area, 1);
+  click(area, 50); /* not a double click on the previous one */
+  BK_textarea_set_caret(area, 4);
+  BK_ime_state(g_ctx, &s); /* the host now sees this field */
+  ime(BK_IME_COMPOSITION_START, "", "", -1, -1, -1);
+  ime(BK_IME_COMPOSITION, "", "\xE3\x81\x8B", 3, -1, -1); /* "か" */
+  g_take_keys = 1; /* every raw key is acted on before widgets see it */
+  BK_textarea_set_ime_enabled(area, 0);
+  g_take_keys = 0;
+  CHECK(strcmp(BK_get_str(area, "value"), "base\xE3\x81\x8B") == 0); /* typed in anyway */
+  CHECK(BK_undo(g_ctx) == 1);
+  CHECK(strcmp(BK_get_str(area, "value"), "base") == 0); /* the commit is one undo step */
+  CHECK(BK_redo(g_ctx) == 1);
+  CHECK(strcmp(BK_get_str(area, "value"), "base\xE3\x81\x8B") == 0);
+
+  /* -- disable then enable before the host polls: the host still has to end the old IME --- */
+  BK_textarea_set_ime_enabled(area, 1);
+  click(area, 60); /* not a double click either */
+  BK_textarea_set_caret(area, (int)strlen(BK_get_str(area, "value")));
+  BK_ime_state(g_ctx, &s);
+  draw();
+  BK_ime_state(g_ctx, &s);
+  ime(BK_IME_COMPOSITION_START, "", "", -1, -1, -1);
+  ime(BK_IME_COMPOSITION, "", "\xE3\x81\x82", 3, -1, -1); /* "あ" */
+  BK_textarea_set_ime_enabled(area, 0);
+  BK_textarea_set_ime_enabled(area, 1);
+  CHECK(BK_ime_state(g_ctx, &s) == 1);
+  CHECK(s.enabled && s.restart); /* the pending end became a restart */
+  CHECK(strcmp(BK_get_str(area, "value"), "base\xE3\x81\x8B\xE3\x81\x82") == 0);
+  draw();
+  BK_ime_state(g_ctx, &s);
+  CHECK(!s.restart);
+  CHECK(BK_ime_state(g_ctx, &s) == 0); /* consumed once: no repeated end */
+
+  /* -- selection removed at composition start is part of the commit's undo step ----------- */
+  BK_set_str(area, "value", "abcd");
+  BK_textarea_set_ime_enabled(area, 1);
+  click(area, 50);
+  BK_ime_state(g_ctx, &s);
+  int u0 = BK_undo_depth(g_ctx, NULL);
+  BK_textarea_set_selection(area, 1, 3);
+  ime(BK_IME_COMPOSITION_START, "", "", -1, -1, -1);
+  CHECK(strcmp(BK_get_str(area, "value"), "ad") == 0);
+  ime(BK_IME_COMPOSITION, "", "x", 1, -1, -1);
+  BK_textarea_set_ime_enabled(area, 0);
+  CHECK(strcmp(BK_get_str(area, "value"), "axd") == 0);
+  CHECK(BK_undo_depth(g_ctx, NULL) == u0 + 1); /* one step: the selection removal and the commit */
+  CHECK(BK_undo(g_ctx) == 1);
+  CHECK(strcmp(BK_get_str(area, "value"), "abcd") == 0);
+  CHECK(BK_redo(g_ctx) == 1);
+  CHECK(strcmp(BK_get_str(area, "value"), "axd") == 0);
+  /* typing after the composition starts its own undo group */
+  BK_textarea_set_ime_enabled(area, 1);
+  BK_textarea_set_caret(area, 3);
+  BK_key(g_ctx, "q", "q", 0);
+  CHECK(strcmp(BK_get_str(area, "value"), "axdq") == 0);
+  CHECK(BK_undo(g_ctx) == 1);
+  CHECK(strcmp(BK_get_str(area, "value"), "axd") == 0);
+  CHECK(BK_undo(g_ctx) == 1);
+  CHECK(strcmp(BK_get_str(area, "value"), "abcd") == 0);
+  /* typing before the composition is a separate step from the composition itself */
+  BK_set_str(area, "value", "ab");
+  BK_textarea_set_ime_enabled(area, 1);
+  click(area, 55);
+  BK_ime_state(g_ctx, &s);
+  BK_textarea_set_caret(area, 2);
+  BK_key(g_ctx, "z", "z", 0);
+  CHECK(strcmp(BK_get_str(area, "value"), "abz") == 0);
+  BK_textarea_set_selection(area, 1, 2);
+  ime(BK_IME_COMPOSITION_START, "", "", -1, -1, -1);
+  CHECK(strcmp(BK_get_str(area, "value"), "az") == 0);
+  ime(BK_IME_COMPOSITION, "", "y", 1, -1, -1);
+  BK_textarea_set_ime_enabled(area, 0);
+  CHECK(strcmp(BK_get_str(area, "value"), "ayz") == 0);
+  CHECK(BK_undo(g_ctx) == 1);
+  CHECK(strcmp(BK_get_str(area, "value"), "abz") == 0); /* composition undone, typing stays */
+  CHECK(BK_undo(g_ctx) == 1);
+  CHECK(strcmp(BK_get_str(area, "value"), "ab") == 0); /* the typing before is its own step */
+
+  /* -- a view listener that frees the field during the disable commit ---------------------- */
+  BK_set_str(area, "value", "base");
+  BK_textarea_set_ime_enabled(area, 1);
+  click(area, 50);
+  BK_textarea_set_caret(area, 4);
+  BK_set_num(area, "viewevents", 1);
+  draw(); /* the current view fractions are the baseline */
+  ime(BK_IME_COMPOSITION_START, "", "", -1, -1, -1);
+  ime(BK_IME_COMPOSITION, "", "a\nb\nc\nd\ne\nf\ng\nh\ni\nj\nk\nl", 23, -1, -1);
+  g_free_on_view = area;
+  g_freed_on_view = 0;
+  BK_textarea_set_ime_enabled(area, 0); /* commit, then the view notification frees the field */
+  CHECK(g_freed_on_view == 1);
 
   BUI_raster_free(g_raster);
   BK_context_free(g_ctx);

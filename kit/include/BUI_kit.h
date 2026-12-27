@@ -881,6 +881,22 @@ void BK_textarea_insert(BKNode *n, int offset, const char *text);
 void BK_textarea_delete(BKNode *n, int start, int end);
 int BK_textarea_caret(BKNode *n);
 void BK_textarea_set_caret(BKNode *n, int offset);
+/* 0: the usual thin bar; 1: a solid block over the character under the caret.
+ * Both styles apply to the Blender-look and the browser-look textarea. */
+void BK_textarea_set_caret_style(BKNode *n, int style);
+int BK_textarea_caret_style(BKNode *n);
+/* Blinking caret. Off by default: the caret stays steady, as Blender draws it, and no timer
+ * is armed. On, it toggles every `seconds` (default 0.53, at least 0.05). */
+void BK_textarea_set_caret_blink(BKNode *n, int enabled);
+int BK_textarea_caret_blink(BKNode *n);
+void BK_textarea_set_caret_blink_interval(BKNode *n, double seconds);
+double BK_textarea_caret_blink_interval(BKNode *n);
+/* Turn the platform input method on or off for this textarea. Off is what a
+ * modal editor's Normal mode wants: keys stay plain until Insert mode. Turning
+ * it off commits an active composition and reports the field as off through
+ * BK_ime_state so the host ends the platform IME. */
+void BK_textarea_set_ime_enabled(BKNode *n, int enabled);
+int BK_textarea_ime_enabled(BKNode *n);
 int BK_textarea_selection(BKNode *n, int *r_start, int *r_end);
 void BK_textarea_set_selection(BKNode *n, int start, int end);
 /* Colored spans (Text tags / syntax highlight): start/end offsets + RGBA. */
