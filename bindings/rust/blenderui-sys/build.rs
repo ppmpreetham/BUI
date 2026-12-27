@@ -2,7 +2,7 @@
 //! links it statically. Set `BUI_SOURCE_DIR` to build from another checkout;
 //! published crates carry the sources in `csrc/`.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// One row of features.json (one feature per line): its name and CMake option.
 fn feature_row(line: &str) -> Option<(&str, &str)> {
@@ -11,6 +11,15 @@ fn feature_row(line: &str) -> Option<(&str, &str)> {
         line[at..].split('"').next()
     };
     Some((field("name")?, field("option")?))
+}
+
+/// Search `dir` and its `Release` folder (MSVC builds into one) for native libraries. No path gets a
+/// trailing separator: `join("")` adds one, and in the quoted linker response file `dx serve --hotpatch`
+/// writes, a `\` before the closing quote escapes it and swallows the arguments after it (`/OUT` included).
+fn link_search_with_release(dir: &Path) {
+    for d in [dir.to_path_buf(), dir.join("Release")] {
+        println!("cargo:rustc-link-search=native={}", d.display());
+    }
 }
 
 fn main() {
@@ -92,17 +101,13 @@ fn main() {
 
     let build = dst.join("build");
     if imgui {
-        for sub in ["", "Release"] {
-            println!("cargo:rustc-link-search=native={}", build.join("bindings/imgui").join(sub).display());
-        }
+        link_search_with_release(&build.join("bindings/imgui"));
         for lib in ["bui_cimgui", "bui_imgui"] {
             println!("cargo:rustc-link-lib=static={lib}");
         }
     }
     for lib in ["kit", "gpu", "core"] {
-        for sub in ["", "Release"] {
-            println!("cargo:rustc-link-search=native={}", build.join(lib).join(sub).display());
-        }
+        link_search_with_release(&build.join(lib));
     }
     for lib in ["bui_kit", "bui_gpu", "bui_core"] {
         println!("cargo:rustc-link-lib=static={lib}");
