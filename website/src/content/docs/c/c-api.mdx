@@ -258,7 +258,7 @@ BK_custom_set(node, &cls, my_data);
 | Menus and pie menus | `BK_open_menu`, `BK_open_pie`, `BK_menubutton_set_items`, all from a `BKMenuSpec` array; both open at the pointer or at a given point |
 | Hit test | `BK_hit_at(ctx, x, y)`: the interactive node under a point, or `NULL` |
 | Canvas | `BK_canvas_set_item`, `add_item`, `put_item`, `truncate`, `delete`, `raise` |
-| Text areas | `BK_textarea_insert`, `delete`, `caret`, `selection`, `set_spans` (coloured ranges), `index_at`, `see` |
+| Text areas | `BK_textarea_insert`, `delete`, `caret`, `selection`, `set_spans` (coloured ranges), `index_at`, `see`; setting `"value"` from code while handling input is undoable when the text changes (same text adds no undo step) |
 | Trees | `BK_tree_item_new`, `add`, `set_values`; `BK_tree_set_roots`, `BK_tree_selected` |
 | Colour ramps and curves | `BK_ramp_get` / `set` / `evaluate`, `BK_curve_get` / `set` / `evaluate`, `BK_histogram_set` |
 | Undo | `BK_undo(ctx)`, `BK_redo(ctx)`: Blender's <Kbd keys="Ctrl+Z" /> over UI value edits |

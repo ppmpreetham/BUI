@@ -641,6 +641,7 @@ wchar_t *bk_utf8_to_wide(const char *s);
 typedef struct BKUndo {
   BKNode *node;
   int kind; /* 0 number, 1 text, 2 color */
+  int id;   /* unique per recorded entry, follows it when history is compacted */
   double v[2];
   char *t[2];
   float c[2][4];
@@ -700,6 +701,10 @@ struct BKContext {
   /* undo */
   BKUndo undo[BK_MAX_UNDO];
   int nundo, undo_pos, interaction, in_input, in_undo;
+  int undo_id;        /* next BKUndo.id */
+  double wheel_t;     /* last wheel event (bk_time), 0 = none yet */
+  int wheel_active;   /* a wheel gesture has started */
+  int wheel_interaction; /* interaction id of that wheel gesture */
   /* multi-drag over number fields */
   BKNode *multi[BK_MAX_MULTI];
   double multi_start[BK_MAX_MULTI];

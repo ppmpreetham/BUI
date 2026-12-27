@@ -876,7 +876,9 @@ int BK_custom_has_focus(BKNode *node);
 BKContext *BK_node_context(const BKNode *node);
 
 /* -- text area (multi-line) -----------------------------------------------------------
- * Text via BK_set_str/get_str("value"); edits are byte offsets. */
+ * Text via BK_set_str/get_str("value"); edits are byte offsets.
+ * While handling input, setting a different value records one undo step (Ctrl+Z),
+ * and setting the same text again records nothing. */
 void BK_textarea_insert(BKNode *n, int offset, const char *text);
 void BK_textarea_delete(BKNode *n, int start, int end);
 int BK_textarea_caret(BKNode *n);

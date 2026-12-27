@@ -3363,12 +3363,34 @@ static BKNode *pointer_target(BKContext *ctx, int x, int y)
   return BK_IS_CUSTOM(ctx->grab) ? ctx->grab : (ctx->modal ? NULL : hit_all(ctx, x, y));
 }
 
+/* Wheel events close in time are one gesture (a touchpad's frames, the notches of one scroll);
+ * a pause starts a new one. Each gesture is a fresh undo interaction so two scrolls that both
+ * rewrite a widget from a wheel callback are separate undo steps, while the frames of one scroll
+ * coalesce. Touches carry their own phase and are not regrouped here. */
+#define WHEEL_GESTURE_GAP_S 0.3
+static void wheel_gesture_start(BKContext *ctx)
+{
+  if (ctx->scroll_phase != 0 && ctx->scroll_phase != BK_SCROLL_WHEEL) {
+    return; /* a touch drag/fling/end already belongs to its contact's gesture */
+  }
+  const double now = bk_time();
+  if (!ctx->wheel_active || now - ctx->wheel_t > WHEEL_GESTURE_GAP_S ||
+      ctx->wheel_interaction != ctx->interaction)
+  {
+    ctx->interaction++;
+    ctx->wheel_interaction = ctx->interaction;
+    ctx->wheel_active = 1;
+  }
+  ctx->wheel_t = now;
+}
+
 /* `px`: the exact distance in pixels (BK_scroll_px; same sign as `delta`), 0 for a plain wheel step.
  * Scroll containers and raw events use it, other widgets keep the step. `horizontal`: a sideways
  * wheel or swipe, sent on as Shift + wheel to the widgets; the region only scrolls vertically, so
  * it never moves it (Blender's View2D pans a region locked in x only in y). */
 static int in_BK_wheel(BKContext *ctx, int x, int y, int delta, float px, int mods, bool horizontal)
 {
+  wheel_gesture_start(ctx);
   hide_tooltip(ctx);
   BKNode *target = bk_wheel_target(ctx, x, y);
   for (BKNode *n = target; n; n = n->parent) {
@@ -3915,6 +3937,7 @@ void BK_key_taken(BKContext *ctx)
 
 int BK_scroll(BKContext *ctx, int x, int y, float dx, float dy, int mods)
 {
+  wheel_gesture_start(ctx);
   BKNode *t = pointer_target(ctx, x, y);
   if (BK_IS_CUSTOM(t) && NODE_ENABLED(t)) {
     if (dx == 0.0f && dy == 0.0f) {
@@ -3998,6 +4021,7 @@ int BK_rotate(BKContext *ctx, int x, int y, float degrees, int mods)
 
 int BK_scroll_px(BKContext *ctx, int x, int y, float dx, float dy, int mods)
 {
+  wheel_gesture_start(ctx);
   const float notch = 2.0f * (float)bk_unit();
   if (dx == 0.0f && dy == 0.0f && ctx->scroll_phase == BK_SCROLL_END) {
     BKNode *t = bk_wheel_target(ctx, x, y);
@@ -4005,7 +4029,10 @@ int BK_scroll_px(BKContext *ctx, int x, int y, float dx, float dy, int mods)
       return 0;
     }
     const BKEvent e = make_event(ctx, t, x, y, mods); /* the finger lifted: nothing to scroll */
+    ctx->in_input++;
     bk_event(t, BK_EV_WHEEL, mods, &e);
+    ctx->in_input--;
+    bk_views_check(ctx);
     return 1;
   }
   BKNode *t = pointer_target(ctx, x, y);
@@ -4027,7 +4054,7 @@ int BK_context_menu(BKContext *ctx, int x, int y, int mods)
   INPUT_ENTRY(in_BK_context_menu(ctx, x, y, mods));
 }
 
-int BK_key_release(BKContext *ctx, const char *keysym, int mods)
+static int in_BK_key_release(BKContext *ctx, const char *keysym, int mods)
 {
   BKEvent e = make_event(ctx, NULL, ctx->pointer_x, ctx->pointer_y, mods);
   e.text = "";
@@ -4058,11 +4085,20 @@ int BK_key_release(BKContext *ctx, const char *keysym, int mods)
   return 0;
 }
 
+int BK_key_release(BKContext *ctx, const char *keysym, int mods)
+{
+  INPUT_ENTRY(in_BK_key_release(ctx, keysym, mods));
+}
+
 int BK_button(BKContext *ctx, int x, int y, int button, int release, int mods)
 {
   if (button == 2 || button == 3) { /* editors: middle drags, right drags */
     const int bit = button == 2 ? BK_BUTTON2 : BK_BUTTON3;
-    if (custom_extra_button(ctx, x, y, button, release, mods | bit)) {
+    ctx->in_input++;
+    const int handled = custom_extra_button(ctx, x, y, button, release, mods | bit);
+    ctx->in_input--;
+    if (handled) {
+      bk_views_check(ctx);
       return 1;
     }
     if (!release && button == 2 && !ctx->grab && buttons_target(ctx, x, y)) {
@@ -4089,7 +4125,13 @@ int BK_button(BKContext *ctx, int x, int y, int button, int release, int mods)
     return 0;
   }
   BKEvent e = make_event(ctx, under, x, y, mods);
+  if (!release) {
+    ctx->interaction++; /* a raw press starts its own undo step; its release joins it */
+  }
+  ctx->in_input++;
   raw_event(under, release ? BK_EV_RELEASE : BK_EV_PRESS, mods, &e, button);
+  ctx->in_input--;
+  bk_views_check(ctx);
   return 1;
 }
 
@@ -4149,17 +4191,27 @@ void bk_undo_record(BKNode *n, int kind)
       return; /* popup internals (picker sliders): the owner records */
     }
   }
-  if (ctx->undo_pos > 0) {
+  if (ctx->undo_pos > 0 && ctx->undo_pos == ctx->nundo) { /* no redo branch to invalidate */
     const BKUndo *top = &ctx->undo[ctx->undo_pos - 1];
-    const int span = kind == 1 ? 24 : 0; /* a typing burst is one step */
-    if (top->node == n && ctx->interaction - top->interaction <= span) {
-      return; /* same interaction: keep the first "before" */
+    const bool same_interaction = top->node == n && top->kind == kind &&
+                                  top->interaction == ctx->interaction;
+    const bool typing_burst = kind == 1 && top->kind == 1 && top->node == n &&
+                              ctx->interaction - top->interaction <= 24;
+    if (same_interaction || typing_burst) {
+      return; /* same interaction or typing burst: keep the first "before" */
     }
   }
   for (int i = ctx->undo_pos; i < ctx->nundo; i++) {
     undo_entry_free(&ctx->undo[i]); /* drop the redo tail */
   }
   ctx->nundo = ctx->undo_pos;
+  char *snap = NULL;
+  if (kind == 1 || kind == 3) {
+    snap = bk_strdup(node_text(n));
+    if (!snap) {
+      return; /* redo tail dropped; the text change proceeds unrecorded rather than clearing on undo */
+    }
+  }
   if (ctx->nundo == BK_MAX_UNDO) {
     undo_entry_free(&ctx->undo[0]);
     memmove(ctx->undo, ctx->undo + 1, sizeof(BKUndo) * (BK_MAX_UNDO - 1));
@@ -4170,12 +4222,13 @@ void bk_undo_record(BKNode *n, int kind)
   memset(u, 0, sizeof(*u));
   u->node = n;
   u->kind = kind;
+  u->id = ++ctx->undo_id;
   u->interaction = ctx->interaction;
   if (kind == 0) {
     u->v[0] = n->value;
   }
-  else if (kind == 1) {
-    u->t[0] = bk_strdup(node_text(n));
+  else if (kind == 1 || kind == 3) {
+    u->t[0] = snap;
   }
   else {
     memcpy(u->c[0], n->color, sizeof(float[4]));
@@ -4183,67 +4236,162 @@ void bk_undo_record(BKNode *n, int kind)
   ctx->undo_pos = ctx->nundo;
 }
 
-static void undo_capture(BKUndo *u, int slot)
+/* Snapshot the text each entry must restore on redo before any change events run. A host
+ * callback fired while replaying the group can otherwise rewrite another entry's node first. */
+static bool undo_prepare_redo(BKContext *ctx, int start)
 {
-  BKNode *n = u->node;
-  if (u->kind == 0) {
-    u->v[slot] = n->value;
+  for (int i = ctx->undo_pos - 1; i >= start; i--) {
+    BKUndo *u = &ctx->undo[i];
+    const BKUndo *next_same = NULL;
+    for (int j = i + 1; j < ctx->undo_pos; j++) {
+      const BKUndo *next = &ctx->undo[j];
+      if (next->node != u->node) {
+        continue;
+      }
+      if (u->kind == 1 || u->kind == 3) {
+        if ((next->kind == 1 || next->kind == 3) && next->t[0]) {
+          next_same = next;
+          break;
+        }
+      }
+      else if (next->kind == u->kind) {
+        next_same = next;
+        break;
+      }
+    }
+    if (u->kind == 0) {
+      u->v[1] = next_same && next_same->kind == 0 ? next_same->v[0] : u->node->value;
+    }
+    else if (u->kind == 1 || u->kind == 3) {
+      const char *after = next_same && next_same->t[0] ? next_same->t[0] : node_text(u->node);
+      char *copy = bk_strdup(after ? after : "");
+      if (!copy) {
+        return false;
+      }
+      free(u->t[1]);
+      u->t[1] = copy;
+    }
+    else {
+      if (next_same && next_same->kind == u->kind) {
+        memcpy(u->c[1], next_same->c[0], sizeof(float[4]));
+      }
+      else {
+        memcpy(u->c[1], u->node->color, sizeof(float[4]));
+      }
+    }
   }
-  else if (u->kind == 1) {
-    free(u->t[slot]);
-    u->t[slot] = bk_strdup(node_text(n));
-  }
-  else {
-    memcpy(u->c[slot], n->color, sizeof(float[4]));
-  }
+  return true;
 }
 
-static void undo_apply(BKContext *ctx, BKUndo *u, int slot)
+static bool undo_apply(BKContext *ctx, const BKUndo *u, int slot)
 {
   BKNode *n = u->node;
   ctx->in_undo = 1;
   if (u->kind == 0) {
     bk_set_value(n, u->v[slot]);
   }
-  else if (u->kind == 1) {
+  else if (u->kind == 1 || u->kind == 3) {
+    if (!u->t[slot]) {
+      ctx->in_undo = 0;
+      return false; /* snapshot unavailable: do not touch the text or consume the entry */
+    }
     if (n->cls == &bk_cls_textarea) {
-      bk_textarea_set_text(n, u->t[slot]);
+      if (!BK_set_str(n, "value", u->t[slot])) {
+        ctx->in_undo = 0;
+        return false; /* text buffer could not grow: leave text, cursor and history alone */
+      }
+      bk_relayout(n); /* growing fields need a fresh layout, not just a redraw */
       bk_emit(n, BK_EV_CHANGE, NULL, 0, 0);
     }
     else {
-      BK_set_str(n, "set_value", u->t[slot] ? u->t[slot] : "");
+      BK_set_str(n, "set_value", u->t[slot]);
     }
   }
   else {
     BK_set_color(n, "set_value", u->c[slot]);
   }
   ctx->in_undo = 0;
+  return true;
+}
+
+/* A replay callback can compact history by detaching or disabling other nodes. Find where the entry
+ * being replayed ended up (or -1 if the callback removed it). Its id is unique and moves with the
+ * entry through every compaction; values cannot identify it (two entries can hold the same). */
+static int undo_find(const BKContext *ctx, const BKUndo *want)
+{
+  for (int i = 0; i < ctx->nundo; i++) {
+    if (ctx->undo[i].id == want->id && ctx->undo[i].node == want->node) {
+      return i;
+    }
+  }
+  return -1;
 }
 
 int BK_undo(BKContext *ctx)
 {
+  if (ctx->in_undo) {
+    return 0; /* a replay callback cannot start another undo step */
+  }
   if (ctx->undo_pos == 0) {
     return 0;
   }
   const int group = ctx->undo[ctx->undo_pos - 1].interaction;
-  while (ctx->undo_pos > 0 && ctx->undo[ctx->undo_pos - 1].interaction == group) {
-    BKUndo *u = &ctx->undo[--ctx->undo_pos];
-    undo_capture(u, 1);
-    undo_apply(ctx, u, 0);
+  int start = ctx->undo_pos;
+  while (start > 0 && ctx->undo[start - 1].interaction == group) {
+    start--;
   }
-  return 1;
+  if (!undo_prepare_redo(ctx, start)) {
+    return 0; /* allocation failed: leave text, cursor and history untouched */
+  }
+  int applied = 0;
+  for (int i = ctx->undo_pos - 1; i >= start; i--) {
+    const BKUndo cur = ctx->undo[i];
+    const int before_pos = ctx->undo_pos;
+    const int before_nundo = ctx->nundo;
+    if (!undo_apply(ctx, &cur, 0)) {
+      break;
+    }
+    if (ctx->undo_pos != before_pos || ctx->nundo != before_nundo) {
+      const int at = undo_find(ctx, &cur);
+      if (at >= 0) {
+        ctx->undo_pos = at; /* commit this entry as undone even though history compacted */
+      }
+      return 1; /* a replay callback invalidated or rewrote history: keep its result */
+    }
+    ctx->undo_pos = i;
+    applied++;
+  }
+  return applied > 0;
 }
 
 int BK_redo(BKContext *ctx)
 {
+  if (ctx->in_undo) {
+    return 0; /* a replay callback cannot start another redo step */
+  }
   if (ctx->undo_pos >= ctx->nundo) {
     return 0;
   }
   const int group = ctx->undo[ctx->undo_pos].interaction;
+  int applied = 0;
   while (ctx->undo_pos < ctx->nundo && ctx->undo[ctx->undo_pos].interaction == group) {
-    undo_apply(ctx, &ctx->undo[ctx->undo_pos++], 1);
+    const BKUndo cur = ctx->undo[ctx->undo_pos];
+    const int before_pos = ctx->undo_pos;
+    const int before_nundo = ctx->nundo;
+    if (!undo_apply(ctx, &cur, 1)) {
+      break; /* keep the entry so a later attempt can retry after memory recovers */
+    }
+    if (ctx->undo_pos != before_pos || ctx->nundo != before_nundo) {
+      const int at = undo_find(ctx, &cur);
+      if (at >= 0) {
+        ctx->undo_pos = at + 1; /* commit this entry as redone even though history compacted */
+      }
+      return 1; /* a replay callback invalidated or rewrote history: keep its result */
+    }
+    ctx->undo_pos++;
+    applied++;
   }
-  return 1;
+  return applied;
 }
 
 int BK_undo_depth(BKContext *ctx, int *r_redo)
