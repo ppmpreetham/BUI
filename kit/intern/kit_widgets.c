@@ -1033,8 +1033,30 @@ static int tabs_leave(BKNode *n)
   return 1;
 }
 
+/* Whether the pointer is over an open popup: a popup covering a tab strip or
+ * column owns the wheel there, even when the bubble reaches tabs underneath. */
+static bool wheel_over_popup(const BKNode *n, const BKEvent *e)
+{
+  BKContext *ctx = bk_ctx(n);
+  if (!ctx) {
+    return false;
+  }
+  for (int i = 0; i < BK_popup_count(ctx); i++) {
+    if (bk_contains(BK_popup(ctx, i), e->x, e->y)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 static int tabs_wheel(BKNode *n, BKEvent *e)
 {
+  if (wheel_over_popup(n, e)) {
+    return 0; /* the open popup owns the wheel, as in sidetabs_wheel */
+  }
+  /* Ctrl+wheel switches tabs anywhere over the region, the way Blender's
+   * handle_panel_category_cycling does; the pointer need not be on the strip.
+   * A plain wheel is left to whatever is under it. */
   if (EV_CTRL(e)) {
     tabs_select(n, n->current - (e->delta > 0 ? 1 : -1));
     return 1;
@@ -1229,6 +1251,11 @@ static int sidetabs_move(BKNode *n, BKEvent *e)
 
 static int sidetabs_wheel(BKNode *n, BKEvent *e)
 {
+  if (wheel_over_popup(n, e)) {
+    return 0; /* the open popup owns the wheel, as in tabs_wheel */
+  }
+  /* Ctrl+wheel works anywhere over the region, as it always did; a plain
+   * wheel only over the tab column, so the page to its right keeps its own. */
   if (EV_CTRL(e) || e->x < n->x + side_bar_w()) {
     tabs_select(n, n->current - (e->delta > 0 ? 1 : -1));
     return 1;
@@ -1348,6 +1375,10 @@ static void scroll_set(BKNode *n, int v)
   if (v != n->scroll) {
     n->scroll = v;
     bk_relayout(n);
+    /* The viewport itself draws the scrollbar thumb; relaying out the child
+     * does not damage this node's strip, so an incremental frame would keep
+     * the old thumb until something else repainted it. */
+    bk_invalidate(n);
   }
 }
 

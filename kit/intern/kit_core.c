@@ -3347,11 +3347,38 @@ static BKNode *deepest(BKNode *n, int x, int y)
   return n;
 }
 
+/* The deepest node under the pointer, in whatever layer owns that point
+ * (a popup, the header, the root). Unlike hit_all it stops at plain labels
+ * and stacks, so a wheel can bubble from the content up through a scroll
+ * viewport even when the point itself belongs to no interactive widget. */
+static BKNode *deepest_at(BKContext *ctx, int x, int y)
+{
+  for (int i = ctx->npopups - 1; i >= 0; i--) {
+    if (bk_contains(ctx->popups[i], x, y)) { /* the topmost containing popup owns the point */
+      return deepest(ctx->popups[i], x, y);
+    }
+  }
+  if (ctx->header && bk_contains(ctx->header, x, y)) {
+    return deepest(ctx->header, x, y);
+  }
+  if (y < ctx->header_h) {
+    return NULL;
+  }
+  return ctx->root ? deepest(ctx->root, x, y) : NULL;
+}
+
 BKNode *bk_wheel_target(BKContext *ctx, int x, int y)
 {
   BKNode *target = hit_all(ctx, x, y);
-  if (!target && ctx->root && y >= ctx->header_h) {
-    target = deepest(ctx->root, x, y); /* non-interactive area: let containers scroll */
+  /* A node that only listens for raw events (the window root keeps keys, a
+   * clickable row keeps presses) is not where a wheel belongs: the wheel
+   * bubbles from the deepest node under the pointer, so containers below an
+   * events-only ancestor (a scroll viewport inside the window) still see it. */
+  if (!target || (!(target->cls->flags & CLS_INTERACTIVE) && (target->flags & NF_EVENTS))) {
+    BKNode *deep = deepest_at(ctx, x, y);
+    if (deep) {
+      target = deep;
+    }
   }
   return target;
 }
@@ -3370,6 +3397,16 @@ static BKNode *pointer_target(BKContext *ctx, int x, int y)
 static int in_BK_wheel(BKContext *ctx, int x, int y, int delta, float px, int mods, bool horizontal)
 {
   hide_tooltip(ctx);
+  /* The raw wheel binding sees the event at the node the pointer hit (an
+   * events frame or a widget), even when bubbling starts deeper at a plain
+   * node inside it: the deep node is only the first widget handler tried. */
+  BKNode *raw = hit_all(ctx, x, y);
+  if (raw && NODE_ENABLED(raw)) {
+    BKEvent re = make_event(ctx, raw, x, y, mods);
+    re.delta = delta;
+    re.wheel_y = px;
+    bk_event(raw, BK_EV_WHEEL, mods, &re);
+  }
   BKNode *target = bk_wheel_target(ctx, x, y);
   for (BKNode *n = target; n; n = n->parent) {
     if (!NODE_ENABLED(n)) {
@@ -3378,9 +3415,6 @@ static int in_BK_wheel(BKContext *ctx, int x, int y, int delta, float px, int mo
     BKEvent e = make_event(ctx, n, x, y, mods);
     e.delta = delta;
     e.wheel_y = px;
-    if (n == target) {
-      bk_event(n, BK_EV_WHEEL, mods, &e);
-    }
     if (n->cls->wheel ? n->cls->wheel(n, &e) :
                         ((n->cls->flags & CLS_VALUE) && bk_value_wheel(n, &e)))
     {
@@ -4000,8 +4034,8 @@ int BK_scroll_px(BKContext *ctx, int x, int y, float dx, float dy, int mods)
 {
   const float notch = 2.0f * (float)bk_unit();
   if (dx == 0.0f && dy == 0.0f && ctx->scroll_phase == BK_SCROLL_END) {
-    BKNode *t = bk_wheel_target(ctx, x, y);
-    if (!t) {
+    BKNode *t = hit_all(ctx, x, y); /* the raw binding, as in in_BK_wheel */
+    if (!t || !NODE_ENABLED(t)) {
       return 0;
     }
     const BKEvent e = make_event(ctx, t, x, y, mods); /* the finger lifted: nothing to scroll */
