@@ -1,0 +1,91 @@
+[
+  {
+    "name": "bucode",
+    "description": "A native Rust code editor in VS Code's style, without Electron.",
+    "category": "Apps",
+    "tags": ["Developer Tools", "Text Editors"],
+    "author": "Fexaop",
+    "repo_url": "https://github.com/Fexaop/bucode",
+    "screenshot": "bucode",
+    "alt": "bucode with a file tree, a Rust file open with syntax highlighting and a minimap"
+  },
+  {
+    "name": "whatzapp",
+    "description": "A fast WhatsApp client, built on BUI.",
+    "category": "Apps",
+    "tags": ["Communication"],
+    "author": "ppmpreetham",
+    "repo_url": "https://github.com/ppmpreetham/whatzapp",
+    "screenshot": "whatzapp",
+    "alt": "whatzapp with a chat list on the left and a conversation with message bubbles on the right"
+  },
+  {
+    "name": "spotitube",
+    "description": "YouTube Music that looks like Spotify.",
+    "category": "Apps",
+    "tags": ["Audio", "Media"],
+    "author": "ppmpreetham",
+    "screenshot": "spotitube",
+    "alt": "The lyrics view of spotitube, with album art on the left and the lyrics on the right, the current line highlighted"
+  },
+  {
+    "name": "a2ui-bui",
+    "description": "BUI as an A2UI renderer: an agent describes a UI and BUI draws it.",
+    "category": "Apps",
+    "tags": ["AI", "Developer Tools"],
+    "author": "posttool",
+    "repo_url": "https://github.com/posttool/a2ui-bui",
+    "screenshot": "a2ui-bui",
+    "alt": "A color grading workspace drawn with Blender's widgets: a sunset photo, curves, a color ramp and RGB scopes"
+  },
+  {
+    "name": "Windows Failed",
+    "description": "A Y2K poster wall that cascades Win9x error dialogs.",
+    "category": "Demos",
+    "tags": ["Design"],
+    "author": "BUI",
+    "repo_url": "https://github.com/ppmpreetham/BUI/blob/main/demos/src/bin/failed.rs",
+    "screenshot": "windows-failed",
+    "alt": "A blue and white poster wall with stacked Windows 9x error dialogs and a kernel panic window"
+  },
+  {
+    "name": "Orbit Messenger",
+    "description": "A Y2K chat client over a liquid-chrome shader.",
+    "category": "Demos",
+    "tags": ["Communication", "Design"],
+    "author": "BUI",
+    "repo_url": "https://github.com/ppmpreetham/BUI/blob/main/demos/src/bin/y2k.rs",
+    "screenshot": "orbit-messenger",
+    "alt": "A glossy chat window with a buddy list, message bubbles and a buzz button over a chrome backdrop"
+  },
+  {
+    "name": "Lagoon",
+    "description": "A skinned MP3 player with a live spectrum analyzer and EQ.",
+    "category": "Demos",
+    "tags": ["Audio", "Media"],
+    "author": "BUI",
+    "repo_url": "https://github.com/ppmpreetham/BUI/blob/main/demos/src/bin/amp.rs",
+    "screenshot": "lagoon",
+    "alt": "A teal MP3 player with a time display, an equalizer with sliders and a playlist"
+  },
+  {
+    "name": "Velvet Menu",
+    "description": "A game-style menu over an underwater shader.",
+    "category": "Demos",
+    "tags": ["Design", "Gaming"],
+    "author": "BUI",
+    "repo_url": "https://github.com/ppmpreetham/BUI/blob/main/demos/src/bin/velvet.rs",
+    "screenshot": "velvet-menu",
+    "alt": "A main menu in tilted heavy italic type over a blue underwater scene, with a vertical MENU title"
+  },
+  {
+    "name": "Phantom",
+    "description": "A red-room game menu in ransom-note type.",
+    "category": "Demos",
+    "tags": ["Design", "Gaming"],
+    "author": "BUI",
+    "repo_url": "https://github.com/ppmpreetham/BUI/blob/main/demos/src/bin/phantom.rs",
+    "screenshot": "phantom",
+    "alt": "A red, black and white menu with ransom-note lettering and halftone dots"
+  }
+]

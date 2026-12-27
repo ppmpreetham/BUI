@@ -327,6 +327,9 @@ Every screenshot here is a real BUI window, rendered off-screen. Where an image
 comes in a dark and a light version, GitHub shows the one that matches your
 theme.
 
+Looking for apps people have built? See the [showcase](https://bui.preetham.top/showcase/),
+or [awesome-bui](https://github.com/ppmpreetham/awesome-bui) to add your own.
+
 <p align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ppmpreetham/BUI/main/website/public/images/shots/feature-node-editor-dark.png">

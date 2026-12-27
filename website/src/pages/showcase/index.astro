@@ -1,0 +1,141 @@
+---
+// What people have built with BUI: apps, and the demos that ship with it. A grid of screenshots you can
+// search and filter; the filtering is a script that hides cards, and without it every card shows.
+import FramedLayout from "../../layouts/FramedLayout.astro";
+import PageIntro from "../../components/site/PageIntro.astro";
+import Icon from "../../components/site/Icon.astro";
+import ShowcaseCard from "../../components/showcase/ShowcaseCard.astro";
+import { categories, loadShowcase } from "../../lib/showcase";
+import { site } from "../../config/site";
+
+const projects = await loadShowcase();
+const count = (c?: string) => projects.filter((p) => !c || p.category === c).length;
+const filters = [{ value: "all", label: "All", n: count() }, ...categories.map((c) => ({ value: c.toLowerCase(), label: c, n: count(c) }))];
+const firstRow = 3;
+---
+
+<FramedLayout
+  title="Showcase"
+  description="Apps and demos built with BUI: a code editor, chat clients, a music app, menus and more, all drawn by the engine behind Blender's interface."
+  current="Showcase"
+>
+  <PageIntro kicker="Showcase" icon="images" title="Made with BUI.">
+    <p class="max-w-[48ch] text-pretty text-[17px] leading-7 text-muted">Apps and demos, all drawn by the engine behind Blender's interface.</p>
+    <div class="flex flex-wrap gap-3 pt-2">
+      <a
+        href={site.awesome}
+        rel="noopener"
+        class="inline-flex h-11 items-center gap-2 bg-primary px-5 text-[15px] font-medium text-primary-ink transition-[background-color,scale] duration-150 ease-out hover:bg-primary-hover active:scale-[0.96]"
+      >
+        <Icon name="plus" size={16} /> Add your project
+      </a>
+    </div>
+  </PageIntro>
+
+  <search class="block border-b border-border">
+    <form data-showcase-form action="" method="get" class="flex flex-col gap-4 px-5 py-5 sm:px-10 md:flex-row md:items-center md:justify-between lg:px-12">
+      <fieldset class="m-0 flex min-w-0 flex-wrap gap-2 border-0 p-0">
+        <legend class="sr-only">Show</legend>
+        {
+          filters.map((f, i) => (
+            <label class="chip inline-flex h-10 cursor-pointer select-none items-center gap-2 border border-border-strong px-4 text-[15px] transition-[background-color,border-color,color,scale] duration-150 ease-out hover:bg-surface active:scale-[0.96] has-[:checked]:border-primary has-[:checked]:bg-primary has-[:checked]:text-primary-ink has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-(--primary)">
+              <input type="radio" name="show" value={f.value} checked={i === 0} class="sr-only" />
+              {f.label}
+              <span class="tabular text-[13px] opacity-70">{f.n}</span>
+            </label>
+          ))
+        }
+      </fieldset>
+
+      <div class="flex items-center gap-4 md:justify-end">
+        <p role="status" data-count class="tabular shrink-0 whitespace-nowrap text-[13px] text-muted">{projects.length} projects</p>
+        <div class="relative min-w-0 flex-1 md:w-64 md:flex-none">
+          <label for="showcase-q" class="sr-only">Search projects</label>
+          <Icon name="magnifying-glass" size={16} class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+          <input
+            id="showcase-q"
+            name="q"
+            type="search"
+            placeholder="Search"
+            autocomplete="off"
+            spellcheck="false"
+            enterkeyhint="search"
+            class="h-11 w-full border border-border-strong bg-background pl-10 pr-3 text-[15px] transition-[border-color] duration-150 ease-out placeholder:text-muted hover:border-muted"
+          />
+        </div>
+      </div>
+    </form>
+  </search>
+
+  <ul data-showcase-list class="grid gap-5 p-5 sm:grid-cols-2 sm:p-10 lg:grid-cols-3 lg:gap-6 lg:p-12">
+    {projects.map((p, i) => <ShowcaseCard project={p} eager={i < firstRow} priority={i === 0} />)}
+  </ul>
+
+  <div data-empty hidden class="flex flex-col items-center gap-3 px-5 pb-20 pt-6 text-center sm:px-10">
+    <p class="text-[17px]">Nothing matches <b class="font-semibold" data-empty-query></b>.</p>
+    <button
+      type="button"
+      data-clear
+      class="inline-flex h-10 items-center border border-border-strong px-4 text-[15px] transition-[background-color,scale] duration-150 ease-out hover:bg-surface active:scale-[0.96]"
+    >
+      Clear
+    </button>
+  </div>
+</FramedLayout>
+
+<script>
+  const form = document.querySelector<HTMLFormElement>("[data-showcase-form]");
+  if (form) {
+    const input = form.elements.namedItem("q") as HTMLInputElement;
+    const radios = [...form.querySelectorAll<HTMLInputElement>('input[name="show"]')];
+    const items = [...document.querySelectorAll<HTMLElement>("[data-showcase-item]")];
+    const count = document.querySelector<HTMLElement>("[data-count]")!;
+    const empty = document.querySelector<HTMLElement>("[data-empty]")!;
+    const emptyQuery = document.querySelector<HTMLElement>("[data-empty-query]")!;
+    let announce: number | undefined;
+
+    const shown = () => radios.find((r) => r.checked)?.value ?? "all";
+
+    function apply() {
+      const terms = input.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+      const show = shown();
+      let n = 0;
+      for (const li of items) {
+        const match = (show === "all" || li.dataset.category === show) && terms.every((t) => li.dataset.haystack!.includes(t));
+        li.hidden = !match;
+        if (match) n++;
+      }
+      empty.hidden = n > 0;
+      emptyQuery.textContent = input.value.trim() ? `“${input.value.trim()}”` : "here";
+      // the count is a live region: say it once typing pauses, not on every key
+      clearTimeout(announce);
+      announce = window.setTimeout(() => (count.textContent = `${n} ${n === 1 ? "project" : "projects"}`), 300);
+
+      const url = new URL(location.href);
+      input.value.trim() ? url.searchParams.set("q", input.value.trim()) : url.searchParams.delete("q");
+      show === "all" ? url.searchParams.delete("show") : url.searchParams.set("show", show);
+      history.replaceState(null, "", url);
+    }
+
+    const params = new URLSearchParams(location.search);
+    input.value = params.get("q") ?? "";
+    const wanted = radios.find((r) => r.value === params.get("show"));
+    if (wanted) wanted.checked = true;
+    if (input.value || wanted) apply();
+
+    form.addEventListener("submit", (e) => e.preventDefault());
+    form.addEventListener("input", apply);
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && input.value) {
+        input.value = "";
+        apply();
+      }
+    });
+    document.querySelector("[data-clear]")!.addEventListener("click", () => {
+      input.value = "";
+      radios[0].checked = true;
+      apply();
+      input.focus();
+    });
+  }
+</script>

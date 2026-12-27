@@ -1,0 +1,116 @@
+---
+// One project of the showcase: its screenshot on a backdrop tinted from the screenshot, and under it the name
+// and a line about it. The name is the card's only link (it stretches over the whole card), so there is one tab
+// stop per card; a project with no public repository has no link and nothing that looks like one.
+import { Image } from "astro:assets";
+import Icon from "../site/Icon.astro";
+import type { Entry } from "../../lib/showcase";
+
+interface Props {
+  project: Entry;
+  /** The first row of cards loads at once; the rest wait until they are near the screen. */
+  eager?: boolean;
+  /** The one image that is probably the page's largest. */
+  priority?: boolean;
+}
+
+const { project: p, eager = false, priority = false } = Astro.props;
+const linked = Boolean(p.repo_url);
+---
+
+<li data-showcase-item data-category={p.category.toLowerCase()} data-haystack={p.haystack}>
+  <article
+    class:list={[
+      "card group relative flex h-full flex-col border border-border bg-background transition-[border-color] duration-200 ease-out",
+      "has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-(--primary)",
+      linked && "hover:border-border-strong",
+    ]}
+  >
+    <div class="stage relative" style={`--tint: ${p.tint}`}>
+      <Image
+        src={p.image}
+        alt={p.alt}
+        widths={[480, 800, 1200]}
+        sizes="(min-width: 1024px) 380px, (min-width: 640px) 44vw, 88vw"
+        format="webp"
+        quality={80}
+        loading={eager ? "eager" : "lazy"}
+        fetchpriority={priority ? "high" : undefined}
+        decoding="async"
+        class:list={["shot img-outline", linked && "group-hover:scale-[1.03]"]}
+      />
+      {p.category === "Demos" && <span class="kicker absolute left-3 top-3 bg-background/90 px-2 py-1 text-foreground">Demo</span>}
+      {
+        linked && (
+          <span class="open absolute right-3 top-3 inline-flex size-8 items-center justify-center bg-background/90 text-foreground" aria-hidden="true">
+            <Icon name="arrow-up-right" size={16} />
+          </span>
+        )
+      }
+    </div>
+    <div class="flex flex-col gap-1 border-t border-border px-4 py-4">
+      <h2 class="text-[17px] font-semibold leading-6 tracking-[-0.01em]">
+        {
+          linked ? (
+            <a href={p.repo_url} rel="noopener" class="outline-none after:absolute after:inset-0">
+              {p.name}
+            </a>
+          ) : (
+            p.name
+          )
+        }
+      </h2>
+      <p class="text-pretty text-[14.5px] leading-6 text-muted">{p.description}</p>
+    </div>
+  </article>
+</li>
+
+<style>
+  /* The backdrop: the screenshot's own colour, mixed into the surface behind screenshots, so it follows
+     the theme. A plain surface colour first, for a browser without color-mix(). */
+  .stage {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 4 / 3;
+    padding: clamp(12px, 4.5%, 22px);
+    overflow: hidden;
+    container-type: size;
+    background-color: var(--stage);
+    background-image: linear-gradient(
+      140deg,
+      color-mix(in oklab, var(--tint) 58%, var(--stage)),
+      color-mix(in oklab, var(--tint) 20%, var(--stage))
+    );
+  }
+
+  /* The image keeps its own proportions inside the padded box (cqw and cqh are that box), so its outline
+     and shadow hug the screenshot and not a letterbox. */
+  .shot {
+    width: auto;
+    height: auto;
+    max-width: 100cqw;
+    max-height: 100cqh;
+    box-shadow: var(--shadow);
+    transition: scale 500ms var(--ease-out);
+  }
+
+  /* What shows on hover shows on keyboard focus too, and always where there is no hover. */
+  .open {
+    opacity: 0;
+    translate: 0 4px;
+    transition:
+      opacity 150ms ease-out,
+      translate 150ms ease-out;
+  }
+  .card:hover .open,
+  .card:focus-within .open {
+    opacity: 1;
+    translate: 0 0;
+  }
+  @media (hover: none) {
+    .open {
+      opacity: 1;
+      translate: 0 0;
+    }
+  }
+</style>
