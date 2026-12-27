@@ -126,3 +126,16 @@ int indexAt(Node textarea, int x, int y) {
 void see(Node textarea, int offset) {
     BK_textarea_see(requireHandle(textarea, "Textarea.see", "no textarea node"), offset);
 }
+
+/// Tab stop width in columns: a tab expands to the next multiple, as Blender's
+/// text editor does (clamped to 2..8). The default is 4.
+void setTabSize(Node textarea, int size) {
+    BK_textarea_set_tab_size(requireHandle(textarea, "Textarea.setTabSize",
+                                           "no textarea node"), size);
+}
+
+/// Tab stop width in columns. See `setTabSize`.
+int tabSize(Node textarea) {
+    return BK_textarea_tab_size(requireHandle(textarea, "Textarea.tabSize",
+                                             "no textarea node"));
+}
