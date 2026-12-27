@@ -161,6 +161,7 @@ pub(crate) mod text;
 pub(crate) mod widgets;
 pub mod window;
 pub mod window_kind;
+mod hot;
 
 pub use blenderui_sys as sys;
 
