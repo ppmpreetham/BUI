@@ -21,6 +21,7 @@ void hsl_to_rgb_v(const float hsl[3], float r_rgb[3]);
 
 float bk_scale_fac = 1.0f;
 static char g_font_family[256] = ""; /* a CSS list: as long as the raster's (BUI_raster_set_font) */
+static unsigned g_font_rev = 1;       /* changes with the font family */
 
 void BK_set_scale(float scale)
 {
@@ -40,8 +41,14 @@ static void measure_cache_clear(void);
 void BK_set_font(const char *family)
 {
   strncpy(g_font_family, family ? family : "", sizeof(g_font_family) - 1);
+  g_font_rev++;
   measure_cache_clear(); /* the cached widths are of the old family */
   bk_measure_reset();
+}
+
+unsigned bk_font_revision(void)
+{
+  return g_font_rev;
 }
 
 /* wm_window.cc WM_window_dpi_set_userdef: U.dpi = int(72 * ui_scale), pixelsize =

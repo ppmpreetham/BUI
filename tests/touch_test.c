@@ -50,10 +50,21 @@ typedef struct Ev {
 
 static Ev g_ev[512];
 static int g_nev, g_warps;
+static BKNode *g_undo_area;
+static int g_undo_swipes;
 
 static void host_emit(void *data, BKNode *node, int kind, void *ref, double a, double b)
 {
   (void)data;
+  if (kind == BK_EV_WHEEL && g_undo_area && ref) {
+    int mods = 0, button = 0, phase = 0;
+    if (sscanf((const char *)ref, "%d %d %d", &mods, &button, &phase) == 3 &&
+        phase == BK_SCROLL_END)
+    {
+      BK_set_str(g_undo_area, "value", g_undo_swipes == 0 ? "first" : "second");
+      g_undo_swipes++;
+    }
+  }
   if (g_nev == (int)(sizeof(g_ev) / sizeof(g_ev[0]))) {
     return;
   }
@@ -580,6 +591,43 @@ static void test_custom(void)
   BK_node_free(col);
 }
 
+/* -- each touch scroll is its own undo interaction ------------------------------------------- */
+
+static void test_touch_scroll_undo(void)
+{
+  BKNode *root = BK_node_new("frame");
+  BKNode *page = BK_node_new("canvas");
+  BK_set_num(page, "events", 1);
+  BK_geom_set_manager(page, BK_GEOM_PLACE);
+  BK_geom_set(page, "relwidth", 1.0);
+  BK_geom_set(page, "relheight", 1.0);
+  BKNode *area = BK_node_new("textarea");
+  BK_set_str(area, "value", "base");
+  BK_node_add(root, page, -1);
+  BK_node_add(root, area, -1);
+  BKContext *ctx = context(root);
+  render(ctx);
+  g_undo_area = area;
+  g_undo_swipes = 0;
+
+  double t = drag(ctx, 1, 100, 200, 100, 80, 6, 1000.0, 10.0);
+  BK_touch(ctx, 1, BK_TOUCH_UP, 100, 80, t + 200.0, 0); /* rested: no fling */
+  CHECK(g_undo_swipes == 1);
+  CHECK(strcmp(BK_get_str(area, "value"), "first") == 0);
+  t = drag(ctx, 2, 100, 200, 100, 80, 6, 3000.0, 10.0);
+  BK_touch(ctx, 2, BK_TOUCH_UP, 100, 80, t + 200.0, 0);
+  CHECK(g_undo_swipes == 2);
+  CHECK(strcmp(BK_get_str(area, "value"), "second") == 0);
+  CHECK(BK_undo(ctx) == 1);
+  CHECK(strcmp(BK_get_str(area, "value"), "first") == 0); /* only the second swipe */
+  CHECK(BK_undo(ctx) == 1);
+  CHECK(strcmp(BK_get_str(area, "value"), "base") == 0);
+
+  g_undo_area = NULL;
+  BK_context_free(ctx);
+  BK_node_free(root);
+}
+
 /* -- menus: a tap opens one, and the finger leaving does not close it ------------------------ */
 
 static void test_menu(void)
@@ -614,6 +662,7 @@ int main(void)
   g_raster = BUI_raster_create(W, H);
   test_tap_and_pointer();
   test_scroll_and_fling();
+  test_touch_scroll_undo();
   test_node_editor();
   test_custom();
   test_menu();

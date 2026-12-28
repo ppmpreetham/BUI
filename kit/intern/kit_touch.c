@@ -130,6 +130,7 @@ static int begin_lead(BKContext *ctx, int i, double t_ms, int mods)
   if (t->fling_t0 > 0.0) { /* caught: the finger holds the content, it clicks nothing */
     t->fling_t0 = 0.0;
     t->state = BK_TOUCH_SCROLL;
+    ctx->interaction++; /* a caught scroll is a fresh gesture with its own undo interaction */
     return 1;
   }
   if (presses(ctx, BK_hit_at(ctx, x, y), x)) {
@@ -259,6 +260,7 @@ static int lead_move(BKContext *ctx, BKContact *c, double t_ms, int mods)
       /* not a click: a scroll, from just past the slop (RecyclerView's dy -= mTouchSlop: the slop
        * is the finger's, not the content's, so the content does not jump by it) */
       t->state = BK_TOUCH_SCROLL;
+      ctx->interaction++; /* this scroll's drag, fling and end share one undo interaction */
       t->long_press_at = 0.0;
       t->last_x = t->down_x + (fabsf(dx) > slop ? copysignf(slop, dx) : 0.0f);
       t->last_y = t->down_y + (fabsf(dy) > slop ? copysignf(slop, dy) : 0.0f);
