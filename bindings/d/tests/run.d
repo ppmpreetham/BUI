@@ -206,6 +206,13 @@ private void testTextarea() {
     deleteText(textarea, 1, 4);
     check(textarea.str("value") == "aello", "textarea delete");
 
+    check(textarea.replaceRange(0, 1, "ab\ncd"), "textarea replaceRange");
+    check(textarea.str("value") == "ab\ncdello", "textarea replaceRange value");
+    check(textarea.contentsLength() == 9, "textarea contentsLength");
+    check(textarea.contents() == "ab\ncdello", "textarea contents");
+    setCaret(textarea, 4);
+    check(textarea.caretLine() == 1, "textarea caretLine");
+
     setSpans(textarea, [TextSpan.foreground(0, 2, [1, 0, 0, 1])]);
     // Clearing a textarea is spelled two ways that predate `setSpans` being
     // generic: `[]` deduces `void`, and a bare `null` cannot deduce anything.

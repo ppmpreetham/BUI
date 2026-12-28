@@ -876,9 +876,22 @@ int BK_custom_has_focus(BKNode *node);
 BKContext *BK_node_context(const BKNode *node);
 
 /* -- text area (multi-line) -----------------------------------------------------------
- * Text via BK_set_str/get_str("value"); edits are byte offsets. */
+ * Text via BK_set_str/get_str("value"); edits are byte offsets.
+ * While handling input, setting a different value records one undo step (Ctrl+Z),
+ * and setting the same text again records nothing. */
 void BK_textarea_insert(BKNode *n, int offset, const char *text);
 void BK_textarea_delete(BKNode *n, int start, int end);
+/* Replace [start, end) with `len` bytes of `text` as one undo step and report the change.
+ * Only that range is edited (the line index is updated incrementally). Host-driven calls make
+ * their own undo step outside input dispatch. Returns 1 if the text changed. `text` may borrow
+ * the textarea's buffer; embedded NUL bytes are refused (0). */
+int BK_textarea_replace(BKNode *n, int start, int end, const char *text, int len);
+/* The text buffer and its byte length without copying. The pointer stays valid until the next
+ * edit; the text is UTF-8 and NUL-terminated. */
+const char *BK_textarea_text(BKNode *n);
+int BK_textarea_length(BKNode *n);
+/* Zero-based visual line the caret is on. */
+int BK_textarea_caret_line(BKNode *n);
 int BK_textarea_caret(BKNode *n);
 void BK_textarea_set_caret(BKNode *n, int offset);
 int BK_textarea_selection(BKNode *n, int *r_start, int *r_end);

@@ -641,10 +641,12 @@ wchar_t *bk_utf8_to_wide(const char *s);
 typedef struct BKUndo {
   BKNode *node;
   int kind; /* 0 number, 1 text, 2 color */
+  int id;   /* unique per recorded entry, follows it when history is compacted */
   double v[2];
   char *t[2];
   float c[2][4];
   int interaction;
+  bool redo_ready; /* t[1] captured for this undo cycle; cleared when redo applies the entry */
 } BKUndo;
 
 #define BK_MAX_UNDO 128
@@ -700,6 +702,10 @@ struct BKContext {
   /* undo */
   BKUndo undo[BK_MAX_UNDO];
   int nundo, undo_pos, interaction, in_input, in_undo;
+  int undo_id;        /* next BKUndo.id */
+  double wheel_t;     /* last wheel event (bk_time), 0 = none yet */
+  int wheel_active;   /* a wheel gesture has started */
+  int wheel_interaction; /* interaction id of that wheel gesture */
   /* multi-drag over number fields */
   BKNode *multi[BK_MAX_MULTI];
   double multi_start[BK_MAX_MULTI];
@@ -748,7 +754,17 @@ void bk_ctx_arm_timer(BKContext *ctx);
 bool bk_animations_enabled(void); /* BK_set_animations: off = reduced motion */
 void bk_update_cursor(BKContext *ctx);
 
+/* Outcome of a recording attempt: recording is not wanted here (replay, outside input, popup
+ * internals), an entry was added or coalesced into one, or the snapshot allocation failed (the
+ * caller must leave text, caret and history untouched). */
+enum { BK_UNDO_SKIPPED = 0, BK_UNDO_RECORDED = 1, BK_UNDO_FAILED = -1 };
 void bk_undo_record(BKNode *n, int kind);
+/* The same, returning the outcome for edits that must not proceed unrecorded on failure. */
+int bk_undo_record_checked(BKNode *n, int kind);
+/* The same for a host-driven textarea edit: recorded outside input dispatch as its own undo step. */
+int bk_undo_record_force(BKNode *n, int kind);
+/* A silent programmatic edit outside replay invalidates cached redo snapshots for the node. */
+void bk_undo_forget_redo(BKNode *n);
 void bk_anim_start(BKNode *n);
 BKNode *bk_next_editable(BKNode *from, int dir);
 void bk_event(BKNode *n, int kind, int mods, const BKEvent *e);
@@ -756,6 +772,7 @@ bool bk_anim_running(const BKNode *n);
 void bk_edit_next(BKNode *from, int dir);
 int bk_textarea_set_text(BKNode *n, const char *s);
 const char *bk_textarea_text(BKNode *n);
+int bk_textarea_length(BKNode *n);
 /* The value text a number field / slider draws (static buffer; NULL for others). */
 const char *bk_number_display(BKNode *n);
 

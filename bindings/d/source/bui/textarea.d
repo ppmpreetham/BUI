@@ -50,9 +50,41 @@ void deleteText(Node textarea, int start, int end) {
                        start, end);
 }
 
+/// Replace bytes [`start`, `end`) with `text` as one undo step and report the
+/// change to the host. Unlike rewriting the whole value, only that range is
+/// touched, which is what keeps Enter/Tab/pairing a keystroke on a large file.
+/// Returns true when the text changed.
+bool replaceRange(Node textarea, int start, int end, const(char)[] text) {
+    return BK_textarea_replace(requireHandle(textarea, "Textarea.replaceRange",
+                                             "no textarea node"),
+                               start, end, text.length ? text.ptr : null,
+                               cast(int) text.length) != 0;
+}
+
+/// A zero-copy view of the text. It stays valid until the next edit to this
+/// textarea; copy it (`idup`) if it must outlive one.
+const(char)[] contents(Node textarea) {
+    auto handle = requireHandle(textarea, "Textarea.contents", "no textarea node");
+    const len = BK_textarea_length(handle);
+    const ptr = cast(const(char)*) BK_textarea_text(handle);
+    return ptr is null || len <= 0 ? null : ptr[0 .. len];
+}
+
+/// The byte length of the text, without scanning or copying it.
+int contentsLength(Node textarea) {
+    return BK_textarea_length(requireHandle(textarea, "Textarea.contentsLength",
+                                            "no textarea node"));
+}
+
 /// The caret byte offset.
 int caret(Node textarea) {
     return BK_textarea_caret(requireHandle(textarea, "Textarea.caret", "no textarea node"));
+}
+
+/// Zero-based visual line the caret is on.
+int caretLine(Node textarea) {
+    return BK_textarea_caret_line(requireHandle(textarea, "Textarea.caretLine",
+                                                "no textarea node"));
 }
 
 /// Move the caret to byte offset `offset`.
